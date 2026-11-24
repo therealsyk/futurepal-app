@@ -164,9 +164,19 @@ export function validateTransfer(input: NewTransfer, accounts: Account[]): Trans
 export async function addTransfer(db: WalletDB, input: NewTransfer): Promise<Transfer> {
   const err = validateTransfer(input, await listAccounts(db));
   if (err) throw new Error('transfer:' + err);
-  const row = stampNew<Transfer>({ ...input, note: input.note.trim(), categoryId: input.categoryId ?? null });
+  const accounts = await listAccounts(db);
+  const toAcc = accounts.find((a) => a.id === input.toAccountId);
+  // Transferências para dívida/poupança são sempre despesas explícitas na origem:
+  // aparecem nas despesas ligadas à conta destino e baixam o saldo, sem duplicar (o saldo ignora tx ligados a transfers).
+  let categoryId = input.categoryId ?? null;
+  if (!categoryId && toAcc && toAcc.type !== 'spending') {
+    const wanted = toAcc.type === 'debt' ? 'Dívidas' : 'Poupança';
+    const cat = (await db.categories.filter((c) => c.deletedAt === null && c.name.toLowerCase() === wanted.toLowerCase()).toArray())[0];
+    if (cat) categoryId = cat.id;
+  }
+  const row = stampNew<Transfer>({ ...input, note: input.note.trim(), categoryId });
   // A transferência fica registada como despesa na categoria escolhida (movimento da conta de origem).
-  if (input.categoryId) {
+  if (categoryId) {
     const tx = stampNew<Transaction>({
       date: input.date, type: 'expense', categoryId: input.categoryId,
       description: row.note || L('Transferência'), amountCents: input.amountCents,
