@@ -629,6 +629,8 @@
     "defaultAccountHint": "Usada por defeito nas transações",
     "showHome": "Mostrar no início",
     "showHomeHint": "Mostra esta conta no seletor do painel",
+    "recTransfer": "Transferência recorrente",
+    "recDay": "Dia do mês",
     "nameRequired": "Indica um nome.",
     "balanceInvalid": "Saldo inválido.",
     "account": "Conta",

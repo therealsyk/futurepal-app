@@ -629,6 +629,8 @@
     "defaultAccountHint": "Use this account as the default for transactions",
     "showHome": "Show on home screen",
     "showHomeHint": "Show this account in the dashboard switcher",
+    "recTransfer": "Recurring transfer",
+    "recDay": "Day of the month",
     "nameRequired": "Enter a name.",
     "balanceInvalid": "Invalid balance.",
     "account": "Account",
