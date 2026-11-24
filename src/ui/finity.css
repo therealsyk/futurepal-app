@@ -356,7 +356,11 @@ html[data-theme="light"] .fx-backdrop { background: rgba(20,22,32,.35); }
 .fx-emptystate { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 36px 16px; gap: 6px; }
 .fx-emptystate h3 { margin: 8px 0 0; font-size: 17px; font-weight: 650; }
 .fx-emptystate p { margin: 0 0 12px; color: var(--muted); font-size: 13.5px; max-width: 360px; }
-.fx-emptyic { width: 60px; height: 60px; border-radius: 20px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 14%, var(--card-2)); color: var(--accent-2); }
+.fx-emptyic { width: 60px; height: 60px; border-radius: 20px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 14%, var(--card-2)); color: var(--accent-2); animation: fx-emptyic 3.4s ease-in-out infinite; }
+@keyframes fx-emptyic { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-6px) scale(1.06); } }
+.fx-empty-create { animation: fx-empty-btn 2.8s ease-in-out infinite; }
+@keyframes fx-empty-btn { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 40%, transparent); } 50% { box-shadow: 0 0 0 8px transparent; } }
+.fx-acc-add { animation: fx-empty-btn 3.2s ease-in-out infinite; }
 
 /* contas */
 .fx-acc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }

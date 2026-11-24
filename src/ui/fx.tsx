@@ -140,6 +140,15 @@ export function EmptyState({ icon, title, sub, action }: { icon: string; title: 
   );
 }
 
+/** Botao "+ criar" dentro da animacao do estado vazio (pulsa e integra-se na carta). */
+export function EmptyCreateBtn({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="fx-btn primary fx-empty-create" onClick={onClick}>
+      <Ic d={ICON.plus} size={16} />{label}
+    </button>
+  );
+}
+
 // Carrega as contas e a conta ativa (guardada entre sessões).
 export function useAccounts() {
   const { t } = useTranslation();

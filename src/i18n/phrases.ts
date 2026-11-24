@@ -5,6 +5,12 @@ import i18n from 'i18next';
 
 type Tr = [en: string, es: string, fr: string];
 export const PHRASES: Record<string, Tr> = {
+  'Transferência recorrente': ['Recurring transfer', 'Transferencia recurrente', 'Transfert récurrent'],
+  'Dia do mês': ['Day of the month', 'Día del mes', 'Jour du mois'],
+  'Todos os meses entra {m} da conta principal para {n}.': ['Every month {m} moves from the main account to {n}.', 'Cada mes entra {m} de la cuenta principal a {n}.', 'Chaque mois, {m} passe du compte principal vers {n}.'],
+  'Plano atual': ['Current plan', 'Plan actual', 'Plan actuel'],
+  'Plano novo': ['New plan', 'Nuevo plan', 'Nouveau plan'],
+  'Passar dinheiro para a poupança conta como despesa ligada a essa poupança; o património líquido não muda e não há duplicação.': ['Moving money to savings counts as an expense tied to that savings; net worth does not change and nothing is double-counted.', 'Pasar dinero al ahorro cuenta como gasto vinculado a ese ahorro; el patrimonio neto no cambia y no se duplica.', 'Transférer de l’argent vers l’épargne compte comme une dépense liée à cette épargne ; la valeur nette ne change pas et rien n’est compté deux fois.'],
   'Definições': ['Settings', 'Ajustes', 'Paramètres'],
   'Fechar': ['Close', 'Cerrar', 'Fermer'],
   'Nova transação': ['New transaction', 'Nueva transacción', 'Nouvelle transaction'],

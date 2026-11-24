@@ -1,14 +1,16 @@
 import { joinDesc, splitDesc } from '../core/debtPlan';
 import { L } from '../i18n/phrases';
+import { fill } from '../ui/AccountPlan';
 import { FormError, useMissing } from '../ui/missing';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { db } from '../db/app-db';
-import type { Account, AccountType, Transaction, Transfer } from '../db/database';
+import type { Account, AccountType, Recurring, Transaction, Transfer } from '../db/database';
+import { stampNew } from '../db/database';
 import { addAccount, updateAccount, removeAccount, accountBalanceCents, netWorthCents, salariesUntil, CURRENCIES, loadTransfers, addTransfer, removeTransfer, suggestedSource, validateTransfer } from '../core/accounts';
 import { formatMoney, parseMoneyToCents } from '../core/money';
 import { loadSettings } from '../core/settings';
-import { PageHead, Seg, Sheet, Toggle, Field, EmptyState, Ic, ICON, useAccounts, CategorySelect } from '../ui/fx';
+import { PageHead, Seg, Sheet, Toggle, Field, EmptyState, EmptyCreateBtn, Ic, ICON, useAccounts, CategorySelect } from '../ui/fx';
 import { DatePicker } from '../ui/DatePicker';
 import type { Category } from '../db/database';
 import { todayISO } from '../core/dates';
@@ -20,6 +22,38 @@ const TYPE_COLOR: Record<AccountType, string> = { spending: 'var(--accent)', sav
 interface Draft {
   id: string | null; name: string; description: string; type: AccountType; currency: string; initial: string;
   includeInNetWorth: boolean; isDefault: boolean; showOnHome: boolean;
+  recOn: boolean; recAmount: string; recDay: string;
+}
+
+const blankDraft = (): Draft => ({
+  id: null, name: '', description: '', type: 'spending', currency: 'EUR', initial: '',
+  includeInNetWorth: true, isDefault: false, showOnHome: true,
+  recOn: false, recAmount: '', recDay: '1',
+});
+
+/** Recurring transfer saved with an account (debt/savings): move money from the spending account each month.
+ * Implemented as a recurring record (recurrings table) with toAccountId, which the app turns into
+ * a real transfer every month (materializeDueRecurrings in core/finance.ts). */
+async function saveAccountRecurrence(draft: Draft) {
+  const acc = draft.id ? await db.accounts.get(draft.id) : null;
+  if (!acc) return;
+  const src = suggestedSource(acc);
+  const amount = parseMoneyToCents(draft.recAmount || '0');
+  const day = Math.min(31, Math.max(1, parseInt(draft.recDay || '1', 10) || 1));
+  const existing = db.recurrings.find((r) => r.deletedAt === null && r.toAccountId === acc.id);
+  if (!draft.recOn || !src || amount <= 0) {
+    if (existing) await db.recurrings.delete(existing.id);
+    return;
+  }
+  const now = new Date();
+  let next = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  if (next < todayISO()) {
+    const m = now.getMonth() + 1;
+    next = `${now.getFullYear()}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+  const input = { type: 'expense', categoryId: null, description: draft.description || acc.name, amountCents: amount, currency: acc.currency, frequency: 'monthly' as const, nextDate: next, endDate: null, accountId: src.id, toAccountId: acc.id };
+  if (existing) await db.recurrings.update(existing.id, { ...input, updatedAt: new Date().toISOString() });
+  else await db.recurrings.add(stampNew<Recurring>(input));
 }
 
 export function Accounts() {
@@ -29,6 +63,7 @@ export function Accounts() {
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [salaryCents, setSalaryCents] = useState(0);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [recurrings, setRecurrings] = useState<Recurring[]>([]);
   const [tdraft, setTdraft] = useState<{ from: string; to: string; amount: string; date: string; note: string; abate: boolean; categoryId: string } | null>(null);
   const [cats, setCats] = useState<Category[]>([]);
   const [terror, setTerror] = useState<string | null>(null);
@@ -41,6 +76,7 @@ export function Accounts() {
     const now = new Date();
     setSalaryCents(salariesUntil(await db.salaries.toArray(), now.getFullYear(), now.getMonth() + 1));
     setTransfers(await loadTransfers(db));
+    setRecurrings((await db.recurrings.toArray()).filter((r) => r.deletedAt === null));
     setCats((await db.categories.toArray()).filter((c) => c.deletedAt === null).sort((a, b) => a.order - b.order));
     await refresh();
   };
@@ -59,10 +95,11 @@ export function Accounts() {
 
   const missing = useMissing();
   const missingT = useMissing();
-  const openNew = () => { setError(null); setDraft({ id: null, name: '', description: '', type: tab, currency: settings.currency, initial: '', includeInNetWorth: true, isDefault: false, showOnHome: true }); };
+  const openNew = () => { setError(null); setDraft({ ...blankDraft(), type: tab, currency: settings.currency }); };
   const openEdit = (a: Account) => {
     setError(null);
-    setDraft({ id: a.id, name: a.name, description: splitDesc(a.description).text, type: a.type, currency: a.currency, initial: (a.initialBalanceCents / 100).toString().replace('.', ','), includeInNetWorth: a.includeInNetWorth, isDefault: a.isDefault, showOnHome: a.showOnHome });
+    const rec = recurrings.find((r) => r.deletedAt === null && r.toAccountId === a.id);
+    setDraft({ id: a.id, name: a.name, description: splitDesc(a.description).text, type: a.type, currency: a.currency, initial: (a.initialBalanceCents / 100).toString().replace('.', ','), includeInNetWorth: a.includeInNetWorth, isDefault: a.isDefault, showOnHome: a.showOnHome, recOn: !!rec, recAmount: rec ? (rec.amountCents / 100).toString().replace('.', ',') : '', recDay: String(rec?.dayOfMonth ?? 1) });
   };
 
   const miss = missing([['name', L('o nome'), !!draft?.name.trim()]]);
@@ -82,6 +119,7 @@ export function Accounts() {
       if (!withinFreeLimit('accounts', accounts.length)) { setError(t('plus.limitAccounts', { n: FREE_LIMITS.accounts })); return; }
       await addAccount(db, payload);
     }
+    if (draft.type !== 'spending') await saveAccountRecurrence(draft);
     setDraft(null);
     await load();
   };
@@ -152,7 +190,7 @@ export function Accounts() {
       {shown.length === 0 ? (
         <div className="fx-card">
           <EmptyState icon={TYPE_ICON[tab]} title={t('accounts.emptyTitle')} sub={t('accounts.emptySub')}
-            action={<button type="button" className="fx-btn primary" onClick={openNew}><Ic d={ICON.plus} size={16} />{t('accounts.create')}</button>} />
+            action={<EmptyCreateBtn label={t('accounts.create')} onClick={openNew} />} />
         </div>
       ) : (
         <div className="fx-acc-grid">
@@ -237,7 +275,7 @@ export function Accounts() {
             <Field label={t('accounts.note')}>
               <input className="fx-input" value={tdraft.note} placeholder={t('accounts.notePlaceholder')} onChange={(e) => setTdraft({ ...tdraft, note: e.target.value })} />
             </Field>
-            {tTarget?.type === 'debt' && <p className="fx-hint">{t('accounts.abateExpenseHint')}</p>}
+            {(tTarget?.type === 'debt' || tTarget?.type === 'savings') && <p className="fx-hint">{tTarget.type === 'debt' ? t('accounts.abateExpenseHint') : L('Passar dinheiro para a poupança conta como despesa ligada a essa poupança; o património líquido não muda e não há duplicação.')}</p>}
           </>
         )}
       </Sheet>
@@ -278,6 +316,22 @@ export function Accounts() {
             <Toggle on={draft.includeInNetWorth} onChange={(v) => setDraft({ ...draft, includeInNetWorth: v })} label={t('accounts.includeNetWorth')} hint={t('accounts.includeNetWorthHint')} />
             <Toggle on={draft.isDefault} onChange={(v) => setDraft({ ...draft, isDefault: v })} label={t('accounts.defaultAccount')} hint={t('accounts.defaultAccountHint')} />
             <Toggle on={draft.showOnHome} onChange={(v) => setDraft({ ...draft, showOnHome: v })} label={t('accounts.showHome')} hint={t('accounts.showHomeHint')} />
+            {draft.type !== 'spending' && (
+              <>
+                <h3 className="fx-h3" style={{ marginTop: 14 }}>{t('accounts.recTransfer')}</h3>
+                <Toggle on={draft.recOn} onChange={(v) => setDraft({ ...draft, recOn: v })} label={t('accounts.recTransfer')} hint={fill(L('Todos os meses entra {m} da conta principal para {n}.'), { m: '', n: draft.name || L('esta conta') })} />
+                {draft.recOn && (
+                  <div className="fx-two">
+                    <Field label={t('accounts.amount')}>
+                      <input className="fx-input big" inputMode="decimal" value={draft.recAmount} placeholder="0,00" onChange={(e) => setDraft({ ...draft, recAmount: e.target.value })} />
+                    </Field>
+                    <Field label={t('accounts.recDay')}>
+                      <input className="fx-input" type="number" min={1} max={31} value={draft.recDay} onChange={(e) => setDraft({ ...draft, recDay: e.target.value })} />
+                    </Field>
+                  </div>
+                )}
+              </>
+            )}
           </>
         )}
       </Sheet>
