@@ -82,7 +82,7 @@ export interface Goal extends BaseRecord {
   targetDate?: string | null;
   notes?: string;
   accountIds?: string[]; // contas que alimentam a meta (opcional)
-  contributions?: Array<{ date: string; cents: number; accountId?: string; note?: string }>; // cada vez que se junta dinheiro (para a previsão por padrões)
+  contributions?: Array<{ date: string; cents: number; accountId?: string; note?: string; txId?: string }>; // cada vez que se junta dinheiro (para a previsão por padrões)
   paused?: { at: string; until: string | null; reason: string } | null; // meta em pausa (até à data, ou sem data)
 }
 
