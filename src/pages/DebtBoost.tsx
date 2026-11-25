@@ -123,13 +123,13 @@ export function DebtBoost({ a, left, txs, accounts, transfers, balOf, money, lan
             {lumpEffect && <div className="db-lump"><span className="pco-mic"><Ic d="M13 2 4 14h7l-1 8 9-12h-7z" size={19} /></span><div><b>{fill(L('Podias pagar já {m}'), { m: money(lump) })}</b><small>{L('Acabas em')} <strong>{endDate(lumpEffect.months, lang)}</strong> · <strong className="fx-pos">{fill(L('Poupas {m}'), { m: duration(lumpEffect.saveMonths) })}</strong></small><small>{L('Ficas com')} <strong className="db-gold">{money(Math.max(0, liquid - lump))}</strong> {L('de poupanças')} <s>{money(liquid)}</s>{lumpEffect.saveInterestCents > 0 && <> · <strong className="fx-pos">{fill(L('menos {m} em juros'), { m: money(lumpEffect.saveInterestCents) })}</strong></>}</small><small className="db-note">{L('Continuas com dinheiro para 3 meses de despesas.')}</small></div><Link className="gl-act" to={`/transacoes?nova=1&para=${a.id}`}>{L('Abater')}</Link></div>}
           </>}
       </section>
-      {ask && createPortal(<div className="spi-back" onMouseDown={(ev) => { if (ev.target === ev.currentTarget) setAsk(null); }}><div className="spi-card db-ask" role="dialog" aria-modal="true" aria-label={L('Confirmar')}>
+      {ask && createPortal(<div className="spi-back db-blur" onMouseDown={(ev) => { if (ev.target === ev.currentTarget) setAsk(null); }}><div className="spi-card db-ask" role="dialog" aria-modal="true" aria-label={L('Confirmar')}>
         <span className="on-logo sm"><Ic d="M13 2 4 14h7l-1 8 9-12h-7z" size={30} /></span>
         <h2>{fill(L('Passar a pagar {m} por mês?'), { m: '' })}<b className="db-gold">{money(ask.cents)}</b></h2>
         <div className="db-ask-rows">
           <div style={{ '--i': 0 } as CSSProperties}><span className="pco-mic good"><Ic d="M5 12l4 4L19 6" size={18} /></span><p>{L('Acabas em')} <b>{endDate(ask.e.months, lang)}</b><small className="fx-pos">{fill(L('{t} mais cedo'), { t: duration(ask.e.saveMonths) })}</small></p></div>
           {ask.e.saveInterestCents > 0 && <div style={{ '--i': 1 } as CSSProperties}><span className="pco-mic good"><Ic d="M12 3v18M17 7H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" size={18} /></span><p>{L('Poupas em juros')} <b className="fx-pos">{money(ask.e.saveInterestCents)}</b></p></div>}
-          <div style={{ '--i': 2 } as CSSProperties}><span className="pco-mic gold"><Ic d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 7v5l3 2" size={18} /></span><p>{L('Fica para poupar por mês')} <b className="db-gold">{money(Math.max(0, b.freeCents - Math.max(0, ask.cents - base)))}</b><small><s>{money(b.freeCents)}</s></small></p></div>
+          <div style={{ '--i': 2 } as CSSProperties}><span className="pco-mic gold"><Ic d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 7v5l3 2" size={18} /></span><p>{L('Fica para poupar por mês')} <b className="db-gold">{money(Math.max(0, b.freeCents - Math.max(0, ask.cents - base)))}</b><small><s>{money(b.freeCents)}</s></small></p><div className="dp-math"><small>{L('Como foi calculado')}</small><p>{L(`Rendimentos: ${money(b.incomeCents)} · Gastos: ${money(b.spendCents)} · Livre: ${money(b.freeCents)} · Nova prestação: ${money(ask.cents)} · Sobra após nova prestação: ${money(Math.max(0, b.freeCents - Math.max(0, ask.cents - base)))}`)}</p></div></div>
         </div>
         <button type="button" className="ob-cta lg-go" onClick={() => { save(ask.cents).catch(() => {}); }}>{L('Sim, passar a pagar')}<Ic d="M5 12h14M13 6l6 6-6 6" size={18} /></button>
         <button type="button" className="on-skip" onClick={() => setAsk(null)}>{L('Agora não')}</button>
@@ -153,7 +153,18 @@ export function DebtBoost({ a, left, txs, accounts, transfers, balOf, money, lan
         </div>
         {sim ? (() => {
           const diff = nowEnd ? nowEnd.months - sim.months : 0;
+          const extraNow = Math.max(0, monthly - base);
+          const fitPct = b.freeCents > 0 ? Math.min(100, Math.round((extraNow / b.freeCents) * 100)) : 0;
+          const fits = extraNow <= b.freeCents;
           return <div className={'dp-out ' + (diff > 0 ? 'good' : diff < 0 ? 'bad' : 'same')} aria-live="polite">
+            <div className="dp-plans">
+              <div className="dp-plan dp-nowplan"><small>{L('Plano atual')}</small><b>{money(base)}</b><span>{nowEnd ? L(`termina em ${nowEnd.months} meses`) : L('sem prazo')}</span></div>
+              <div className="dp-plan dp-newplan"><small>{L('Plano novo')}</small><b>{money(monthly)}</b><span>{L(`termina em ${sim.months} meses`)}</span>
+                {lump > 0 && <span className="dp-lump">{L(`Abates ${money(lump)} agora`)}</span>}
+              </div>
+            </div>
+            <div className="dp-fit"><i style={{ width: fitPct + '%' }}></i><small>{fits ? L('Encaixa no teu orçamento') : L('Excede o que sobra — ajusta o valor')}</small></div>
+            <div className="dp-math"><small>{L('Como foi calculado')}</small><p>{L(`Rendimentos: ${money(b.incomeCents)} · Gastos: ${money(b.spendCents)} · Livre: ${money(b.freeCents)} · As sugestões usam só parte do livre, nunca tudo.`)}</p></div>
             <div><small>{L('Passas a acabar em')}</small><b key={sim.months}>{now >= left ? L('Agora') : endDate(sim.months, lang)}</b></div>
             {diff !== 0 && <em>{diff > 0 ? fill(L('{t} mais cedo'), { t: duration(diff) }) : fill(L('{t} mais tarde'), { t: duration(-diff) })}</em>}
             {sim.saveInterestCents > 0 && <span className="fx-pos">{fill(L('poupas {m} em juros'), { m: money(sim.saveInterestCents) })}</span>}
