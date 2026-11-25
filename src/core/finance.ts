@@ -643,6 +643,7 @@ export async function materializeDueRecurrings(db: WalletDB, today: string): Pro
   for (const it of items) {
     if (it.toAccountId && it.accountId) { // transferência recorrente: registada também como despesa na origem (categoria "Poupança"/"Dívidas") para aparecer nas despesas, sem duplicar o saldo
       const row = stampNew<Transfer>({ fromAccountId: it.accountId, toAccountId: it.toAccountId, amountCents: it.amountCents, date: it.date, note: it.description, categoryId: null, transactionId: null });
+      // Despesa ligada à transferência (transferId): conta nas estatísticas mas não movimenta o saldo duas vezes.
       const tx = stampNew<Transaction>({ date: it.date, type: 'expense', categoryId: it.categoryId ?? null, description: it.description || 'Transferência', amountCents: it.amountCents, currency: it.currency, accountId: it.accountId, transferId: row.id });
       tx.id = 'tr-' + row.id;
       row.transactionId = tx.id;

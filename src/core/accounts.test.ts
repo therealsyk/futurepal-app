@@ -64,13 +64,16 @@ describe('addTransfer cria despesa na categoria', () => {
     expect(tx.accountId).toBe('main');
     expect(tr.transactionId).toBe(tx.id);
   });
-  it('sem categoria não cria despesa (compatibilidade)', async () => {
+  it('para debt/savings cria despesa explícita mesmo sem categoria (regra de contabilização)', async () => {
     const { db, rows } = fakeDb();
     await db.accounts.add(acc({ id: 'main', isDefault: true }));
     await db.accounts.add(acc({ id: 'loan', type: 'debt' }));
     const tr = await addTransfer(db, { fromAccountId: 'main', toAccountId: 'loan', amountCents: 1000, date: '2026-01-10', note: '' });
-    expect(rows.transactions.length).toBe(0);
-    expect(tr.transactionId ?? null).toBe(null);
+    expect(rows.transactions.length).toBe(1);
+    const tx = rows.transactions[0];
+    expect(tx.type).toBe('expense');
+    expect(tx.categoryId).toBe('transfer-debt');
+    expect(tr.transactionId).toBe(tx.id);
   });
   it('apagar a transferência apaga também a despesa', async () => {
     const { db, rows } = fakeDb();

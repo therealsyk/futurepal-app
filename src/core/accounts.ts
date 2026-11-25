@@ -170,15 +170,14 @@ export async function addTransfer(db: WalletDB, input: NewTransfer): Promise<Tra
   // aparecem nas despesas ligadas à conta destino e baixam o saldo, sem duplicar (o saldo ignora tx ligados a transfers).
   let categoryId = input.categoryId ?? null;
   if (!categoryId && toAcc && toAcc.type !== 'spending') {
-    const wanted = toAcc.type === 'debt' ? 'Dívidas' : 'Poupança';
-    const cat = (await db.categories.filter((c) => c.deletedAt === null && c.name.toLowerCase() === wanted.toLowerCase()).toArray())[0];
-    if (cat) categoryId = cat.id;
+    // sem categoria escolhida: usa uma categoria fixa de transferência (existe em todas as contas)
+    categoryId = toAcc.type === 'debt' ? 'transfer-debt' : 'transfer-savings';
   }
   const row = stampNew<Transfer>({ ...input, note: input.note.trim(), categoryId });
   // A transferência fica registada como despesa na categoria escolhida (movimento da conta de origem).
   if (categoryId) {
     const tx = stampNew<Transaction>({
-      date: input.date, type: 'expense', categoryId: input.categoryId,
+      date: input.date, type: 'expense', categoryId,
       description: row.note || L('Transferência'), amountCents: input.amountCents,
       currency: (await listAccounts(db)).find((a) => a.id === input.fromAccountId)?.currency ?? 'EUR',
       accountId: input.fromAccountId, transferId: row.id,

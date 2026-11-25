@@ -3,9 +3,10 @@ import { useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { db } from '../db/app-db';
-import type { Account, Transaction, Transfer } from '../db/database';
+import type { Account, Goal, Transaction, Transfer } from '../db/database';
 import { updateAccount } from '../core/accounts';
 import { budget, options, simulate, usualPayment, type Effect } from '../core/debtBoost';
+import { reservedByAccount } from '../core/goalReserve';
 import { joinDesc, payoff, splitDesc } from '../core/debtPlan';
 import { duration, endDate, fill } from '../ui/AccountPlan';
 import { appConfirm } from '../ui/confirm';
@@ -63,12 +64,14 @@ export function PaySection({ title, a, transfers, txs, accounts, money, lang, sh
   return inner ? <div className="db-inbox">{body}</div> : <section className="mv-card gl-sec">{body}</section>;
 }
 
-export function DebtBoost({ a, left, txs, accounts, transfers, balOf, money, lang, reload }: {
-  a: Account; left: number; txs: Transaction[]; accounts: Account[]; transfers: Transfer[]; balOf: (a: Account) => number; money: (c: number) => string; lang: string; reload: () => void;
+export function DebtBoost({ a, left, txs, accounts, transfers, balOf, money, lang, reload, goals = [] }: {
+  a: Account; left: number; txs: Transaction[]; accounts: Account[]; transfers: Transfer[]; balOf: (a: Account) => number; money: (c: number) => string; lang: string; reload: () => void; goals?: Goal[];
 }) {
   const { text, plan } = splitDesc(a.description), rate = plan?.rate ?? 0;
   const base = usualPayment(plan?.monthlyCents ?? 0, a.id, transfers);
-  const liquid = accounts.filter((x) => x.type !== 'debt').reduce((s, x) => s + balOf(x), 0);
+  // dinheiro livre real: saldo menos reservas de metas normais (guardado na conta, não gastável)
+  const resv = reservedByAccount(goals);
+  const liquid = accounts.filter((x) => x.type !== 'debt').reduce((s, x) => s + Math.max(0, balOf(x) - (resv.get(x.id) ?? 0)), 0);
   const [extras, setExtras] = useState(true);
   const b = budget(txs, transfers, accounts, liquid, new Date(), !extras), opts = base > 0 ? options(left, base, rate, b) : [];
   const nowEnd = base > 0 ? payoff(left, base, rate) : null; // como está hoje: é com isto que as opções se comparam
