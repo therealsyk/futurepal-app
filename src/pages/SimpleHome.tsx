@@ -72,7 +72,7 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
   // Só contas com dinheiro (as dívidas, ex.: empréstimo da casa, ficam de fora para não assustar)
   const saved = data ? data.accounts.filter((a) => a.type !== 'debt').reduce((sum, a) => sum + accountBalanceCents(a, data.txs, data.accounts, salaryToDate, data.transfers), 0) : 0;
   const accRows = data ? [...data.accounts].sort((a, b) => Number(a.type === 'debt') - Number(b.type === 'debt') || a.order - b.order).map((a) => ({ a, bal: accountBalanceCents(a, data.txs, data.accounts, salaryToDate, data.transfers) })) : [];
-  const reserved = reservedByAccount(data?.goals ?? []); // dinheiro guardado em metas: fica na conta, mas não está disponível
+  const reserved = reservedByAccount(data?.goals ?? [], data?.accounts ?? []); // dinheiro guardado em metas: fica na conta, mas não está disponível
   const fresh = isFresh(); // conta nova: só o essencial
   const rng = embed ? embed.range : ranged ? pr ?? undefined : undefined;
   const inRange = (data?.txs ?? []).filter((x) => !rng || (x.date >= rng.from && x.date <= rng.to));

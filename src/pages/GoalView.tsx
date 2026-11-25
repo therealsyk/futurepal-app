@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { db } from '../db/app-db';
 import type { Account, Goal } from '../db/database';
 import { contributeToGoal, removeGoalEntry, withdrawFromGoal } from '../core/finance';
+import { addTransfer } from '../core/accounts';
 import { todayISO } from '../core/dates';
 import { joinDesc, splitDesc } from '../core/debtPlan';
 import { removeAccount } from '../core/accounts';
