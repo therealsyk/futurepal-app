@@ -1256,6 +1256,8 @@ button.sh-tx.txs-row { width: 100%; border: 0; border-top: 1px solid var(--borde
 .txs-actions { display: flex; justify-content: flex-end; padding: 0 0 6px; }
 .txs-actions .sh-danger { padding: 6px 12px; }
 .txs-tric { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--card-2); color: var(--muted); flex: none; }
+/* transferências entre contas: ícone azul como nas outras linhas */
+.txs-tr .txs-tric { color: var(--mv, var(--accent)); background: color-mix(in srgb, var(--mv, var(--accent)) 15%, transparent); }
 
 /* Calendário no Resumo do mês */
 .sh-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }

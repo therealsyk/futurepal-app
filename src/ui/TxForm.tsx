@@ -189,7 +189,7 @@ function TxForm({ o, d, onClose, onKind }: { o: TxFormOptions; d: FormData; onCl
         {SIMPLE_UI && isMobile ? (<>
           {/* Formulário (telemóvel): valor grande e linhas com ícone */}
           <div className="tx-seg"><Seg value={type} onChange={pickType} label={t('transactions.type')} options={[{ id: 'expense', label: t('transactions.typeExpense') }, { id: 'income', label: t('transactions.typeIncome') }]} /></div>
-          <AmountField value={amount} onChange={setAmount} currency={settings.currency} cls={miss.cls('amount')} autoFocus kind={toAccount ? undefined : type} />
+          <AmountField value={amount} onChange={setAmount} currency={settings.currency} cls={miss.cls('amount')} autoFocus kind={type} />
           <div className={'tx-rows' + (o.first ? ' tx-first' : '')} style={o.first ? ({ '--h1': q(L('Opcional: adiciona detalhes')), '--h2': q(L('Onde gastaste?')), '--h3': q(L('Com que dinheiro pagaste?')), '--h5': q(L('Quando foi?')), '--h6': q(L('Repete todos os meses?')) } as CSSProperties) : undefined}>
             <TextRow label={t('transactions.description')} value={description} onChange={setDescription} />
             {toAccount ? <Row div icon={FI.cat} label={t('transactions.category')}><span className="tx-muted">{L('Transferência')}</span></Row> : <CategoryRow cats={cats} kind={type} value={categoryId} onChange={setCategoryId} cls={miss.cls('cat')} required={type === 'income'} />}

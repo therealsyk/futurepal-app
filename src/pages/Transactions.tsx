@@ -204,7 +204,7 @@ export function Transactions() {
               {new Set(arr.map(([d2]) => d2.slice(0, 7))).size > 1 && (di === 0 || arr[di - 1][0].slice(0, 7) !== day.slice(0, 7)) && <div className="txs-month"><span>{new Date(day.slice(0, 7) + '-01T12:00:00').toLocaleDateString(settings.language, { month: 'long', year: 'numeric' })}</span></div>}
               <div className="sh-day">
                 <div className="sh-dayhead"><b>{new Date(day).toLocaleDateString(settings.language, { weekday: 'short', day: 'numeric', month: 'short' })}</b></div>
-                {g.txs.map((x) => { const c = cats.find((k) => k.id === x.categoryId); return (
+                {g.txs.filter((x) => !x.transferId).map((x) => { const c = cats.find((k) => k.id === x.categoryId); return (
                   <div key={x.id}>
                     <button type="button" className="sh-tx txs-row" onClick={() => setOpenRow(openRow === x.id ? null : x.id)}>
                       <CatIcon cat={c ?? {}} size={36} />
@@ -222,10 +222,10 @@ export function Transactions() {
                   </div>
                 ))}
                 {g.trs.map((tr) => (
-                  <div key={tr.id} className="sh-tx">
+                  <div key={tr.id} className="sh-tx txs-tr">
                     <span className="txs-tric"><Ic d="M4 7h13l-3-3M20 17H7l3 3" size={17} /></span>
-                    <span className="sh-tx-main"><b>{tr.note || L('Transferência')}</b><small>{nameOf(tr.fromAccountId)} → {nameOf(tr.toAccountId)}</small></span>
-                    <b>{money(tr.amountCents)}</b>
+                    <span className="sh-tx-main"><b>{tr.note || L('Transferência')}</b><small>{fill(L('{a} → {b}'), { a: nameOf(tr.fromAccountId), b: nameOf(tr.toAccountId) })}</small></span>
+                    <b className="fx-neg">−{money(tr.amountCents)}</b>
                   </div>
                 ))}
               </div>

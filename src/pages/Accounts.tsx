@@ -37,12 +37,14 @@ const blankDraft = (): Draft => ({
 async function saveAccountRecurrence(draft: Draft) {
   const acc = draft.id ? await db.accounts.get(draft.id) : null;
   if (!acc) return;
-  const src = suggestedSource(acc);
-  const amount = parseMoneyToCents(draft.recAmount || '0');
+  const allAccounts = await db.accounts.toArray();
+  const src = suggestedSource(allAccounts, acc.id);
+  const amount = parseMoneyToCents(draft.recAmount || '0') ?? 0;
   const day = Math.min(31, Math.max(1, parseInt(draft.recDay || '1', 10) || 1));
-  const existing = db.recurrings.find((r) => r.deletedAt === null && r.toAccountId === acc.id);
+  const rows = await db.recurrings.where('toAccountId').equals(acc.id).toArray();
+  const existing = rows.filter((r: Recurring) => r.deletedAt === null && r.amountCents > 0)[0] ?? null;
   if (!draft.recOn || !src || amount <= 0) {
-    if (existing) await db.recurrings.delete(existing.id);
+    if (existing) { await db.recurrings.delete(existing.id); return; }
     return;
   }
   const now = new Date();
@@ -51,7 +53,7 @@ async function saveAccountRecurrence(draft: Draft) {
     const m = now.getMonth() + 1;
     next = `${now.getFullYear()}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   }
-  const input = { type: 'expense', categoryId: null, description: draft.description || acc.name, amountCents: amount, currency: acc.currency, frequency: 'monthly' as const, nextDate: next, endDate: null, accountId: src.id, toAccountId: acc.id };
+  const input = { type: 'expense' as const, categoryId: '', description: draft.description || acc.name, amountCents: amount, currency: acc.currency, frequency: 'monthly' as const, nextDate: next, endDate: null, accountId: src.id, toAccountId: acc.id };
   if (existing) await db.recurrings.update(existing.id, { ...input, updatedAt: new Date().toISOString() });
   else await db.recurrings.add(stampNew<Recurring>(input));
 }
@@ -99,7 +101,7 @@ export function Accounts() {
   const openEdit = (a: Account) => {
     setError(null);
     const rec = recurrings.find((r) => r.deletedAt === null && r.toAccountId === a.id);
-    setDraft({ id: a.id, name: a.name, description: splitDesc(a.description).text, type: a.type, currency: a.currency, initial: (a.initialBalanceCents / 100).toString().replace('.', ','), includeInNetWorth: a.includeInNetWorth, isDefault: a.isDefault, showOnHome: a.showOnHome, recOn: !!rec, recAmount: rec ? (rec.amountCents / 100).toString().replace('.', ',') : '', recDay: String(rec?.dayOfMonth ?? 1) });
+    setDraft({ id: a.id, name: a.name, description: splitDesc(a.description).text, type: a.type, currency: a.currency, initial: (a.initialBalanceCents / 100).toString().replace('.', ','), includeInNetWorth: a.includeInNetWorth, isDefault: a.isDefault, showOnHome: a.showOnHome, recOn: !!rec, recAmount: rec ? (rec.amountCents / 100).toString().replace('.', ',') : '', recDay: String(rec?.nextDate?.slice(8) ?? '1') });
   };
 
   const miss = missing([['name', L('o nome'), !!draft?.name.trim()]]);

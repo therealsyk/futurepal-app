@@ -5,6 +5,20 @@ import i18n from 'i18next';
 
 type Tr = [en: string, es: string, fr: string];
 export const PHRASES: Record<string, Tr> = {
+  'sem plano': ['no plan', 'sin plan', 'sans plan'],
+  'meses mais rápido': ['months faster', 'meses más rápido', 'mois plus rapide'],
+  'com pagamento único de': ['with a one-time payment of', 'con un pago único de', 'avec un paiement unique de'],
+  'Pagamento por mês no simulador': ['Monthly payment in the simulator', 'Pago mensual en el simulador', 'Paiement mensuel dans le simulateur'],
+  'Abater tudo de uma vez (pagamento único)': ['Pay off everything at once (one-time payment)', 'Liquidar todo de una vez (pago único)', 'Rembourser tout d’un coup (paiement unique)'],
+  'de juros poupados': ['of interest saved', 'de intereses ahorrados', 'd’intérêts économisés'],
+  'Sobra para poupar por mês': ['Left to save each month', 'Sobra para ahorrar cada mes', 'Il reste à épargner chaque mois'],
+  'despesas': ['expenses', 'gastos', 'dépenses'],
+  'pagamento da dívida': ['debt payment', 'pago de la deuda', 'paiement de la dette'],
+  'Encaixa no teu orçamento': ['Fits your budget', 'Encaja en tu presupuesto', 'Rentre dans votre budget'],
+  'Não cabe: pagarias mais do que sobra este mês': ["Doesn't fit: you'd pay more than what's left this month", 'No cabe: pagarías más de lo que sobra este mes', 'Ne rentre pas : vous paieriez plus que ce qui reste ce mois-ci'],
+  'Simulador de dívida': ['Debt simulator', 'Simulador de deuda', 'Simulateur de dette'],
+  'Se pagares': ['If you pay', 'Si pagas', 'Si vous payez'],
+  'Manter plano atual e abater agora': ['Keep the current plan and pay off now', 'Mantener el plan actual y liquidar ahora', 'Garder le plan actuel et rembourser maintenant'],
   'Transferência recorrente': ['Recurring transfer', 'Transferencia recurrente', 'Transfert récurrent'],
   'Dia do mês': ['Day of the month', 'Día del mes', 'Jour du mois'],
   'Todos os meses entra {m} da conta principal para {n}.': ['Every month {m} moves from the main account to {n}.', 'Cada mes entra {m} de la cuenta principal a {n}.', 'Chaque mois, {m} passe du compte principal vers {n}.'],
