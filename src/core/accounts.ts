@@ -175,7 +175,8 @@ export async function addTransfer(db: WalletDB, input: NewTransfer): Promise<Tra
   }
   const row = stampNew<Transfer>({ ...input, note: input.note.trim(), categoryId });
   // A transferência fica registada como despesa na categoria escolhida (movimento da conta de origem).
-  if (categoryId) {
+  // Só para dívida/poupança: entre contas de gastos é só uma mudança de bolso, não é gasto.
+  if (categoryId && toAcc && toAcc.type !== 'spending') {
     const tx = stampNew<Transaction>({
       date: input.date, type: 'expense', categoryId,
       description: row.note || L('Transferência'), amountCents: input.amountCents,
