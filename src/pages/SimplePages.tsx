@@ -29,7 +29,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { db } from '../db/app-db';
 import type { Account, Budget, Category, Goal, Recurring, Salary, Transaction, Transfer } from '../db/database';
-import { accountBalanceCents, removeAccount, updateAccount } from '../core/accounts';
+import { accountBalanceCents, removeAccount, removeTransfer, updateAccount } from '../core/accounts';
 import { setBudget } from '../core/finance';
 import { formatMoney, parseMoneyToCents } from '../core/money';
 import { loadSettings } from '../core/settings';
@@ -194,7 +194,7 @@ export function SimpleAccounts() {
           {a.type === 'spending' ? splitDesc(a.description).text && <p className="acc-desc">{splitDesc(a.description).text}</p> : (
             <div className={'acc-exp' + (openAcc === a.id ? ' open' : '')} aria-hidden={openAcc !== a.id} inert={openAcc !== a.id}><div>
               <AccountPlanBox a={a} p={planInfo(a, balOf(a), d?.transfers ?? [], goals.find((x) => x.id === splitDesc(a.description).plan?.goalId), now)} money={money} lang={s.language} onEdit={() => openEdit(a)} more={<MoreInfo id={a.id} />}>
-                <PaySection inner title={a.type === 'debt' ? L('Pagamentos feitos') : L('Dinheiro que entrou')} a={a} transfers={d?.transfers ?? []} txs={d?.txs ?? []} accounts={d?.accounts ?? []} money={money} lang={s.language} short={3} />
+                <PaySection inner title={a.type === 'debt' ? L('Pagamentos feitos') : L('Dinheiro que entrou')} a={a} transfers={d?.transfers ?? []} txs={d?.txs ?? []} accounts={d?.accounts ?? []} money={money} lang={s.language} short={3} onDelete={(id: string) => removeTransfer(db, id).then(reload)} />
               </AccountPlanBox>
             </div></div>
           )}

@@ -1,4 +1,4 @@
-// Seed 2 months of data + debt, then open DebtBoost simulator and screenshot.
+// Seed 2 months data, create debt, open simulator and screenshot redesigned UI.
 import { chromium } from 'playwright';
 
 (async () => {
@@ -19,32 +19,29 @@ import { chromium } from 'playwright';
   await p.locator('[class*=sheet] button:text-is("Criar conta")').first().click();
   await p.waitForTimeout(1200);
 
-  // Add a monthly payment so "Abater" shows progress: click Abater, fill amount.
-  const abater = await p.locator('button:has-text("Abater")').first();
-  if (await abater.count()) {
-    await abater.click();
-    await p.waitForTimeout(700);
-    await p.screenshot({ path: 'preview_abater_sheet.png' });
-    const amt = await p.locator('input').first();
-    await amt.fill('300');
-    await p.waitForTimeout(400);
-    // Save via any confirm button in the sheet.
-    const save = await p.locator('[class*=sheet] button').filter({ hasText: /transferir|guardar|registar|abater/i }).first();
-    if (await save.count()) { await save.click(); await p.waitForTimeout(1000); }
-  }
-
-  // Open the debt info page.
+  // Add income via Salários page (demo already seeds salaries for 2 months).
+  // The demo seed actually adds two months. So suggestions should appear once we set a monthly payment.
   const link = await p.locator('a:has-text("Crédito Casa"), button:has-text("Crédito Casa")').first();
-  if (await link.count()) {
-    await link.click();
-    await p.waitForTimeout(1200);
-    const more = await p.locator('button:has-text("Mais informações"), a:has-text("Mais informações")').first();
-    if (await more.count()) {
-      await more.click();
-      await p.waitForTimeout(1200);
-      const t = await p.evaluate(() => document.body.innerText.slice(0, 1800));
-      console.log('INFO:', t.replace(/\n/g, ' | '));
-      await p.screenshot({ path: 'preview_debt_info.png', fullPage: true });
+  if (!(await link.count())) { console.log('no account'); await b.close(); return; }
+  await link.click();
+  await p.waitForTimeout(1200);
+
+  const more = await p.locator('button:has-text("Mais informações"), a:has-text("Mais informações")').first();
+  if (await more.count()) {
+    await more.click();
+    await p.waitForTimeout(1500);
+    const t = await p.evaluate(() => document.body.innerText.slice(0, 2000));
+    console.log('INFO:', t.replace(/\n/g, ' | '));
+    await p.screenshot({ path: 'preview_debt_info.png', fullPage: true });
+
+    // Move the slider up via the + button to trigger plan comparison.
+    const plus = await p.locator('button:text-is("+")').first();
+    if (await plus.count()) {
+      for (let i = 0; i < 4; i++) { await plus.click(); await p.waitForTimeout(300); }
+      await p.waitForTimeout(800);
+      const t2 = await p.evaluate(() => document.body.innerText.slice(0, 2000));
+      console.log('AFTER PLUS:', t2.replace(/\n/g, ' | '));
+      await p.screenshot({ path: 'preview_simulator_plans.png', fullPage: true });
     }
   }
 

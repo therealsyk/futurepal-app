@@ -223,9 +223,12 @@ export function Transactions() {
                 ))}
                 {g.trs.map((tr) => (
                   <div key={tr.id} className="sh-tx txs-tr">
-                    <span className="txs-tric"><Ic d="M4 7h13l-3-3M20 17H7l3 3" size={17} /></span>
-                    <span className="sh-tx-main"><b>{tr.note || L('Transferência')}</b><small>{fill(L('{a} → {b}'), { a: nameOf(tr.fromAccountId), b: nameOf(tr.toAccountId) })}</small></span>
+                    <button type="button" className="sh-tx-link" onClick={() => setOpenRow(openRow === 'tr' + tr.id ? null : 'tr' + tr.id)}>
+                      <span className="txs-tric"><Ic d="M4 7h13l-3-3M20 17H7l3 3" size={17} /></span>
+                      <span className="sh-tx-main"><b>{tr.note || L('Transferência')}</b><small>{fill(L('{a} → {b}'), { a: nameOf(tr.fromAccountId), b: nameOf(tr.toAccountId) })}</small></span>
+                    </button>
                     <b className="fx-neg">−{money(tr.amountCents)}</b>
+                    {openRow === 'tr' + tr.id && <div className="txs-actions"><button type="button" className="sh-danger" onClick={async () => { if (await appConfirm(L('Apagar esta transferência?'))) { removeTr(tr.id); setOpenRow(null); } }}>{L('Apagar')}</button></div>}
                   </div>
                 ))}
               </div>

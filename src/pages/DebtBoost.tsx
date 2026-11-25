@@ -40,7 +40,7 @@ export function SecHead({ title, more }: { title: string; more?: ReactNode }) {
   return <div className="mv-card-head gl-head"><h2>{title}</h2>{more}</div>;
 }
 
-export function PaymentList({ a, transfers, txs, accounts, money, lang, short = 3 }: { a: Account; transfers: Transfer[]; txs: Transaction[]; accounts: Account[]; money: (c: number) => string; lang: string; short?: number }) {
+export function PaymentList({ a, transfers, txs, accounts, money, lang, short = 3, onDelete }: { a: Account; transfers: Transfer[]; txs: Transaction[]; accounts: Account[]; money: (c: number) => string; lang: string; short?: number; onDelete?: (id: string) => Promise<void> }) {
   const list = accountPayments(a, transfers, txs), debt = a.type === 'debt';
   if (!list.length) return <p className="fx-muted db-none">{debt ? L('Ainda não abateste nada nesta dívida.') : L('Ainda não juntaste nada nesta conta.')}</p>;
   return (
@@ -49,17 +49,18 @@ export function PaymentList({ a, transfers, txs, accounts, money, lang, short = 
         <span className="txs-tric"><Ic d="M4 7h13l-3-3M20 17H7l3 3" size={17} /></span>
         <span className="sh-tx-main"><b>{p.note || (debt ? L('Pagamento da dívida') : L('Transferência'))}</b><small>{p.from ? `${accounts.find((x) => x.id === p.from)?.name ?? ''} → ${a.name}` : a.name}</small></span>
         <b className="fx-pos">+{money(p.cents)}</b>
+        {onDelete && <button type="button" className="gl-x" onClick={async () => { if (await appConfirm(L('Apagar este pagamento?'))) await onDelete(p.id); }} aria-label={L('Apagar')}><Ic d="M6 6l12 12M18 6L6 18" size={15} /></button>}
       </div>
     )} />
   );
 }
 
 /** Caixa "Pagamentos feitos" / "Dinheiro que entrou": lista como nas transações e "Ver mais" para as Transações só desta conta. */
-export function PaySection({ title, a, transfers, txs, accounts, money, lang, short = 4, inner }: { title: string; a: Account; transfers: Transfer[]; txs: Transaction[]; accounts: Account[]; money: (c: number) => string; lang: string; short?: number; inner?: boolean }) {
+export function PaySection({ title, a, transfers, txs, accounts, money, lang, short = 4, inner, onDelete }: { title: string; a: Account; transfers: Transfer[]; txs: Transaction[]; accounts: Account[]; money: (c: number) => string; lang: string; short?: number; inner?: boolean; onDelete?: (id: string) => Promise<void> }) {
   const n = accountPayments(a, transfers, txs).length;
   const body = <>
     <SecHead title={title} more={n > 0 && <Link className="gl-seemore" to={`/transacoes?conta=${a.id}`}>{L('Ver mais')}{n > short ? ` (${n})` : ''}<Ic d="M9 6l6 6-6 6" size={15} /></Link>} />
-    <PaymentList a={a} transfers={transfers} txs={txs} accounts={accounts} money={money} lang={lang} short={short} />
+    <PaymentList a={a} transfers={transfers} txs={txs} accounts={accounts} money={money} lang={lang} short={short} onDelete={onDelete} />
   </>;
   return inner ? <div className="db-inbox">{body}</div> : <section className="mv-card gl-sec">{body}</section>;
 }
@@ -112,7 +113,6 @@ export function DebtBoost({ a, left, txs, accounts, transfers, balOf, money, lan
                 <p className="db-fcap">{fill(L('Gastas {p}% do que recebes; sobram {q}%.'), { p: String(Math.round(sp)), q: String(Math.max(0, 100 - Math.round(sp))) })}</p>
               </div>); })()}
             <p className="gl-sub">{L('As sugestões usam só uma parte do que te sobra, para nunca ficares apertado. Toca numa para ver o que muda.')}</p>
-            {nowEnd && <div className="db-now"><span><small>{L('Agora pagas')}</small><b>{money(base)}<i>/{L('mês')}</i></b></span><span className="db-now-arrow" aria-hidden="true">→</span><span><small>{L('Acabas em')}</small><b>{endDate(nowEnd.months, lang)}</b></span></div>}
             {opts.length > 0 && <p className="db-pick">{L('Escolhe quanto queres pagar por mês:')}</p>}
             {opts.length > 0 && <div className="db-opts">{opts.map((o, i) => (
               <button key={o.extra} type="button" style={{ '--i': i } as CSSProperties} onClick={() => apply(o.monthly, o.effect)}>
@@ -137,7 +137,29 @@ export function DebtBoost({ a, left, txs, accounts, transfers, balOf, money, lan
       {/* Como pagas e quando acabas: o valor de hoje em cima; aumentar a prestação e/ou abater já mexem na data */}
       <section className="mv-card gl-sec db-sim db-plan2">
         <h2>{L('Quando acabas')}</h2>
-        {nowEnd && <div className="dp-now"><div><small>{L('Agora pagas')}</small><b>{money(base)}<i>/{L('mês')}</i></b></div><Ic d="M5 12h14M13 6l6 6-6 6" size={18} /><div><small>{L('Acabas em')}</small><b>{endDate(nowEnd.months, lang)}</b></div></div>}
+        {(() => {
+          const diff = nowEnd && sim ? nowEnd.months - sim.months : 0;
+          const extraNow = Math.max(0, monthly - base);
+          const fits = extraNow <= b.freeCents;
+          return <div className="dp-plans dp-topplans" aria-live="polite">
+            <div className="dp-plan dp-nowplan"><small>{L('Plano atual')}</small><b>{money(base)}<i>/{L('mês')}</i></b><span>{nowEnd ? fill(L('terminas em {d}'), { d: endDate(nowEnd.months, lang) }) : L('sem prazo definido — define a prestação em "Ver conta"')}</span></div>
+            <span className="db-now-arrow" aria-hidden="true">→</span>
+            <div className={'dp-plan dp-newplan' + (diff > 0 ? ' better' : '')}>
+              <small>{L('Plano novo')}</small>
+              <b><CountMoney cents={monthly} money={money} /><i>/{L('mês')}</i></b>
+              <span>{sim ? fill(L('terminas em {d}'), { d: endDate(sim.months, lang) }) : L('escolhe um valor por mês')}</span>
+              {diff > 0 && <em className="fx-pos">{fill(L('{t} mais cedo'), { t: duration(diff) })}</em>}
+              {now > 0 && <span className="dp-lump">{fill(L('Abates {m} já'), { m: money(now) })}</span>}
+              {sim && sim.saveMonths > 0 && <span className="dp-savestats">{fill(L('Depois de acabar, poupas {m} por mês'), { m: money(Math.max(0, b.freeCents - extraNow)) })}</span>}
+              {b.months >= 2 && (
+                <div className={'dp-fit' + (fits ? ' ok' : ' bad')}>
+                  <i style={{ width: `${Math.min(100, Math.round((extraNow / Math.max(1, b.freeCents)) * 100))}%` }}></i>
+                  <small>{fits ? fill(L('Encaixa no orçamento — sobram {m} por mês para poupar'), { m: money(Math.max(0, b.freeCents - extraNow)) }) : fill(L('Excede o que sobra ({m}) — baixa o valor'), { m: money(extraNow - b.freeCents) })}</small>
+                </div>
+              )}
+            </div>
+          </div>;
+        })()}
         <div className="dp-ctl">
           <div className="dp-row"><span>{L('Pagar por mês')}</span>
             <div className="dp-step"><button type="button" aria-label={L('Menos')} onClick={() => setPer(Math.max(step, monthly - step))}>−</button><b><CountMoney cents={monthly} money={money} /></b><button type="button" aria-label={L('Mais')} onClick={() => setPer(Math.min(top, monthly + step))}>+</button></div></div>
@@ -152,21 +174,7 @@ export function DebtBoost({ a, left, txs, accounts, transfers, balOf, money, lan
           </>}
         </div>
         {sim ? (() => {
-          const diff = nowEnd ? nowEnd.months - sim.months : 0;
-          const extraNow = Math.max(0, monthly - base);
-          const fitPct = b.freeCents > 0 ? Math.min(100, Math.round((extraNow / b.freeCents) * 100)) : 0;
-          const fits = extraNow <= b.freeCents;
-          return <div className={'dp-out ' + (diff > 0 ? 'good' : diff < 0 ? 'bad' : 'same')} aria-live="polite">
-            <div className="dp-plans">
-              <div className="dp-plan dp-nowplan"><small>{L('Plano atual')}</small><b>{money(base)}</b><span>{nowEnd ? L(`termina em ${nowEnd.months} meses`) : L('sem prazo')}</span></div>
-              <div className="dp-plan dp-newplan"><small>{L('Plano novo')}</small><b>{money(monthly)}</b><span>{L(`termina em ${sim.months} meses`)}</span>
-                {lump > 0 && <span className="dp-lump">{L(`Abates ${money(lump)} agora`)}</span>}
-              </div>
-            </div>
-            <div className="dp-fit"><i style={{ width: fitPct + '%' }}></i><small>{fits ? L('Encaixa no teu orçamento') : L('Excede o que sobra — ajusta o valor')}</small></div>
-            <div className="dp-math"><small>{L('Como foi calculado')}</small><p>{L(`Rendimentos: ${money(b.incomeCents)} · Gastos: ${money(b.spendCents)} · Livre: ${money(b.freeCents)} · As sugestões usam só parte do livre, nunca tudo.`)}</p></div>
-            <div><small>{L('Passas a acabar em')}</small><b key={sim.months}>{now >= left ? L('Agora') : endDate(sim.months, lang)}</b></div>
-            {diff !== 0 && <em>{diff > 0 ? fill(L('{t} mais cedo'), { t: duration(diff) }) : fill(L('{t} mais tarde'), { t: duration(-diff) })}</em>}
+          return <div className="dp-out" aria-live="polite">
             {sim.saveInterestCents > 0 && <span className="fx-pos">{fill(L('poupas {m} em juros'), { m: money(sim.saveInterestCents) })}</span>}
             {nowEnd && <div className="dp-track" aria-hidden="true"><i style={{ width: `${Math.min(100, (sim.months / Math.max(sim.months, nowEnd.months)) * 100)}%` }} /><span style={{ left: `${Math.min(100, (nowEnd.months / Math.max(sim.months, nowEnd.months)) * 100)}%` }} /></div>}
           </div>; })() : <p className="sh-alert">{L('Com este valor a dívida não acaba: escolhe um valor por mês maior.')}</p>}
