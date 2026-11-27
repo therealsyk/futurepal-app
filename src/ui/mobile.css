@@ -6,8 +6,8 @@
   --go-ink: #052b17;
   --go-soft: color-mix(in srgb, var(--go) 18%, transparent);
   --blue-link: #4da3f5;
-  --safe-b: env(safe-area-inset-bottom, 0px);
-  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)); /* APK: o Capacitor injeta --safe-area-inset-* */
+  --safe-t: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
 }
 html[data-theme="light"] { --go: #15a259; --go-ink: #ffffff; --blue-link: #1d6fd1; }
 
@@ -3127,6 +3127,10 @@ html.pcm .rc-rmbtn { max-width: 520px; margin-left: auto; }
 @media (prefers-reduced-motion: reduce) { .txs-rbox { animation: none; } }
 html.pcm .txs-new > .txs-range { order: 4; flex: 1 1 100% !important; width: 100%; }
 
+/* Planeamento: botões Mês/Semana DEBAIXO da caixa "A planear" (PC e telemóvel) */
+.pl3-topcol { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pl3-topcol .pl3-month { width: 100%; }
+.pl3-topcol .pl3-view { width: 100%; }
 /* Planeamento: mês e "Só salário / Com extras" do mesmo tamanho que os seletores Mensal/Anual das outras páginas */
 .pl3-top { align-items: stretch !important; gap: 12px; }
 .pl3-month { min-height: 54px !important; padding: 6px 18px 6px 7px !important; border-radius: 16px !important; box-sizing: border-box; }

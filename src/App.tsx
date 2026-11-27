@@ -1,19 +1,20 @@
 import { MobileTopBar } from './ui/MobileTopBar';
 import { resetRoll } from './ui/rollGate';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { Link, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Rail from './ui/Rail';
 import MobileNav from './ui/MobileNav';
 import { UpdateNotice } from './ui/UpdateNotice';
+import { SavingsTipPopup } from './ui/RealSavingsTip';
+import { AppStatusGate } from './ui/AppStatusGate';
 import { MobileTutorial } from './ui/MobileTutorial';
-import { Dashboard, Transactions, Budgets, Goals, Salaries, Categories } from './pages';
+import { Transactions, Budgets, Goals, Salaries, Categories } from './pages';
 import { Accounts } from './pages/Accounts';
 import { Overview } from './pages/Overview';
 import Calendar from './pages/Calendar';
 import DayDetail from './pages/DayDetail';
 import { Settings } from './pages/Settings';
-import { MobileHome } from './pages/MobileHome';
 import { SimpleHome } from './pages/SimpleHome';
 import { SIMPLE_UI, PC_MOBILE } from './core/uiMode';
 import { PcOverview } from './pages/PcOverview';
@@ -21,6 +22,8 @@ import { AdminLogin, ADMIN_LOGIN_EVENT } from './pages/AdminPhase1';
 import { SplitInvitePopup } from './ui/SplitInvitePopup';
 import { TxFormHost } from './ui/TxForm';
 import { ImportHost } from './ui/ImportHost';
+import { LoginGate } from './ui/LoginLock';
+import { NoteToasts } from './ui/AccountBar';
 import { WelcomeSplash } from './ui/WelcomeSplash';
 import { HelpPage, PageTip } from './ui/Tips';
 import { AccountNudge, Guide } from './ui/Guide';
@@ -30,16 +33,19 @@ import { PlanningPage } from './pages/Planning';
 import { DuplicateAccountsPopup } from './ui/DuplicateAccountsPopup';
 import { Groups } from './pages/Groups';
 import { SimpleAccounts, SimpleGoals, SimpleLimits, SimpleOverview } from './pages/SimplePages';
+const Challenges = lazy(() => import('./pages/Challenges'));
+import { MonthEndPopup } from './pages/MonthReview';
+import { CHALLENGES_ON } from './core/challenges';
 import { AdminPage } from './pages/Admin';
 import { FamilyPage } from './pages/Family';
 import { AssistantPage } from './pages/Assistant';
-import { PlusPage, IrsPage, YearPage, ChallengesPage, WarrantiesPage, FreelancePage } from './pages/Premium';
+import { PlusPage, IrsPage, YearPage, WarrantiesPage, FreelancePage } from './pages/Premium';
 import { useIsMobile } from './ui/useIsMobile';
-import { DemoPage } from './ui/components';
 import SetupWizard, { ONBOARDED_FLAG } from './pages/SetupWizard';
 import { db, activateDatabaseFor, guestDataCount, moveGuestDataIntoCurrent, DB_CHANGED_EVENT, currentDbName, userDbName } from './db/app-db';
 import { Ic, ICON } from './ui/fx';
-import { ensureDefaultCategories, addMissingCatalogCategories } from './core/finance';
+import { ensureDefaultCategories, addMissingCatalogCategories, materializeGoalAuto } from './core/finance';
+import { todayISO } from './core/dates';
 import { adoptGoalCategory } from './core/goalCategory';
 import { loadSettings, setTheme, type AppSettings } from './core/settings';
 import { useAuth } from './auth/AuthContext';
@@ -51,7 +57,13 @@ import { syncAll, startAutoSync, SYNC_DONE_EVENT, type SyncDone } from './sync/s
 import { mirrorSettings } from './core/settingsSync';
 import { SETTINGS_EVENT } from './core/settings';
 import { syncSalaryTransactions } from './core/salaryTx';
-import { IS_DEMO, seedDemo } from './demo/demo';
+import { IS_DEMO, DEMO_FULL, seedDemo } from './demo/demo';
+// LABORATÓRIO: protótipos só na preview (DEMO_FULL); nos instaladores esta rota não existe
+const LabPage = DEMO_FULL ? lazy(() => import('./lab/LabPage')) : null;
+import { migrateTransferExpenses, refreshDebtTerms } from './core/accounts';
+import { askBeforeRecurringExpenses } from './core/finance';
+import { sweepPending } from './core/recurringConfirm';
+askBeforeRecurringExpenses(true); // despesas recorrentes: só entram depois de a pessoa confirmar que foram pagas
 import { DemoGate } from './demo/DemoGate';
 import { L } from './i18n/phrases';
 
@@ -102,6 +114,10 @@ export default function App() {
       await ensureDefaultCategories(db);
       await adoptGoalCategory(db).catch(() => {}); // "Metas" antiga (categoria própria) passa para o catálogo
       await addMissingCatalogCategories(db);
+      await materializeGoalAuto(db, todayISO()).catch(() => 0); // metas que juntam sozinhas todos os meses
+      await migrateTransferExpenses(db).catch(() => {});
+      await refreshDebtTerms(db).catch(() => 0);
+      await sweepPending(db, todayISO()).catch(() => 0); // uma semana sem confirmação: entra como pendente // empréstimos com prazo: data final segue os atrasos // transferências antigas → regras atuais (dívida = despesa, poupança = transferência)
       if (IS_DEMO) await seedDemo(db, t('accounts.mainName')).catch(() => {});
       const cur = loadSettings();
       if (cur.country) await mirrorSettings(db, cur).catch(() => {});
@@ -209,37 +225,37 @@ export default function App() {
         {!IS_DEMO && <PageTip />}
         <div className="pg-fade" key={pathname}>
         <Routes>
-          <Route path="/" element={PC_MOBILE ? <PcOverview /> : isMobile ? (SIMPLE_UI ? <SimpleHome /> : <MobileHome />) : <Dashboard />} />
-          <Route path="/painel" element={<Dashboard />} />
+          <Route path="/" element={isMobile && !PC_MOBILE ? <SimpleHome /> : <PcOverview />} />
           <Route path="/resumo-ano" element={<SimpleOverview yearly />} />
           <Route path="/planeamento" element={<PlanningPage />} />
-          <Route path="/grupos" element={<Groups />} />
-          <Route path="/grupos/:id" element={<Groups />} />
+          <Route path="/grupos" element={<LoginGate icon="M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8" title={L('Entra para usares os grupos')} text={L('Os grupos ficam guardados na tua conta, para os veres em todos os aparelhos e poderes dividir despesas com outras pessoas.')} perks={[L('Demora menos de um minuto'), L('Os teus dados ficam como estão')]}><Groups /></LoginGate>} />
+          <Route path="/grupos/:id" element={<LoginGate icon="M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8" title={L('Entra para usares os grupos')} text={L('Os grupos ficam guardados na tua conta, para os veres em todos os aparelhos e poderes dividir despesas com outras pessoas.')} perks={[L('Demora menos de um minuto'), L('Os teus dados ficam como estão')]}><Groups /></LoginGate>} />
           <Route path="/contas" element={SIMPLE_UI && isMobile ? <SimpleAccounts /> : <Accounts />} />
           <Route path="/contas-completo" element={<Accounts />} />
           <Route path="/visao-mensal" element={SIMPLE_UI && isMobile ? <SimpleOverview /> : <Overview />} />
           <Route path="/calendario" element={<Calendar />} />
           <Route path="/dia/:date" element={<DayDetail />} />
+           <Route path="/dia/:date/:day" element={<DayDetail />} />
           <Route path="/transacoes" element={<Transactions />} />
           <Route path="/orcamentos" element={SIMPLE_UI && isMobile ? <SimpleLimits /> : <Budgets />} />
           <Route path="/orcamentos-completo" element={<Budgets />} />
           <Route path="/metas" element={SIMPLE_UI && isMobile ? <SimpleGoals /> : <Goals />} />
+          {CHALLENGES_ON && <Route path="/desafios" element={<Suspense fallback={null}><Challenges /></Suspense>} />}
           <Route path="/salarios" element={<Salaries />} />
           <Route path="/categorias" element={<Categories />} />
           <Route path="/definicoes" element={<Settings />} />
-          <Route path="/plus" element={<PlusPage />} />
+          <Route path="/plus" element={<LoginGate icon="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" title={L('Entra para veres os planos')} text={L('Os planos ficam ligados à tua conta, para os usares em todos os aparelhos.')} perks={[L('Demora menos de um minuto'), L('Os teus dados ficam como estão')]}><PlusPage /></LoginGate>} />
           <Route path="/ajuda" element={<HelpPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/irs" element={<IrsPage />} />
           <Route path="/subscricoes" element={<RecurringPage />} />
           <Route path="/ano" element={<YearPage />} />
-          <Route path="/desafios" element={<ChallengesPage />} />
+          {LabPage && <Route path="/lab" element={<Suspense fallback={null}><LabPage /></Suspense>} />}
           <Route path="/garantias" element={<WarrantiesPage />} />
           <Route path="/independentes" element={<FreelancePage />} />
-          <Route path="/casa" element={<FamilyPage />} />
-          <Route path="/assistente" element={<AssistantPage />} />
+          <Route path="/casa" element={<LoginGate icon="M3 10 12 3l9 7M5 10v10h14V10M10 20v-6h4v6" title={L('Entra para partilhares a casa')} text={L('As despesas da casa são partilhadas com outras pessoas, por isso precisam da tua conta.')} perks={[L('Demora menos de um minuto'), L('Os teus dados ficam como estão')]}><FamilyPage /></LoginGate>} />
+          <Route path="/assistente" element={<LoginGate icon="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" title={L('Entra para usares o assistente')} text={L('O assistente com IA precisa da tua conta para responder às tuas perguntas sobre o teu dinheiro.')} perks={[L('Demora menos de um minuto'), L('Os teus dados ficam como estão')]}><AssistantPage /></LoginGate>} />
           <Route path="/dividir" element={<Navigate to="/grupos" replace />} />
-          {import.meta.env.DEV && <Route path="/demo" element={<DemoPage />} />}
         </Routes>
         </div>
         {/* PC: Definições numa janela a flutuar por cima da página aberta */}
@@ -257,18 +273,22 @@ export default function App() {
       <MobileNav />
       <TxFormHost key={'tx' + dbName} />
       <ImportHost key={'im' + dbName} />
+      <NoteToasts key={'nt' + dbName} />
+      {!PC_MOBILE && <MonthEndPopup key={'me' + dbName} />}
       <WelcomeSplash />
+      <SavingsTipPopup />
+      <AppStatusGate />
       {!IS_DEMO && <LoginWindow />}
       {!IS_DEMO && <Guide />}
       {!IS_DEMO && <AccountNudge />}
       <MobileTutorial enabled={isMobile && !PC_MOBILE} />
-      {!IS_DEMO && <UpdateNotice />}
+      {(!IS_DEMO || DEMO_FULL) && <UpdateNotice />}
       {!IS_DEMO && <SplitInvitePopup />}
-      {!IS_DEMO && <RecurringPopup key={'rp' + dbName} />}
+      {(!IS_DEMO || DEMO_FULL) && <RecurringPopup key={'rp' + dbName} />}
       {!IS_DEMO && <DuplicateAccountsPopup />}
       {adminLogin && <AdminLogin onDone={() => { setAdminLogin(false); window.location.hash = '#/admin'; }} onCancel={() => setAdminLogin(false)} />}
       {ann && <div className={'ann-bar ' + ann.level} role="status"><span>{ann.message}</span><button type="button" onClick={ann.close} aria-label={L('Fechar')}>✕</button></div>}
-      {IS_DEMO && <DemoGate />}
+      {IS_DEMO && !DEMO_FULL && <DemoGate />}
       {mergeCount > 0 && (
         <div className="spi-back md-back" onMouseDown={(e) => { if (e.target === e.currentTarget && !merging) decideMerge(false); }}>
           <div className="spi-card md-card" role="dialog" aria-modal="true" aria-labelledby="md-title">

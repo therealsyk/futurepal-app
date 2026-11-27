@@ -1,4 +1,5 @@
 import { joinDesc, splitDesc } from '../core/debtPlan';
+import { moneyIn } from '../ui/formFields';
 import { L } from '../i18n/phrases';
 import { fill } from '../ui/AccountPlan';
 import { FormError, useMissing } from '../ui/missing';
@@ -265,7 +266,7 @@ export function Accounts() {
             {tFrom && tTarget && tFrom.currency !== tTarget.currency && <p className="fx-error">{t('accounts.err_currency')}</p>}
             <div className="fx-two">
               <Field label={t('accounts.amount')} miss={missT.cls('amount')}>
-                <input className="fx-input big" autoFocus inputMode="decimal" value={tdraft.amount} placeholder="0,00" onChange={(e) => setTdraft({ ...tdraft, amount: e.target.value })} />
+                <input className="fx-input big" autoFocus inputMode="decimal" value={tdraft.amount} placeholder="0,00" onChange={(e) => setTdraft({ ...tdraft, amount: moneyIn(e.target.value) })} />
               </Field>
               <Field label={t('accounts.date')}>
                 <DatePicker value={tdraft.date} onChange={(v) => setTdraft({ ...tdraft, date: v })} />
@@ -277,7 +278,7 @@ export function Accounts() {
             <Field label={t('accounts.note')}>
               <input className="fx-input" value={tdraft.note} placeholder={t('accounts.notePlaceholder')} onChange={(e) => setTdraft({ ...tdraft, note: e.target.value })} />
             </Field>
-            {(tTarget?.type === 'debt' || tTarget?.type === 'savings') && <p className="fx-hint">{tTarget.type === 'debt' ? t('accounts.abateExpenseHint') : L('Passar dinheiro para a poupança conta como despesa ligada a essa poupança; o património líquido não muda e não há duplicação.')}</p>}
+            {(tTarget?.type === 'debt' || tTarget?.type === 'savings') && <p className="fx-hint">{tTarget.type === 'debt' ? t('accounts.abateExpenseHint') : L('É só uma transferência: não conta como gasto.')}</p>}
           </>
         )}
       </Sheet>
@@ -313,7 +314,7 @@ export function Accounts() {
               </Field>
             </div>
             <Field label={t('accounts.initialBalance')}>
-              <input className="fx-input big" inputMode="decimal" value={draft.initial} placeholder="0" onChange={(e) => setDraft({ ...draft, initial: e.target.value })} />
+              <input className="fx-input big" inputMode="decimal" value={draft.initial} placeholder="0" onChange={(e) => setDraft({ ...draft, initial: moneyIn(e.target.value, true) })} />
             </Field>
             <Toggle on={draft.includeInNetWorth} onChange={(v) => setDraft({ ...draft, includeInNetWorth: v })} label={t('accounts.includeNetWorth')} hint={t('accounts.includeNetWorthHint')} />
             <Toggle on={draft.isDefault} onChange={(v) => setDraft({ ...draft, isDefault: v })} label={t('accounts.defaultAccount')} hint={t('accounts.defaultAccountHint')} />
@@ -325,7 +326,7 @@ export function Accounts() {
                 {draft.recOn && (
                   <div className="fx-two">
                     <Field label={t('accounts.amount')}>
-                      <input className="fx-input big" inputMode="decimal" value={draft.recAmount} placeholder="0,00" onChange={(e) => setDraft({ ...draft, recAmount: e.target.value })} />
+                      <input className="fx-input big" inputMode="decimal" value={draft.recAmount} placeholder="0,00" onChange={(e) => setDraft({ ...draft, recAmount: moneyIn(e.target.value) })} />
                     </Field>
                     <Field label={t('accounts.recDay')}>
                       <input className="fx-input" type="number" min={1} max={31} value={draft.recDay} onChange={(e) => setDraft({ ...draft, recDay: e.target.value })} />

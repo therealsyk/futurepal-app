@@ -1,4 +1,5 @@
 import { LockedPreview } from '../ui/LockedPreview';
+import { moneyIn } from '../ui/formFields';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -265,7 +266,7 @@ function AssistantChat({ own, cfg, onCfg, allowed }: { own: boolean; cfg: AiConf
           <p className="fx-muted fx-small">{t('assistant.confirmSub')}</p>
           <Field label={t('family.what')}><input className="fx-input" value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} /></Field>
           <div className="fx-two">
-            <Field label={t('family.amount')}><input className="fx-input" inputMode="decimal" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} /></Field>
+            <Field label={t('family.amount')}><input className="fx-input" inputMode="decimal" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: moneyIn(e.target.value) })} /></Field>
             <Field label={t('family.date')}><DatePicker value={draft.date} onChange={(v) => setDraft({ ...draft, date: v })} /></Field>
           </div>
           <Field label={t('assistant.category')}>

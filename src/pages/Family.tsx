@@ -1,4 +1,5 @@
 import { L } from '../i18n/phrases';
+import { moneyIn } from '../ui/formFields';
 import { useMissing } from '../ui/missing';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { appConfirm } from '../ui/confirm';
@@ -222,7 +223,7 @@ function FamilyInner() {
         {miss.note}
         <Field label={t('family.what')} miss={miss.cls('desc')}><input className="fx-input" value={f.description} placeholder={t('family.whatPh')} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         <div className="fx-two">
-          <Field label={t('family.amount')} miss={miss.cls('amount')}><input className="fx-input" inputMode="decimal" value={f.amount} placeholder="0,00" onChange={(e) => setF({ ...f, amount: e.target.value })} /></Field>
+          <Field label={t('family.amount')} miss={miss.cls('amount')}><input className="fx-input" inputMode="decimal" value={f.amount} placeholder="0,00" onChange={(e) => setF({ ...f, amount: moneyIn(e.target.value) })} /></Field>
           <Field label={t('family.date')}><DatePicker value={f.date} onChange={(v) => setF({ ...f, date: v })} /></Field>
         </div>
         <Field label={t('family.whoPaid')}>

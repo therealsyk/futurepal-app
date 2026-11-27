@@ -23,11 +23,13 @@ import { milestone } from '../core/onboarding';
 import { listenSplit, tellSplit } from '../core/splitLive';
 import { IS_DEMO } from '../demo/demo';
 import { BottomSheet } from './SimplePages';
+import { HowCards } from './NewAccount';
 import { DayRows } from './DebtBoost';
 import { CALENDAR, Crown, EMPTY_IC, Face, GTile, SplitGroup, SplitIntro, splitIntroSeen, type Member, type SplitEditInfo } from './Split';
 import { openTxForm, useTxSaved } from '../ui/TxForm';
 import { L } from '../i18n/phrases';
 import { openLogin } from '../ui/LoginWindow';
+import { LoginPopup, useNeedsLogin } from '../ui/LoginLock';
 
 // Ícone do cartão: adivinhado pelo nome do grupo (senão, um ícone neutro)
 const KINDS: Array<[RegExp, string]> = [
@@ -63,10 +65,13 @@ export function Groups() {
   const [crew, setCrew] = useState<Record<string, { members: Member[]; pending: number; due: boolean }>>({}); // pessoas de cada grupo dividido
   const [alive, setAlive] = useState<Set<string> | null>(null); // divisões que existem mesmo (null = ainda não se sabe)
   const [name, setName] = useState('');
-  const [adding, setAdding] = useState<'new' | Group | null>(null); // grupo novo, ou um que já existe e passa a ser dividido
+  const [adding, setAdding] = useState<'new' | Group | null>(null), [askLogin, setAskLogin] = useState(false);
+  // criar um grupo novo precisa de sessão (no demo do site não há login: deixa criar)
+  const needLogin = useNeedsLogin(), newGroup = () => (!needLogin ? setAdding('new') : setAskLogin(true)); // grupo novo, ou um que já existe e passa a ser dividido
   const [split, setSplit] = useState(false);
   const [people, setPeople] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [gStep, setGStep] = useState<'name' | 'how' | 'people'>('name'); // novo grupo por passos
   const [edit, setEdit] = useState<Group | null>(null), [color, setColor] = useState(''), [image, setImage] = useState(''), [picErr, setPicErr] = useState('');
   const pickPhoto = async (f?: File) => { if (!f) return; try { setImage(await squareImage(f)); setPicErr(''); } catch { setPicErr(L('Não foi possível abrir esta foto. Experimenta outra (JPG ou PNG).')); } };
   const missing = useMissing(), emissing = useMissing();
@@ -156,7 +161,7 @@ export function Groups() {
   const splitOf = (gid: string) => { const k = splitIdOf(gid); return k && (!alive || alive.has(k)) ? k : null; }; // divisão apagada: volta a ser um grupo normal
   const sharedOf = (id2: string) => { const k = splitIdOf(id2); return k ? shared[k] : undefined; };
   const count = (n: number) => `${n} ${n === 1 ? L('movimento') : L('movimentos')}`;
-  const close = () => { setAdding(null); setName(''); setSplit(false); setPeople([]); miss.reset(); };
+  const close = () => { setAdding(null); setName(''); setSplit(false); setPeople([]); setGStep('name'); miss.reset(); };
   // cria o grupo da divisão e envia os convites; devolve o id
   const startSplit = async (): Promise<string | null> => {
     const sb = getSupabase();
@@ -210,18 +215,44 @@ export function Groups() {
     await load(); navigate(`/grupos/${gid}`, { replace: true });
   };
 
+  const G_IDEAS: Array<[string, string]> = [['🏖️', L('Férias')], ['🏠', L('Casa')], ['🍽️', L('Jantares')], ['✈️', L('Viagem')], ['🎉', L('Festa')], ['🛒', L('Compras')]];
+  const nameNext = () => { if (!name.trim()) { miss.check(); return; } miss.reset(); setGStep('how'); };
+  const newWizard = adding === 'new' && <div className="gw grw" key={gStep}>
+    <ol className="efw-dots" aria-hidden="true">{(['name', 'how', ...(split ? ['people'] : [])] as string[]).map((x) => <li key={x} className={x === gStep ? 'on' : ''} />)}</ol>
+    {gStep === 'name' && <>
+      <p className="efw-q">{L('Para que é este grupo?')}<small>{L('Escolhe uma ideia ou escreve o nome.')}</small></p>
+      <div className="svw-kinds">{G_IDEAS.map(([e, l], i) => <button key={l} type="button" style={{ '--i': i } as CSSProperties} className={name === l ? 'on' : ''} onClick={() => { setName(l); miss.reset(); setGStep('how'); }}><span>{e}</span>{l}</button>)}</div>
+      <div className={'svw-in' + miss.cls('name')}><input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') nameNext(); }} placeholder={L('Ex.: Férias de verão')} aria-label={L('Nome do grupo')} /><button type="button" onClick={nameNext}>{L('Continuar')}<Ic d="M5 12h14M13 6l6 6-6 6" size={15} /></button></div>
+    </>}
+    {gStep === 'how' && <>
+      <p className="efw-q">{L('Quem vai usar este grupo?')}<small>{name}</small></p>
+      <HowCards value={split ? 'split' : 'me'} onChange={(v) => { const on = v === 'split'; setSplit(on); if (on) { if (!splitIntroSeen()) setIntro(true); setGStep('people'); } }} options={[
+        { id: 'me', icon: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', title: L('Só para mim'), text: L('Juntas as despesas de uma viagem, obra ou evento e vês quanto gastaste no total.') },
+        ...(IS_DEMO ? [] : [{ id: 'split', icon: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8', title: L('Dividir com outras pessoas'), text: L('Cada um paga a sua parte e vês quem já pagou.') }]),
+      ]} />
+      {!split && <button type="button" className="tx-addbtn" disabled={busy} onClick={create}>{L('Criar grupo')} 🎉</button>}
+      {split && <button type="button" className="tx-addbtn" onClick={() => setGStep('people')}>{L('Continuar')}<Ic d="M5 12h14M13 6l6 6-6 6" size={16} /></button>}
+    </>}
+    {gStep === 'people' && <>
+      <p className="efw-q">{L('Com quem vais dividir?')}<small>{L('Escreve o email ou o telemóvel de cada pessoa. Recebem um convite.')}</small></p>
+      {me ? <div className="tx-rows"><InviteRow value={people} onChange={setPeople} cls={miss.cls('people')} /></div>
+        : <div className="mv-card sp-start"><p>{L('Inicia sessão para convidares pessoas e dividires as despesas deste grupo.')}</p><button type="button" className="sh-btn out sm" onClick={() => openLogin()}>{L('Iniciar sessão')}</button></div>}
+      <button type="button" className="tx-addbtn" disabled={busy || !me} onClick={create}>{L('Criar grupo')} 🎉</button>
+    </>}
+  </div>;
   const sheet = adding && (
-    <BottomSheet title={adding === 'new' ? L('Novo grupo') : adding.name} onClose={close}>
+    <BottomSheet title={adding === 'new' ? L('Novo grupo') : adding.name} onClose={close} onBack={adding === 'new' && gStep !== 'name' ? () => setGStep(gStep === 'people' ? 'how' : 'name') : undefined}>
       <div className="acc-form">
         {miss.note}
+        {newWizard}
+        {adding !== 'new' && <>
         <div className="tx-rows">
-          {adding === 'new' && <TextRow icon={FI.name} label={L('Nome')} value={name} onChange={setName} placeholder={L('Ex.: Férias de verão')} cls={miss.cls('name')} />}
-          {!IS_DEMO && adding === 'new' && <SwitchRow icon="M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8" label={L('Dividir despesas com outras pessoas?')} sub={split ? undefined : L('Cada um paga a sua parte e vê quem já pagou')} on={split} onChange={(v) => { setSplit(v); if (v && !splitIntroSeen()) setIntro(true); }} />}
           {split && (me ? <InviteRow value={people} onChange={setPeople} cls={miss.cls('people')} /> : null)}
         </div>
-        {split && adding !== 'new' && of(adding.id).length > 0 && <p className="grp-hint">{L('As despesas que já estão neste grupo passam a ser divididas por todos.')}</p>}
+        {split && of(adding.id).length > 0 && <p className="grp-hint">{L('As despesas que já estão neste grupo passam a ser divididas por todos.')}</p>}
         {split && !me && <div className="mv-card sp-start"><p>{L('Inicia sessão para convidares pessoas e dividires as despesas deste grupo.')}</p><button type="button" className="sh-btn out sm" onClick={() => openLogin()}>{L('Iniciar sessão')}</button></div>}
-        <button type="button" className="tx-addbtn" disabled={busy || (split && !me)} onClick={create}>{adding === 'new' ? L('Criar grupo') : L('Convidar')}</button>
+        <button type="button" className="tx-addbtn" disabled={busy || (split && !me)} onClick={create}>{L('Convidar')}</button>
+        </>}
       </div>
     </BottomSheet>
   );
@@ -290,7 +321,9 @@ export function Groups() {
   return (
     <div className="fx-page mv sh">
       <header className="mv-head gpz-head"><h1 className="sh-title">{L('Grupos')}</h1></header>
-      {groups.length === 0 && <EmptyState icon="M4 6h16M4 12h16M4 18h10" title={L('Ainda não tens grupos')} text={L('Junta despesas de uma coisa só e vê quanto custou no total.')} examples={['✈️ Viagem', '🔨 Obras', '🎄 Natal']}  ask={L('Queres criar o teu primeiro grupo?')} onAsk={() => setAdding('new')} />}
+      {needLogin && <button type="button" className="glg-chip" onClick={() => openLogin('signin')}><span><Ic d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3" size={14} /></span>{L('Para criar grupos, entra na tua conta')}<b>{L('Entrar')}<Ic d="M9 6l6 6-6 6" size={14} /></b></button>}
+      {askLogin && <LoginPopup icon="M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8" title={L('Entra para criar grupos')} text={L('Os grupos ficam guardados na tua conta, para os veres em todos os aparelhos e poderes dividir despesas com outras pessoas.')} perks={[L('Demora menos de um minuto'), L('Os teus dados ficam como estão')]} onClose={() => setAskLogin(false)} />}
+      {groups.length === 0 && <EmptyState icon="M4 6h16M4 12h16M4 18h10" title={L('Ainda não tens grupos')} text={L('Junta despesas de uma coisa só e vê quanto custou no total.')} examples={['✈️ Viagem', '🔨 Obras', '🎄 Natal']}  ask={L('Queres criar o teu primeiro grupo?')} onAsk={newGroup} />}
       {(() => {
         const doneOf = (g: Group) => { const k = splitIdOf(g.id), x = k ? state[k] : undefined; return !!x?.at && x.open === 0; };
         const card = (g: Group, i: number) => {
@@ -319,7 +352,7 @@ export function Groups() {
         };
         const live = groups.filter((g) => !doneOf(g)), fin = groups.filter(doneOf);
         return <>
-          {groups.length > 0 && <div className="gl-grid">{live.map(card)}<AddTile label={L('Novo grupo')} onClick={() => setAdding('new')} /></div>}
+          {groups.length > 0 && <div className="gl-grid">{live.map(card)}<AddTile label={L('Novo grupo')} onClick={newGroup} /></div>}
           {fin.length > 0 && <>
             <h2 className="gg-sec"><Ic d="M20 6 9 17l-5-5" size={16} />{L('Concluídos')}<small>{fin.length}</small></h2>
             <div className="gl-grid">{fin.map((g, i) => card(g, live.length + i))}</div>

@@ -14,6 +14,8 @@ import './ui/theme.css';
 import './ui/finity.css';
 import './ui/mobile.css';
 import './ui/pc-mobile.css';
+import './ui/debtboost.css';
+import './ui/plan-day.css'; // Planeamento › Dia e Semana // depois das outras: as regras novas (dbx-, gtip, rst, nac-sec...) ganham às antigas
 import { loadSettings, setTheme } from './core/settings';
 import { prepareDemo } from './demo/demo';
 import { setupAndroidBack } from './core/androidBack';

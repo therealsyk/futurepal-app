@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { describe, it, beforeEach, expect } from 'vitest';
 import { createDatabase } from '../db/database';
 import type { WalletDB } from '../db/database';
-import { listAccounts, createAccount, addTransfer, removeTransfer, loadTransfers, accountBalanceCents } from './accounts';
+import { listAccounts, createAccount, addTransfer, removeTransfer, loadTransfers, accountBalanceCents, migrateTransferExpenses, DEBT_PAYMENT_CAT } from './accounts';
 import { reservedByAccount } from './goalReserve';
 
 let db: WalletDB;
@@ -39,9 +39,31 @@ describe('Transferências para debt/savings — contabilização única', () => 
     const linked = txs.filter((x) => x.transferId === t.id && !x.deletedAt);
     expect(linked.length).toBe(1);
     expect(linked[0].amountCents).toBe(10000);
+    expect(linked[0].categoryId).toBe(DEBT_PAYMENT_CAT); // categorizada como pagamento de dívida
   });
 
-  it('meta ligada a conta savings: Spendings -X, Savings +X, despesa explícita única', async () => {
+  it('não deixa transferir a partir de uma conta de dívida', async () => {
+    const main = await acc('Main', 'spending', 100000);
+    const debt = await acc('Casa', 'debt', 500000);
+    await expect(addTransfer(db, { fromAccountId: debt.id, toAccountId: main.id, amountCents: 10000, date: '2026-11-25', note: '' })).rejects.toThrow('transfer:fromDebt');
+  });
+
+  it('migra dados antigos: dívida → "Pagamento de dívidas", poupança → só transferência', async () => {
+    const main = await acc('Main', 'spending', 100000);
+    const debt = await acc('Carro', 'debt', 500000), sav = await acc('Fundo', 'savings', 0);
+    const td = await addTransfer(db, { fromAccountId: main.id, toAccountId: debt.id, amountCents: 10000, date: '2026-11-25', note: '' });
+    const ts = await addTransfer(db, { fromAccountId: main.id, toAccountId: sav.id, amountCents: 5000, date: '2026-11-25', note: '' });
+    // simula registos antigos
+    await db.transactions.update('tr-' + td.id, { categoryId: 'transfer-debt' });
+    await db.transactions.add({ id: 'tr-' + ts.id, date: '2026-11-25', type: 'expense', categoryId: 'transfer-savings', description: '', amountCents: 5000, currency: 'EUR', accountId: main.id, transferId: ts.id, createdAt: '', updatedAt: '', deletedAt: null });
+    expect(await migrateTransferExpenses(db)).toBe(2);
+    expect((await db.transactions.get('tr-' + td.id))?.categoryId).toBe(DEBT_PAYMENT_CAT);
+    expect((await db.transactions.get('tr-' + ts.id))?.deletedAt).not.toBeNull();
+    expect(await bal(main)).toBe(85000); // o saldo não muda com a migração
+    expect(await migrateTransferExpenses(db)).toBe(0); // pode correr outra vez
+  });
+
+  it('meta ligada a conta savings: Spendings -X, Savings +X, é só transferência (sem despesa)', async () => {
     const main = await acc('Main', 'spending', 100000);
     const sav = await acc('Casa', 'savings', 0);
     const t = await addTransfer(db, { fromAccountId: main.id, toAccountId: sav.id, amountCents: 10000, date: '2026-11-25', note: '' });
@@ -49,7 +71,7 @@ describe('Transferências para debt/savings — contabilização única', () => 
     expect(await bal(sav)).toBe(10000);
     const txs = await db.transactions.toArray();
     const linked = txs.filter((x) => x.transferId === t.id && !x.deletedAt);
-    expect(linked.length).toBe(1);
+    expect(linked.length).toBe(0);
   });
 
   it('meta ligada a debt/savings NÃO reserva saldo (anti-duplicação)', async () => {

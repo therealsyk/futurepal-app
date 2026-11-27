@@ -4,6 +4,7 @@ import { stampNew } from '../db/database';
 import { assertCents } from './money';
 import { CATALOG_ITEMS } from './categoryCatalog';
 import { monthEnd, todayISO } from './dates';
+import { joinDesc, splitDesc } from './debtPlan';
 
 export const MAX_ACTIVE_CATEGORIES = 100;
 
@@ -619,8 +620,12 @@ export async function addRecurring(db: WalletDB, input: Omit<Recurring, 'id' | '
 // Generate transactions for recurring entries up to `untilDate` (YYYY-MM-DD).
 // Returns the list of transactions that should be inserted.
 type RecurringOut = Omit<Transaction, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'> & { toAccountId?: string };
+/** Na app: as despesas recorrentes só entram depois de a pessoa confirmar que foram pagas (core/recurringConfirm.ts).
+ *  Desligado por defeito (testes e importações antigas continuam a gerar tudo sozinho). */
+let ASK_EXPENSES = false;
+export const askBeforeRecurringExpenses = (on: boolean) => { ASK_EXPENSES = on; };
 export async function expandRecurring(db: WalletDB, untilDate: string): Promise<RecurringOut[]> {
-  const recs = (await db.recurrings.toArray()).filter((r) => r.deletedAt === null);
+  const recs = (await db.recurrings.toArray()).filter((r) => r.deletedAt === null && !(ASK_EXPENSES && r.type === 'expense' && !r.toAccountId));
   const out: RecurringOut[] = [];
   for (const r of recs) {
     let date = r.nextDate;
@@ -645,10 +650,11 @@ export async function materializeDueRecurrings(db: WalletDB, today: string): Pro
       // Se a conta de destino ainda não existe (testes/seed), assume-se poupança — é o caso típico de recorrente para savings.
       const destAcc = await db.accounts.get(it.toAccountId);
       const destType = destAcc?.type ?? 'savings';
-      const categoryId = it.categoryId ?? (destType === 'debt' ? 'transfer-debt' : destType === 'savings' ? 'transfer-savings' : null);
+      // dívida: despesa na categoria "Pagamento de dívidas"; poupança/gastos: só transferência (não é gasto)
+      const categoryId = destType === 'debt' ? 'cat-catDebtPayment' : null;
       const row = stampNew<Transfer>({ fromAccountId: it.accountId, toAccountId: it.toAccountId, amountCents: it.amountCents, date: it.date, note: it.description, categoryId, transactionId: null });
       // Despesa ligada à transferência (transferId): conta nas estatísticas mas não movimenta o saldo duas vezes.
-      const tx = destType === 'spending' ? null : stampNew<Transaction>({ date: it.date, type: 'expense', categoryId, description: it.description || 'Transferência', amountCents: it.amountCents, currency: it.currency, accountId: it.accountId, transferId: row.id });
+      const tx = destType !== 'debt' || !categoryId ? null : stampNew<Transaction>({ date: it.date, type: 'expense', categoryId, description: it.description || 'Transferência', amountCents: it.amountCents, currency: it.currency, accountId: it.accountId, transferId: row.id });
       if (tx) { tx.id = 'tr-' + row.id; row.transactionId = tx.id; await db.transactions.add(tx); }
       await db.transfers.add(row);
       continue;
@@ -677,4 +683,26 @@ export async function listGroups(db: WalletDB): Promise<Group[]> {
 // Transactions belonging to a group.
 export async function transactionsInGroup(db: WalletDB, groupId: string): Promise<Transaction[]> {
   return (await db.transactions.toArray()).filter((t) => t.deletedAt === null && t.groupId === groupId);
+}
+
+/** Metas que juntam sozinhas todos os meses (plano com `auto` nas notas): regista as vezes que já venceram
+ *  (até hoje, inclusive) e avança a próxima data. O dinheiro fica reservado na conta escolhida, como ao juntar à mão. */
+export async function materializeGoalAuto(db: WalletDB, today: string): Promise<number> {
+  let n = 0;
+  for (const g of await db.goals.toArray()) {
+    if (g.deletedAt) continue;
+    const { text, plan } = splitDesc(g.notes);
+    if (!plan?.auto || plan.monthlyCents <= 0) continue;
+    const add: Array<{ date: string; cents: number; accountId?: string; note?: string }> = [];
+    let next = plan.auto.next;
+    for (let guard = 0; next <= today && guard < 120; guard++) {
+      add.push({ date: next, cents: plan.monthlyCents, ...(plan.auto.acc ? { accountId: plan.auto.acc } : {}) });
+      next = advanceDate(next, 'monthly', plan.auto.day);
+    }
+    if (!add.length) continue;
+    const total = add.reduce((a, c) => a + c.cents, 0);
+    await db.goals.update(g.id, { currentCents: g.currentCents + total, contributions: [...(g.contributions ?? []), ...add], notes: joinDesc(text, { ...plan, auto: { ...plan.auto, next } }), updatedAt: new Date().toISOString() });
+    n += add.length;
+  }
+  return n;
 }

@@ -128,6 +128,7 @@ export default function SetupWizard({ onDone }: { onDone: (settings: AppSettings
         {step === 'ask' && <div className="on-col">
           <h1>{L('O que queres fazer primeiro?')}</h1>
           <div className="on-choices">{choices.map(([id, label], i) => <button key={id} type="button" style={{ '--i': i } as CSSProperties} onClick={() => pick(id)} data-testid={'ob-goal-' + id}><span><Ic d={IC[id]} size={26} /></span><b>{label}</b><Ic d={ICON.right} size={18} /></button>)}</div>
+          <div className="on-bank" role="note"><div className="on-bank-h"><span aria-hidden="true"><Ic d="M3 10 12 4l9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" size={18} /></span><b>{L('Bom saber')}</b></div><p>{L('A app ajuda-te a organizar despesas e poupanças, mas não mexe no teu dinheiro nem substitui o teu banco. As transferências e pagamentos reais continuas a fazê-los tu, no banco.')}</p></div>
         </div>}
         {step === 'act' && goal === 'expenses' && <ExpenseAct currency={currency} language={language} onDone={() => setStep('done')} />}
         {step === 'act' && goal === 'goal' && <GoalAct currency={currency} onCurrency={() => setChoosing(true)} onDone={() => setStep('done')} />}

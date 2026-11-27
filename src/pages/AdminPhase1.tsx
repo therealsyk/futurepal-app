@@ -8,7 +8,7 @@ import { Sheet, PickMenu } from '../ui/fx';
 import { L } from '../i18n/phrases';
 import { CI_ENABLED } from '../core/ciFlag';
 
-export type AdminTab = 'ci_overview' | 'ci_categories' | 'ci_trends' | 'ci_savings' | 'ci_quality' | 'ci_reports' | 'overview' | 'engagement' | 'health' | 'safety' | 'money' | 'live' | 'users' | 'plans' | 'tickets' | 'versions' | 'audit' | 'security' | 'team';
+export type AdminTab = 'ci_overview' | 'ci_categories' | 'ci_trends' | 'ci_savings' | 'ci_quality' | 'ci_reports' | 'overview' | 'engagement' | 'health' | 'safety' | 'money' | 'live' | 'users' | 'plans' | 'tickets' | 'versions' | 'audit' | 'security' | 'team' | 'tests' | 'status';
 const PLAN_NAME: Record<string, string> = { free: 'Free', plus: 'Plus', family: 'Family', pro: 'Pro' };
 const sb = () => getSupabase()!;
 const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleString(loadSettings().language, { dateStyle: 'short', timeStyle: 'short' }) : '—');
@@ -22,15 +22,6 @@ const ago = (d?: string | null) => {
 };
 const ERR_SQL = 'Corre o ficheiro supabase/admin_phase1.sql no Supabase.';
 
-export function AdminTabs({ tab, onTab }: { tab: AdminTab; onTab: (t: AdminTab) => void }) {
-  const tabs: Array<[AdminTab, string]> = [['overview', 'Visão geral'], ['users', 'Utilizadores'], ['tickets', 'Tickets'], ['audit', 'Auditoria'], ['security', 'Segurança']];
-  return (
-    <div className="ad-tabs" role="tablist">
-      {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => onTab(id)}>{L(label)}</button>)}
-    </div>
-  );
-}
-
 export function AdminPhase1({ tab }: { tab: AdminTab }) {
   if (tab === 'users') return <UsersPanel />;
   if (tab === 'tickets') return <TicketsPanel />;
@@ -41,31 +32,6 @@ export function AdminPhase1({ tab }: { tab: AdminTab }) {
 }
 
 /** Visão geral: DAU/WAU/MAU, crescimento, retenção e churn + gráfico de ativos por dia. */
-type Act = { dau: number; wau: number; mau: number; wau_prev: number; mau_prev: number; daily: Array<{ day: string; n: number }>; ret_d1: number | null; ret_d7: number | null; ret_d30: number | null; churn: number | null };
-export function AdminActivity() {
-  const [a, setA] = useState<Act | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { sb().rpc('admin_activity').then(({ data, error }) => { if (error) setErr(L(ERR_SQL)); else setA(data as Act); }, () => {}); }, []);
-  if (err) return <p className="fx-muted fx-small">{err}</p>;
-  if (!a) return null;
-  const growth = (n: number, p: number) => (p > 0 ? `${n >= p ? '+' : ''}${Math.round(((n - p) / p) * 100)}%` : '—');
-  const max = Math.max(1, ...a.daily.map((d) => d.n));
-  const pct = (v: number | null) => (v === null ? '—' : `${v}%`);
-  const cards: Array<[string, string | number, string?]> = [
-    ['DAU', a.dau], ['WAU', a.wau, growth(a.wau, a.wau_prev)], ['MAU', a.mau, growth(a.mau, a.mau_prev)],
-    [L('Retenção D1'), pct(a.ret_d1)], [L('Retenção D7'), pct(a.ret_d7)], [L('Retenção D30'), pct(a.ret_d30)], [L('Churn mensal'), pct(a.churn)],
-  ];
-  return (
-    <>
-      <div className="pm-wrapped">{cards.map(([l, v, g]) => <div key={l} className="pm-wcard"><small>{l}</small><strong>{v}</strong>{g && <small className={g.startsWith('-') ? 'fx-neg' : 'fx-pos'}>{g} {L('vs período anterior')}</small>}</div>)}</div>
-      <div className="fx-card ad-card">
-        <h3>{L('Utilizadores ativos por dia (90 dias)')}</h3>
-        <div className="ad-bars">{a.daily.map((d) => <i key={d.day} title={`${d.day}: ${d.n}`} style={{ height: `${(d.n / max) * 100}%` }} />)}</div>
-      </div>
-    </>
-  );
-}
-
 /** Utilizadores: lista pseudónima com filtros, detalhe e ações com motivo obrigatório. */
 type URow = { id: string; ref: string; email_masked: string; plan: string; plan_until: string | null; status: string; platform: string | null; app_version: string | null; created_at: string; last_seen: string | null; total: number };
 function UsersPanel() {
@@ -362,26 +328,14 @@ export function useAdminMfa(): { needCode: boolean; verify: (code: string) => Pr
   };
 }
 
-export function AdminMfaGate({ verify }: { verify: (code: string) => Promise<boolean> }) {
-  const [code, setCode] = useState('');
-  const [bad, setBad] = useState(false);
-  return (
-    <div className="fx-card ad-card ad-mfa">
-      <h3>{L('Verificação em dois passos')}</h3>
-      <p className="fx-muted">{L('Escreve o código de 6 dígitos da tua app autenticadora.')}</p>
-      <div className="fx-inline" style={{ gap: 8 }}>
-        <input className="fx-input" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="123456" autoFocus />
-        <button type="button" className="fx-btn primary" disabled={code.length !== 6} onClick={async () => setBad(!(await verify(code)))}>{L('Entrar')}</button>
-      </div>
-      {bad && <p className="fx-error">{L('Código errado. Tenta outra vez.')}</p>}
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------------------------------------------
  * Layout do painel (ao estilo shadcn-admin): barra lateral própria com grupos, barra de topo e conteúdo.
  * ---------------------------------------------------------------------------------------------- */
 const NAV: Array<{ group: string; items: Array<{ id: AdminTab; label: string; desc: string; icon: string }> }> = [
+  { group: 'Ferramentas', items: [
+    { id: 'status', label: 'Estado da app', desc: 'Manutenção quando há um problema grave, ou terminar o projeto.', icon: 'M12 3v9M18.4 6.6a9 9 0 1 1-12.8 0' },
+    { id: 'tests', label: 'Testes', desc: 'Gera uma pessoa fictícia com o perfil que escolheres, para testar ecrãs e cálculos.', icon: 'M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3' },
+  ] },
   { group: 'Geral', items: [
     { id: 'overview', label: 'Dashboard', desc: 'Saúde do produto num relance: utilizadores, atividade e retenção.', icon: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z' },
     { id: 'live', label: 'Tempo real', desc: 'Quem está a usar a app agora, avisos para todos e gestão rápida.', icon: 'M3 12h4l3-8 4 16 3-8h4' },
@@ -414,8 +368,8 @@ const NAV: Array<{ group: string; items: Array<{ id: AdminTab; label: string; de
 
 // O que cada cargo vê no menu
 const ROLE_TABS: Record<string, AdminTab[]> = {
-  super: ['ci_overview', 'ci_categories', 'ci_trends', 'ci_savings', 'ci_quality', 'ci_reports', 'overview', 'engagement', 'health', 'safety', 'money', 'live', 'users', 'tickets', 'versions', 'audit', 'team', 'security'],
-  admin: ['ci_overview', 'ci_categories', 'ci_trends', 'ci_savings', 'ci_quality', 'ci_reports', 'overview', 'engagement', 'health', 'safety', 'money', 'live', 'users', 'tickets', 'versions', 'audit', 'security'],
+  super: ['ci_overview', 'ci_categories', 'ci_trends', 'ci_savings', 'ci_quality', 'ci_reports', 'overview', 'engagement', 'health', 'safety', 'money', 'live', 'users', 'tickets', 'versions', 'audit', 'team', 'security', 'tests', 'status'],
+  admin: ['ci_overview', 'ci_categories', 'ci_trends', 'ci_savings', 'ci_quality', 'ci_reports', 'overview', 'engagement', 'health', 'safety', 'money', 'live', 'users', 'tickets', 'versions', 'audit', 'security', 'tests', 'status'],
   moderator: ['overview', 'safety', 'tickets', 'security'],
   support: ['overview', 'safety', 'users', 'tickets', 'security'],
   finance: ['ci_overview', 'ci_categories', 'ci_trends', 'ci_savings', 'ci_quality', 'ci_reports', 'overview', 'money', 'users', 'security'],
@@ -500,9 +454,11 @@ export function AdminLogin({ onDone, onCancel }: { onDone: () => void; onCancel?
   const signIn = async () => {
     setErr(null);
     const u = user.trim().toLowerCase();
-    if (!/^[a-z0-9._-]{3,32}$/.test(u)) { setErr(L('Nome de utilizador ou senha errados.')); return; }
+    // nome de utilizador da equipa, ou o e-mail de uma conta que esteja na tabela de admins (ex.: a conta de suporte)
+    const isMail = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(u);
+    if (!isMail && !/^[a-z0-9._-]{3,32}$/.test(u)) { setErr(L('Nome de utilizador ou senha errados.')); return; }
     setBusy(true);
-    const { error } = await sb().auth.signInWithPassword({ email: `${u}@${STAFF_DOMAIN}`, password: pass });
+    const { error } = await sb().auth.signInWithPassword({ email: isMail ? u : `${u}@${STAFF_DOMAIN}`, password: pass });
     setBusy(false); setPass('');
     if (error) { setErr(L('Nome de utilizador ou senha errados.')); return; }
     const role = (await sb().rpc('admin_role')).data;

@@ -12,8 +12,8 @@ import { accountBalanceCents, salariesUntil } from './accounts';
 import { payoff, splitDesc } from './debtPlan';
 
 // ───────────────────────── preferências (um só sítio)
-export type AlertKind = 'lowBalance' | 'payment' | 'annual' | 'budget' | 'goal' | 'debt' | 'groups' | 'planning';
-export const ALERT_KINDS: AlertKind[] = ['planning', 'lowBalance', 'payment', 'annual', 'budget', 'goal', 'debt', 'groups'];
+export type AlertKind = 'lowBalance' | 'payment' | 'annual' | 'budget' | 'goal' | 'debt' | 'groups' | 'planning' | 'challenges';
+export const ALERT_KINDS: AlertKind[] = ['planning', 'lowBalance', 'payment', 'annual', 'budget', 'goal', 'debt', 'groups', 'challenges'];
 export interface AlertPrefs {
   on: Record<AlertKind, boolean>;
   advanceDays: number; // pagamentos próximos: com quantos dias de antecedência
@@ -23,13 +23,13 @@ export interface AlertPrefs {
   savingTips: boolean; // sugerir quanto se poupava sem pagamentos recorrentes não essenciais (subscrições)
 }
 export const DEFAULT_ALERT_PREFS: AlertPrefs = {
-  on: { planning: true, lowBalance: true, payment: true, annual: true, budget: true, goal: true, debt: true, groups: true },
-  advanceDays: 3, lowBalanceCents: 0, budgetTiers: [50, 80, 100], annualDays: [90, 60, 30], savingTips: true,
+  on: { planning: true, lowBalance: true, payment: true, annual: true, budget: true, goal: true, debt: true, groups: true, challenges: true },
+  advanceDays: 3, lowBalanceCents: 0, budgetTiers: [50, 75, 90, 100], annualDays: [90, 60, 30], savingTips: true,
 };
 const PREFS_KEY = 'wallet.alerts';
 export const NOTES_EVENT = 'wallet:notes';
 export function loadAlertPrefs(): AlertPrefs {
-  try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); return { ...DEFAULT_ALERT_PREFS, ...p, on: { ...DEFAULT_ALERT_PREFS.on, ...(p.on ?? {}) } }; } catch { return { ...DEFAULT_ALERT_PREFS }; }
+  try { const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); if (Array.isArray(p.budgetTiers) && p.budgetTiers.join() === '50,80,100') p.budgetTiers = [50, 75, 90, 100]; /* quem tinha os patamares antigos por defeito passa aos novos */ return { ...DEFAULT_ALERT_PREFS, ...p, on: { ...DEFAULT_ALERT_PREFS.on, ...(p.on ?? {}) } }; } catch { return { ...DEFAULT_ALERT_PREFS }; }
 }
 export function saveAlertPrefs(p: AlertPrefs): void {
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(p)); } catch { /* sem storage */ }
@@ -63,7 +63,7 @@ export interface PlanAlert {
   id: string; kind: AlertKind; priority: 1 | 2 | 3; // 1 = mais importante
   date: string; to: string;
   // dados para o texto (o texto é montado na interface, na língua da pessoa)
-  p: { cents?: number; name?: string; days?: number; tier?: number; ratio?: number; forecast?: boolean; date?: string; months?: number };
+  p: { cents?: number; name?: string; from?: string; days?: number; tier?: number; ratio?: number; forecast?: boolean; date?: string; months?: number };
 }
 
 /** Avisos a partir dos dados atuais. Pura (testável): recebe hoje, os dados e as preferências. */
@@ -92,8 +92,16 @@ export function buildAlerts(inp: PlanInput, prefs: AlertPrefs, catName: (id: str
     const lim = addDaysISO(today, prefs.advanceDays);
     for (const e of proj.events) if (e.cents < 0 && e.date <= lim && ['recurring', 'oneoff', 'instalment', 'transfer'].includes(e.kind))
       { const r = e.sourceId ? inp.recurrings.find((x) => x.id === e.sourceId) : undefined;
+        if (r?.toAccountId) continue; // transferências recorrentes têm um lembrete próprio (abaixo)
         const save = prefs.savingTips && r && isOptional(r, catKey) ? yearlyCents(r) : 0; // ratio = poupança por ano (só subscrições)
         out.push({ id: `pay:${e.id}`, kind: 'payment', priority: 2, date: e.date, to: e.to, p: { cents: -e.cents, name: e.label, days: daysBetween(today, e.date), ...(save ? { ratio: save } : {}) } }); }
+  }
+  // transferências recorrentes (para poupanças e dívidas): lembrete uns dias antes, para fazer o mesmo no banco
+  if (prefs.on.payment) for (const r of inp.recurrings) {
+    if (!r.toAccountId || r.deletedAt) continue;
+    const d = daysBetween(today, r.nextDate), name = (id?: string) => (inp.accounts as Account[]).find((a) => a.id === id)?.name ?? '';
+    if (d < 0 || d > Math.max(prefs.advanceDays, 3)) continue;
+    out.push({ id: `trRem:${r.id}:${r.nextDate}`, kind: 'payment', priority: 2, date: r.nextDate, to: '/contas', p: { cents: r.amountCents, name: name(r.toAccountId), from: name(r.accountId), days: d } });
   }
   // despesas anuais/semestrais: só o patamar atual (90/60/30 dias) → um aviso por patamar e ocorrência
   if (prefs.on.annual) for (const r of inp.recurrings) {

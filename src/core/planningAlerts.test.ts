@@ -9,6 +9,14 @@ const rec = (id: string, nextDate: string, cents: number, frequency: Recurring['
 const inp = (over: Partial<PlanInput> = {}): PlanInput => ({ today: '2026-11-10', currency: 'EUR', accounts: [main], txs: [], transfers: [], salaries: [], recurrings: [], budgets: [], goals: [], options: { ...DEFAULT_PLAN_OPTIONS, estimate: 'off' }, groups: { oweCents: 0, owedToMeCents: 0 }, ...over });
 
 describe('alertas do planeamento', () => {
+  it('lembra uma transferência recorrente uns dias antes (uma só vez, com origem e destino)', () => {
+    const sav: Account = { ...main, id: 'sav', name: 'Fundo', type: 'savings', isDefault: false };
+    const r = { ...rec('t1', '2026-11-12', 15000), toAccountId: 'sav' };
+    const a = buildAlerts(inp({ accounts: [main, sav], recurrings: [r] }), DEFAULT_ALERT_PREFS).filter((x) => x.id.startsWith('trRem:') || x.id.includes('t1'));
+    expect(a.map((x) => x.id)).toEqual(['trRem:t1:2026-11-12']);
+    expect(a[0].p).toMatchObject({ cents: 15000, name: 'Fundo', from: 'main', days: 2 });
+    expect(buildAlerts(inp({ accounts: [main, sav], recurrings: [{ ...r, nextDate: '2026-11-20' }] }), DEFAULT_ALERT_PREFS).some((x) => x.id.startsWith('trRem:'))).toBe(false);
+  });
   it('ids estáveis: recalcular não cria avisos novos', () => {
     const a = buildAlerts(inp({ recurrings: [rec('net', '2026-11-12', 1299)] }), DEFAULT_ALERT_PREFS).map((x) => x.id);
     const b = buildAlerts(inp({ recurrings: [rec('net', '2026-11-12', 1299)] }), DEFAULT_ALERT_PREFS).map((x) => x.id);
@@ -33,7 +41,12 @@ describe('alertas do planeamento', () => {
     const b: Budget = { id: 'b', categoryId: 'food', limitCents: 10000, period: 'month', year: 2026, month: 11, ...S };
     const tx = (id: string, date: string, cents: number): Transaction => ({ id, date, type: 'expense', categoryId: 'food', description: id, amountCents: cents, currency: 'EUR', accountId: 'main', ...S });
     const hit = buildAlerts(inp({ budgets: [b], txs: [tx('a', '2026-11-05', 8500)] }), DEFAULT_ALERT_PREFS).filter((x) => x.kind === 'budget');
-    expect(hit.map((x) => x.id)).toEqual(['budget:food:2026-11:80']);
+    expect(hit.map((x) => x.id)).toEqual(['budget:food:2026-11:75']); // patamares: 50, 75, 90, 100
+    const at = (c: number) => buildAlerts(inp({ budgets: [b], txs: [tx('a', '2026-11-05', c)] }), DEFAULT_ALERT_PREFS).filter((x) => x.kind === 'budget').map((x) => x.id);
+    expect(at(5000)).toEqual(['budget:food:2026-11:50']);
+    expect(at(9200)).toEqual(['budget:food:2026-11:90']);
+    expect(at(10000)).toEqual(['budget:food:2026-11:100']);
+    expect(at(13000)).toEqual(['budget:food:2026-11:100']);
     const fc = buildAlerts(inp({ budgets: [b], txs: [tx('a', '2026-11-05', 4000)] }), DEFAULT_ALERT_PREFS).filter((x) => x.kind === 'budget');
     expect(fc.map((x) => x.id)).toEqual(['budgetFc:food:2026-11']);
   });

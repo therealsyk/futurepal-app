@@ -10,7 +10,7 @@ export type Feature =
 
 export const FREE_LIMITS = { accounts: 2, goals: 1, budgets: 3 } as const;
 
-const PLUS: Feature[] = ['unlimited', 'irs', 'subscriptions', 'forecast', 'yearReview', 'challenges', 'warranties', 'assistant', 'split']; // 'split' (grupos) é de todos os planos
+const PLUS: Feature[] = ['unlimited', 'irs', 'subscriptions', 'forecast', 'yearReview', 'warranties', 'assistant', 'split']; // 'split' (grupos) é de todos os planos
 export const PLAN_FEATURES: Record<PlanId, Feature[]> = {
   free: ['split'],
   plus: PLUS,

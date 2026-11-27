@@ -1,8 +1,9 @@
 import { openImport } from '../ui/ImportHost';
 import { CountText } from '../ui/CountText';
+import { MonthReview } from './MonthReview';
 // Resumo do PC: Mensal | Anual | Período, caixas de rendimento/gastos/poupança, gráfico, contas,
 // últimos movimentos do período, categorias e calendário. Os widgets podem ir para qualquer sítio e mudar de tamanho (Personalizar).
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { db } from '../db/app-db';
@@ -13,13 +14,14 @@ import { loadSettings } from '../core/settings';
 import { Ic } from '../ui/fx';
 import { AccountBar } from '../ui/AccountBar';
 import { PeriodFilter, initialPeriod, periodRange, previousRange, type Period } from '../ui/PeriodFilter';
-import { OverviewChart } from './Dashboard';
+import { OverviewChart } from '../ui/OverviewChart';
 import { SimpleHome } from './SimpleHome';
 import { SimpleOverview } from './SimplePages';
-import { AccountsWidget, AssistantWidget, LimitsWidget, PlansWidget, PlanWidget, usePlans } from './PcWidgets';
+import { AccountsWidget, AssistantWidget, EmergencyWidget, LimitsWidget, PlansWidget, PlanWidget, SimsWidget, TodayWidget, UpcomingWidget, usePlans } from './PcWidgets';
 import { FreeGrid } from '../ui/FreeGrid';
 import { addCell, fromOrder, validLayout, type Cell } from '../core/widgetGrid';
 import { L } from '../i18n/phrases';
+import { useReserved } from './PlanDayWeek';
 import { cmpShort, cmpText } from '../core/compare';
 
 const IC = {
@@ -36,7 +38,9 @@ export function CmpWords({ t, pct, name }: { t: ReturnType<typeof useTranslation
   return full.startsWith(short) ? <><CountText text={short} /> <small>{full.slice(short.length).trim()}</small></> : <small>{full}</small>;
 }
 
-export function Metric({ icon, tone, title, value, valueClass, delta, deltaGoodUp, prevName, vsLabel, sub, bar, corner }: {
+export function Metric({ icon, tone, title, value, valueClass, delta, deltaGoodUp, prevName, vsLabel, sub, bar, corner, extra, aside }: {
+  aside?: ReactNode; // ao lado do valor (ex.: atalho pequeno "Gastar por dia"), sem aumentar a caixa
+  extra?: ReactNode; // conteúdo extra no fim da caixa (ex.: atalho "Hoje podes gastar")
   corner?: string; // texto no canto superior direito (ex.: o dia do maior gasto)
   icon: string; tone: 'inc' | 'exp' | 'sav'; title: string; value: string; valueClass?: string;
   delta: number | null; deltaGoodUp: boolean; prevName: string; vsLabel: string; sub?: string; bar: number;
@@ -49,33 +53,38 @@ export function Metric({ icon, tone, title, value, valueClass, delta, deltaGoodU
       <div className="pco-mhead">
         <span className="pco-mic"><Ic d={icon} size={18} /></span>
         <h3>{title}</h3>
-        {pct !== null ? <span className={'pco-delta ' + (good === null ? 'same' : good ? 'good' : 'bad')}>{deltaGoodUp ? <><CountText text={`${pct > 0 ? '+' : ''}${pct}%`} /> <small>{vsLabel} {prevName}</small></> : <CmpWords t={t} pct={pct} name={prevName} />}</span> : corner ? <span className="pco-delta same pco-corner">{corner}</span> : null}
+        {pct !== null && pct !== 0 ? <span className={'pco-delta ' + (good === null ? 'same' : good ? 'good' : 'bad')}>{deltaGoodUp ? <><CountText text={`${pct > 0 ? '+' : ''}${pct}%`} /> <small>{vsLabel} {prevName}</small></> : <CmpWords t={t} pct={pct} name={prevName} />}</span> : corner ? <span className="pco-delta same pco-corner">{corner}</span> : null}
       </div>
-      <strong className={'pco-value ' + (valueClass ?? '')}><CountText text={value} /></strong>
+      {aside ? <div className="pco-vrow"><strong className={'pco-value ' + (valueClass ?? '')}><CountText text={value} /></strong>{aside}</div> : <strong className={'pco-value ' + (valueClass ?? '')}><CountText text={value} /></strong>}
       {sub && <small className="pco-sub">{(() => { const m = /[-−]?[€$£]?\s?\d[\d.,\s]*\d(?:\s?[€$£])?/.exec(sub); return m ? <>{sub.slice(0, m.index)}<b className="pco-avgv"><CountText text={m[0]} /></b>{sub.slice(m.index + m[0].length)}</> : sub; })()}</small>}
       <div className="pco-bar" aria-hidden="true"><i style={{ width: `${Math.max(2, Math.min(100, bar * 100))}%` }} /></div>
+      {extra}
     </section>
   );
 }
 
-type WidgetId = 'chart' | 'bars' | 'metrics' | 'latest' | 'cats' | 'cal' | 'goals' | 'limits' | 'accounts' | 'groups' | 'assistant' | 'plans';
-const ALL_WIDGETS: WidgetId[] = ['chart', 'bars', 'metrics', 'latest', 'cats', 'cal', 'goals', 'limits', 'accounts', 'groups', 'assistant', 'plans'];
+type WidgetId = 'chart' | 'bars' | 'metrics' | 'latest' | 'cats' | 'cal' | 'goals' | 'limits' | 'accounts' | 'groups' | 'assistant' | 'plans' | 'review' | 'today' | 'upcoming' | 'emergency' | 'sims';
+const ALL_WIDGETS: WidgetId[] = ['chart', 'bars', 'metrics', 'latest', 'cats', 'cal', 'goals', 'limits', 'accounts', 'groups', 'assistant', 'plans', 'review', 'today', 'upcoming', 'emergency', 'sims'];
 const DEFAULT_ORDER: WidgetId[] = ['chart', 'metrics', 'latest', 'cats', 'cal'];
 const ORDER_KEY = 'wallet.pcoOrder.v3'; // disposição antiga (só a ordem)
 const LAYOUT_KEY = 'wallet.pcoLayout.v4';
 function loadLayout(): Cell[] {
   try {
     const v = validLayout(JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null'), ALL_WIDGETS);
+    // a Revisão do mês aparece uma vez sozinha no fim; depois a pessoa move-a ou tira-a como os outros
+    if (v && !v.some((c) => c.id === 'review') && !localStorage.getItem('wallet.pcoReviewAdded')) { localStorage.setItem('wallet.pcoReviewAdded', '1'); return addCell(v, 'review', 24, 16); }
     if (v) return v;
     const old = JSON.parse(localStorage.getItem(ORDER_KEY) || 'null') as WidgetId[] | null;
-    if (Array.isArray(old) && old.length && old.length <= 6 && old.every((x) => ALL_WIDGETS.includes(x)) && new Set(old).size === old.length) return fromOrder(old);
+    if (Array.isArray(old) && old.length && old.length <= 6 && old.every((x) => ALL_WIDGETS.includes(x)) && new Set(old).size === old.length) return addCell(fromOrder(old), 'review', 24, 16);
   } catch { /* sem storage */ }
-  return fromOrder(DEFAULT_ORDER);
+  // disposição de origem: a Revisão do mês fica no fim, a toda a largura
+  return addCell(fromOrder(DEFAULT_ORDER), 'review', 24, 16);
 }
 const SLIDERS = 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M16 4v4M10 10v4M18 16v4';
 const WNAME: Record<WidgetId, string> = {
   chart: 'Gráfico de rendimentos', bars: 'Rendimentos e despesas por mês', metrics: 'Rendimento, gastos e poupança', latest: 'Últimos movimentos', cats: 'Categorias',
-  cal: 'Calendário de gastos', goals: 'Metas', limits: 'Limites do mês', accounts: 'Contas', groups: 'Grupos', assistant: 'Assistente IA', plans: 'Poupanças e dívidas',
+  review: 'Revisão do mês', cal: 'Calendário de gastos', goals: 'Metas', limits: 'Limites do mês', accounts: 'Contas', groups: 'Grupos', assistant: 'Assistente IA', plans: 'Poupanças e dívidas',
+  today: 'Hoje podes gastar', upcoming: 'Próximos pagamentos', emergency: 'Fundo de emergência', sims: 'Compras simuladas',
 };
 
 /** Contas, de forma discreta: um botão no topo com o total; ao carregar mostra cada conta. */
@@ -114,7 +123,7 @@ function AccountsChip({ money }: { money: (c: number) => string }) {
             <div key={a.id} className={'pco-acc ' + a.type}>
               <span className="pco-acc-dot" />
               <span className="pco-acc-main"><b>{a.name}</b><small>{t('pco.accType_' + a.type)}</small></span>
-              <b className={a.type === 'debt' || bal < 0 ? 'fx-neg' : ''}>{money(bal)}</b>
+              <b className={a.type === 'debt' || bal < 0 ? 'fx-neg' : ''}>{money(a.type === 'debt' ? -Math.abs(bal) : bal)}</b>
             </div>
           ))}
           <Link to="/contas" className="mv-link pco-accall">{t('blk.seeAll')}</Link>
@@ -146,9 +155,10 @@ export function PcOverview() {
   const yearly = per.mode === 'year', ranged = per.mode === 'range';
   const range = periodRange(per);
   const a = sumRange(range), p = sumRange(previousRange(per));
-  const left = a.inc - a.exp, prevLeft = p.inc - p.exp;
-  const delta = (n: number, b: number) => (b === 0 ? null : (n - b) / Math.abs(b));
   const isNowMonth = per.mode === 'month' && per.y === now.getFullYear() && per.m === now.getMonth();
+  const resv = useReserved(isNowMonth);
+  const left = a.inc - a.exp - (isNowMonth ? resv?.total ?? 0 : 0), prevLeft = p.inc - p.exp;
+  const delta = (n: number, b: number) => (b === 0 ? null : (n - b) / Math.abs(b));
   const todayIso = key(now.getFullYear(), now.getMonth()) + '-' + String(now.getDate()).padStart(2, '0');
   const spanEnd = range.to > todayIso ? todayIso : range.to;
   const days = Math.max(1, Math.round((new Date(spanEnd + 'T00:00:00').getTime() - new Date(range.from + 'T00:00:00').getTime()) / 864e5) + 1);
@@ -191,7 +201,7 @@ export function PcOverview() {
         <Metric icon={IC.spent} tone="exp" title={t('pco.spent_' + vm)} value={money(a.exp)} valueClass={a.exp > 0 ? 'fx-neg' : ''}
           delta={delta(a.exp, p.exp)} deltaGoodUp={false} prevName={prevName} vsLabel={t('pco.vs')} bar={ratio(a.exp)} sub={avg(a.exp)} />
         <Metric icon={IC.saved} tone="sav" title={isNowMonth ? t('pco.leftMonth') : t('pco.saved_' + vm)} value={money(left)} valueClass={left < 0 ? 'fx-neg' : 'fx-pos'}
-          delta={delta(left, prevLeft)} deltaGoodUp prevName={prevName} vsLabel={t('pco.vs')} bar={ratio(Math.max(0, left))} sub={long ? avg(left) : undefined} />
+          delta={delta(left, prevLeft)} deltaGoodUp prevName={prevName} vsLabel={t('pco.vs')} bar={ratio(Math.max(0, left))} sub={long ? avg(left) : isNowMonth && resv && resv.total > 0 ? `${L('Já sem')} ${money(resv.total)} ${resv.other > 0 ? L('reservados para metas e outros compromissos') : L('reservados para metas')}` : undefined} />
       </div>
     ),
     latest: <SimpleHome key={'l' + ek} embed={{ mode: yearly ? 'year' : 'month', ...em, part: 'latest', range, seeAll: ranged ? `/transacoes?de=${range.from}&ate=${range.to}&p=${per.preset}` : yearly ? `/transacoes?ano=${per.y}` : `/transacoes?mes=${key(per.y, per.m)}` }} />,
@@ -204,10 +214,22 @@ export function PcOverview() {
     accounts: <AccountsWidget money={money} />,
     assistant: <AssistantWidget />,
     plans: <PlansWidget rows={plans ?? []} money={money} />,
+    today: <TodayWidget />,
+    upcoming: <UpcomingWidget money={money} />,
+    emergency: <EmergencyWidget money={money} />,
+    sims: <SimsWidget money={money} />,
+    review: <MonthReview y={em.y} m={em.m} title={yearly ? `${L('Revisão de')} ${per.y}` : multiMonth ? L('Revisão do período') : undefined} months={(() => {
+      // meses do período escolhido (Anual: do ano até hoje; intervalo: do início ao fim)
+      if (!multiMonth) return undefined;
+      const from = yearly ? new Date(per.y, 0, 1) : new Date(range.from + 'T12:00:00'), to0 = yearly ? new Date(per.y, 11, 1) : new Date(range.to + 'T12:00:00'), nowM = new Date();
+      const to = to0 > nowM ? nowM : to0, out: Array<{ y: number; m: number }> = [];
+      for (let d = new Date(from.getFullYear(), from.getMonth(), 1); d <= to; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) out.push({ y: d.getFullYear(), m: d.getMonth() });
+      return out;
+    })()} />,
   };
 
   const save = (next: Cell[]) => { setCells(next); try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(next)); } catch { /* sem storage */ } };
-  const reset = () => { setCells(fromOrder(DEFAULT_ORDER)); try { localStorage.removeItem(LAYOUT_KEY); localStorage.removeItem(ORDER_KEY); } catch { /* sem storage */ } };
+  const reset = () => { setCells(addCell(fromOrder(DEFAULT_ORDER), 'review', 24, 16)); try { localStorage.removeItem(LAYOUT_KEY); localStorage.removeItem(ORDER_KEY); } catch { /* sem storage */ } };
   const has = (id: string) => cells.some((c) => c.id === id);
   const hidden = ALL_WIDGETS.filter((w) => w !== 'plans' && !has(w));
   const planOf = (id: string) => (plans ?? []).find((r) => 'plan:' + r.a.id === id);

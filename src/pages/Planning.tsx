@@ -5,18 +5,17 @@
 import { Fragment, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { db, currentDbName } from '../db/app-db';
+import { db } from '../db/app-db';
 import type { Category } from '../db/database';
 import { loadSettings } from '../core/settings';
 import { formatMoney, parseMoneyToCents } from '../core/money';
 import { addTransaction } from '../core/finance';
 import { accountBalanceCents, salariesUntil } from '../core/accounts';
 import { splitDesc } from '../core/debtPlan';
-import { estimateDaily, isoOf, lastDayOf, project, variableExpenses, type PlanInput } from '../core/planning';
+import { isoOf, variableExpenses, type PlanInput } from '../core/planning';
 import { loadPlanInput } from '../core/planningData';
+import { monthFree } from '../core/monthFree';
 import { isOptional, loadAlertPrefs, NOTES_EVENT, yearlyCents } from '../core/planningAlerts';
-import { isGoalPaused } from '../core/goalPause';
-import { isSalaryTx } from '../core/salaryTx';
 import { useTxSaved } from '../ui/TxForm';
 import { appConfirm } from '../ui/confirm';
 import { CatIcon, catLabel, Ic, ICON, PickMenu } from '../ui/fx';
@@ -24,6 +23,9 @@ import { CountMoney } from '../ui/CountMoney';
 import { CountText } from '../ui/CountText';
 import { AccountRow, AmountField, CategoryRow, DateRow, SwitchRow, TextRow } from '../ui/formFields';
 import { L } from '../i18n/phrases';
+import { PlanDayWeek, weekRange } from './PlanDayWeek';
+import { loadSims, saveSims, type SimBuy } from '../core/simBuys';
+export type { SimBuy } from '../core/simBuys';
 import { BottomSheet } from './SimplePages';
 import { useMissing } from '../ui/missing';
 import { markPeriodChange } from '../ui/rollGate';
@@ -34,10 +36,6 @@ const MODE_KEY = 'wallet.planning.income';
 type Tone = 'ok' | 'meh' | 'tight';
 
 // ───────────────────────── compras simuladas (só neste aparelho, por conta)
-export interface SimBuy { id: string; name: string; cents: number; categoryId: string; accountId: string; date: string; inst: boolean; months: number; groupId: string; createdAt: string }
-const simKey = () => `wallet.sims.${currentDbName()}`;
-const loadSims = (): SimBuy[] => { try { return JSON.parse(localStorage.getItem(simKey()) || '[]'); } catch { return []; } };
-const saveSims = (l: SimBuy[]) => { try { localStorage.setItem(simKey(), JSON.stringify(l)); } catch { /* sem storage */ } };
 const perMonthOf = (s: Pick<SimBuy, 'cents' | 'inst' | 'months'>) => (s.inst ? Math.ceil(s.cents / Math.max(2, s.months)) : s.cents);
 /** Verde: cabe com folga; amarelo: à justa (gasta mais de metade do que sobra); vermelho: não cabe. */
 const fitOf = (perMonth: number, free: number): Tone => (perMonth <= free * 0.5 ? 'ok' : perMonth <= free ? 'meh' : 'tight');
@@ -59,6 +57,14 @@ export function PlanningPage() {
   const [sims, setSims] = useState<SimBuy[]>(loadSims), [open, setOpen] = useState<SimBuy | 'new' | null>(null);
   const [openPart, setOpenPart] = useState<string | null>(null); // linha da legenda aberta
   const [tab, setTab] = useState<'w' | 's'>('w'); // separador no telemóvel
+  // Dia | Semana | Mês (como Mensal | Anual nas outras páginas); ?v=dia abre logo o Dia (atalho da página inicial)
+  const [view, setViewState] = useState<'day' | 'week' | 'month'>(() => { const q = new URLSearchParams(location.hash.split('?')[1] ?? '').get('v'); if (q === 'dia') return 'week'; if (q === 'semana') return 'week'; if (q === 'mes') return 'month'; try { const v = localStorage.getItem('wallet.planView'); return v === 'week' || v === 'day' ? 'week' : 'month'; } catch { return 'month'; } });
+  const setView = (v: 'day' | 'week' | 'month') => { setViewState(v); if (v === 'month') setSims(loadSims()); try { localStorage.setItem('wallet.planView', v); } catch { /* sem storage */ } };
+  // "Ver no Mês" (depois de guardar uma compra simulada no Dia): muda para o Mês e volta a ler a lista
+  useEffect(() => { const on = () => { setViewState('month'); setSims(loadSims()); }; window.addEventListener('wallet:plan-view', on); return () => window.removeEventListener('wallet:plan-view', on); }, []);
+  // "Simular esta compra" (Dia/Semana): muda para o Mês e abre o simulador de compras com o valor já escrito
+  const [preset, setPreset] = useState(0);
+  useEffect(() => { const on = (e: Event) => { setViewState('month'); try { localStorage.setItem('wallet.planView', 'month'); } catch { /* */ } setSims(loadSims()); setPreset((e as CustomEvent<number>).detail || 0); setOpen('new'); }; window.addEventListener('wallet:plan-sim', on); return () => window.removeEventListener('wallet:plan-sim', on); }, []);
   const [cut, setCut] = useState<number | null>(null); // janela "onde podes cortar" (10% ou 25% do dia a dia)
   useTxSaved(() => setTick((n) => n + 1));
   useEffect(() => { const on = () => setTick((n) => n + 1); window.addEventListener(NOTES_EVENT, on); return () => window.removeEventListener(NOTES_EVENT, on); }, []);
@@ -69,35 +75,14 @@ export function PlanningPage() {
 
   const r = useMemo(() => {
     if (!inp) return null;
-    const ty = Number(inp.today.slice(0, 4)), tm = Number(inp.today.slice(5, 7)) - 1;
-    const ny = new Date(ty, tm + 1, 1).getFullYear(), nm = new Date(ty, tm + 1, 1).getMonth(); // o mês que vem
-    const start = isoOf(ny, nm, 1), end = lastDayOf(ny, nm), days = Number(end.slice(8, 10));
-    // rendimento: média dos últimos 3 meses completos
-    const months = [1, 2, 3].map((k) => isoOf(ty, tm - k, 1).slice(0, 7));
-    const sal = months.map((mk) => inp.salaries.filter((x) => `${x.year}-${String(x.month).padStart(2, '0')}` === mk).reduce((a, x) => a + x.amountCents, 0));
-    const ext = months.map((mk) => inp.txs.filter((x) => x.type === 'income' && !isSalaryTx(x) && !x.transferId && x.date.startsWith(mk)).reduce((a, x) => a + x.amountCents, 0));
-    const used = months.map((_, i) => sal[i] + ext[i] > 0).filter(Boolean).length || 1;
-    const income = Math.round((sal.reduce((a, b) => a + b, 0) + (extras ? ext.reduce((a, b) => a + b, 0) : 0)) / used);
-    // compromissos do mês que vem (do mesmo motor: cada coisa uma vez)
-    const p = project(inp, start, end);
-    const fixed = -p.events.filter((e) => e.kind === 'recurring' || e.kind === 'oneoff').reduce((a, e) => a + e.cents, 0);
-    const debtSched = -p.events.filter((e) => e.kind === 'instalment').reduce((a, e) => a + e.cents, 0);
-    const debtPlan = p.partial.reduce((a, x) => a + (x.kind === 'debtNoSchedule' ? x.monthlyCents : 0), 0);
-    const debts = debtSched + debtPlan;
-    // poupanças planeadas (contas de poupança com valor por mês) e metas "à mão" com data ou valor por mês
-    const savPlan = inp.accounts.filter((a) => a.type === 'savings').reduce((a, x) => a + (splitDesc(x.description).plan?.monthlyCents ?? 0), 0);
+    // o mesmo cálculo das sugestões das dívidas (core/monthFree): rendimento, contas fixas + reserva das despesas anuais,
+    // dívidas, dia a dia, poupanças e metas do próximo mês
+    const mf = monthFree(inp, extras);
+    const { ty, tm, ny, nm, start, used, income, p, debts, est, daily, goals, goalNeed, savPlan } = mf;
+    const fixed = mf.fixed + mf.reserve; // a reserva das despesas anuais conta como conta fixa do mês
     const savTop = inp.accounts.filter((a) => a.type === 'savings' && (splitDesc(a.description).plan?.monthlyCents ?? 0) > 0).sort((a, b) => (splitDesc(b.description).plan?.monthlyCents ?? 0) - (splitDesc(a.description).plan?.monthlyCents ?? 0))[0];
     const savTo = (cents: number) => (savTop ? `/contas?tab=savings&editar=${savTop.id}&mensal=${cents}` : '/contas?tab=savings');
     const savTopM = savTop ? splitDesc(savTop.description).plan?.monthlyCents ?? 0 : 0;
-    const goals = inp.goals.filter((g) => !isGoalPaused(g, start) && !g.accountIds?.length && g.currentCents < g.targetCents && (g.targetDate || (splitDesc(g.notes).plan?.monthlyCents ?? 0) > 0)).map((g) => {
-      const plan = splitDesc(g.notes).plan?.monthlyCents ?? 0;
-      const ml = g.targetDate ? Math.max(1, (Number(g.targetDate.slice(0, 4)) - ty) * 12 + Number(g.targetDate.slice(5, 7)) - 1 - tm) : 0;
-      return { id: g.id, name: g.name, need: Math.max(plan, ml ? Math.ceil((g.targetCents - g.currentCents) / ml) : 0), left: g.targetCents - g.currentCents, ratio: g.targetCents > 0 ? g.currentCents / g.targetCents : 0, until: g.targetDate ?? null, later: ml ? isoOf(ty, tm + ml * 2, 1).slice(0, 7) : null };
-    });
-    const goalNeed = goals.reduce((a, g) => a + g.need, 0);
-    // dia a dia (média) e por categoria (para saber o que pesa)
-    const est = estimateDaily({ ...inp, options: { ...inp.options, estimate: 'history' } }, p.accounts);
-    const daily = est.ok ? est.dailyCents * days : 0;
     const hm = Math.max(1, est.months), hs = isoOf(ty, tm - hm, 1), he = isoOf(ty, tm, 1);
     const byCat = new Map<string, number>();
     const skipOne = new Set((est.oneOffs ?? []).map((x) => x.id));
@@ -108,8 +93,7 @@ export function PlanningPage() {
       o.cents += x.amountCents; o.n++; byDesc.set(k, o);
     }
     const catsAvg = [...byCat.entries()].map(([id, v]) => ({ id, avg: Math.round(v / hm) })).sort((a, b) => b.avg - a.avg);
-    const spend = fixed + debts + daily, saveTarget = savPlan + goalNeed;
-    const left = income - spend - saveTarget; // livre depois de cumprir tudo
+    const { spend, saveTarget, left } = mf; // livre depois de cumprir tudo
     const tone: Tone = income <= 0 || left < 0 ? 'tight' : left < income * 0.1 ? 'meh' : 'ok';
     // o que pesa mais (mostrado quando não está tudo bem)
     const key = (id: string) => cats.find((c) => c.id === id)?.nameKey ?? '';
@@ -147,7 +131,8 @@ export function PlanningPage() {
     const lvl = (k: 'easy' | 'mid' | 'hard', l: Sugg[]) => { const items = l.sort((a, b) => b.save - a.save).slice(0, 2); return { k, items, total: items.reduce((a, x) => a + x.save, 0) }; };
     const sugg = [lvl('easy', easy), lvl('mid', mid), lvl('hard', hard)].filter((x) => x.items.length > 0);
     // detalhes para as caixas que abrem
-    const fixedList = p.events.filter((e) => e.kind === 'recurring' || e.kind === 'oneoff').map((e) => ({ id: e.id, label: e.label, date: e.date, cents: -e.cents, catId: inp.recurrings.find((x) => x.id === e.sourceId)?.categoryId ?? '' }));
+    const fixedList = p.events.filter((e) => e.kind === 'recurring' || e.kind === 'oneoff').map((e) => ({ id: e.id, label: e.label, date: e.date, cents: -e.cents, catId: inp.recurrings.find((x) => x.id === e.sourceId)?.categoryId ?? '' }))
+      .concat(mf.reserveList.map((x) => ({ id: x.id, label: fill(L('{n} (reserva do mês)'), { n: x.label || L('Pagamento') }), date: x.date, cents: x.cents, catId: x.catId })));
     const debtList = [...p.events.filter((e) => e.kind === 'instalment').map((e) => ({ id: e.id, label: e.label || L('Prestação'), cents: -e.cents, note: '', planned: false, date: e.date })),
       ...p.partial.flatMap((x) => (x.kind === 'debtNoSchedule' ? [{ id: 'd' + x.accountId, label: x.name, cents: x.monthlyCents, note: '', planned: true, date: '' }] : []))];
     const oneOffs = (est.oneOffs ?? []).filter((x) => x.date >= hs && x.date < he);
@@ -168,14 +153,28 @@ export function PlanningPage() {
   };
 
   const mob = !PC_MOBILE;
+  const planLabel = (v: 'day' | 'week') => {
+    const lang = loadSettings().language, d = new Date();
+    if (v === 'day') { const t = d.toLocaleDateString(lang, { weekday: 'long', day: 'numeric', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1); }
+    const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)), sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+    return weekRange(mon, sun, lang);
+  };
   const tabs = (['w', ...(r && r.tone !== 'ok' && r.sugg.length > 0 ? ['s'] : [])] as Array<'w' | 's'>);
   const curTab = tabs.includes(tab) ? tab : 'w';
+  // "Só salário | Com extras": em cima, ao lado de "A planear o próximo mês" (muda todos os números do mês)
+  const togEl = (
+<div className={'pl3-tog pl3-tog-head' + (extras ? ' r' : '')} role="tablist" aria-label={L('Rendimento a contar')}>
+                <span className="pl3-togpill" aria-hidden="true" />
+                <button type="button" role="tab" aria-selected={!extras} className={!extras ? 'on' : ''} onClick={() => setInc(false)}><Ic d="M3 7h18v12H3zM3 11h18M7 15h3" size={16} />{L('Só salário')}</button>
+                <button type="button" role="tab" aria-selected={extras} className={extras ? 'on' : ''} onClick={() => setInc(true)}><Ic d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" size={16} />{L('Com extras')}</button>
+              </div>
+  );
   const healthEl = r && (
           <section className={'mv-card pl3-health ' + r.tone}>
             <div className="pco-mhead"><span className="pco-mic"><Ic d="M3 17l6-6 4 4 8-8M14 7h7v7" size={18} /></span><h3>{L('Para onde vai o teu dinheiro')}</h3></div>
             {(() => {
               const parts = ([
-                ['fix', L('Contas fixas'), L('Pagamentos que se repetem: renda, internet, subscrições…'), r.fixed],
+                ['fix', L('Contas fixas'), L('Pagamentos que se repetem: renda, internet, subscrições… e a parte do mês das despesas anuais (IUC, seguros), para não te apanharem desprevenido'), r.fixed],
                 ['daily', L('Despesas do dia a dia'), L('O que costumas gastar em compras, comida, transportes…'), r.daily],
                 ['debt', L('Dívidas'), L('Prestações dos teus empréstimos'), r.debts],
                 ['save', L('Poupanças e metas'), L('O que queres pôr de lado este mês'), r.saveTarget],
@@ -253,20 +252,24 @@ export function PlanningPage() {
     <div className={'fx-page mv sh pl3' + (mob ? ' pl3m' : '')}>
       <header className="mv-head"><h1 className="sh-title">{L('Planeamento')}</h1></header>
       <div className="pl3-top">
-        <span className="pl3-month"><span className="pl3-mcal"><Ic d="M5 5h14v15H5zM5 10h14M8 3v4M16 3v4" size={18} /></span><span className="pl3-mtx"><small>{L('A planear o próximo mês')}</small><b>{monthName.charAt(0).toUpperCase() + monthName.slice(1)}</b></span></span>
-        <div className={'pl3-tog pl3-tog-head' + (extras ? ' r' : '')} role="tablist" aria-label={L('Rendimento a contar')}>
-                <span className="pl3-togpill" aria-hidden="true" />
-                <button type="button" role="tab" aria-selected={!extras} className={!extras ? 'on' : ''} onClick={() => setInc(false)}><Ic d="M3 7h18v12H3zM3 11h18M7 15h3" size={16} />{L('Só salário')}</button>
-                <button type="button" role="tab" aria-selected={extras} className={extras ? 'on' : ''} onClick={() => setInc(true)}><Ic d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" size={16} />{L('Com extras')}</button>
-              </div>
+        <div className="pl3-topcol">
+        {view === 'month' ? <span className="pl3-month"><span className="pl3-mcal"><Ic d="M5 5h14v15H5zM5 10h14M8 3v4M16 3v4" size={18} /></span><span className="pl3-mtx"><small>{L('A planear o próximo mês')}</small><b>{monthName.charAt(0).toUpperCase() + monthName.slice(1)}</b></span></span> : <span className="pl3-month"><span className="pl3-mcal"><Ic d={view === 'day' ? 'M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z' : 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4M8 14h8'} size={18} /></span><span className="pl3-mtx"><small>{view === 'day' ? L('A planear hoje') : L('A planear esta semana')}</small><b>{planLabel(view)}</b></span></span>}
+        <div className="sh-seg pf-seg pl3-view" role="tablist" aria-label={L('Planeamento')}>
+          {([['month', L('Mês'), 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4'], ['week', L('Semana'), 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4M8 14h8']] as const).map(([k, l, ic]) =>
+            <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => setView(k)}><Ic d={ic} size={15} />{l}</button>)}
+        </div>
+        </div>
+        {view === 'month' && (!mob || !(r && r.enough)) && togEl}
       </div>
+      {view !== 'month' && <PlanDayWeek view={view} />}
+      {view === 'month' && <>
 
       {r && !r.enough && <NotEnough steps={r.steps} />}
       {r && r.enough && mob && <>
         {/* telemóvel: resumo num só cartão, gráfico compacto e o resto em separadores */}
         <section className={'mv-card pl3-hero ' + r.tone}>
-          <div className="pl3-hhead"><span className="pl3-hic"><Ic d={r.tone === 'ok' ? 'M20 6 9 17l-5-5' : 'M12 8v5M12 16h.01M12 3l9 16H3z'} size={16} /></span><b>{TONE[r.tone][0]}</b><span className="pl3-sinfo" tabIndex={0} aria-label={L('Estimativa a partir dos teus dados. Não é uma garantia.')}><Ic d="M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20zM12 16v-4M12 8h.01" size={15} /><span role="tooltip">{L('Estimativa a partir dos teus dados. Não é uma garantia.')}</span></span></div>
-          <div className="pl3-hbig"><small>{r.left < 0 ? L('Faltam') : L('Sobram')}</small><strong><CountMoney cents={Math.abs(r.left)} money={money} /></strong></div>
+          <div className="pl3-hhead"><span className="pl3-hic"><Ic d={r.tone === 'ok' ? 'M20 6 9 17l-5-5' : 'M12 8v5M12 16h.01M12 3l9 16H3z'} size={16} /></span><b>{TONE[r.tone][0]}</b><button type="button" role="switch" aria-checked={extras} className={"dbx-xtra pl3-xsw" + (extras ? " on" : "")} onClick={() => setInc(!extras)} title={L("Contar rendimentos extras")}><i />{extras ? L("Salário + extras") : L("Só salário")}</button></div>
+          <div className="pl3-hbig"><small>{r.left < 0 ? L('Faltam') : L('Sobram')}</small><strong><CountMoney cents={Math.abs(r.left)} money={money} /></strong><span className="pl3-sinfo" tabIndex={0} aria-label={L('Estimativa a partir dos teus dados. Não é uma garantia.')}><Ic d="M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20zM12 16v-4M12 8h.01" size={15} /><span role="tooltip">{L('Estimativa a partir dos teus dados. Não é uma garantia.')}</span></span></div>
           <span className="pl3-hbar" aria-hidden="true"><i style={{ width: `${Math.min(100, ((r.spend + r.saveTarget) / Math.max(1, r.income)) * 100)}%` }} /></span>
           <div className="pl3-hstats">
             <span><small>{L('Ganhas')}</small><b className="inc"><CountMoney cents={r.income} money={money} /></b></span>
@@ -322,9 +325,10 @@ export function PlanningPage() {
         </div>
       </>}
 
+      </>}
       {cut !== null && r && <CutSheet pct={cut} r={r} cats={cats} money={money} onClose={() => setCut(null)} />}
-      {open && inp && r && <BuySim init={open === 'new' ? null : open} free={free} cats={cats} inp={inp} money={money}
-        onClose={() => setOpen(null)}
+      {open && inp && r && <BuySim init={open === 'new' ? null : open} preset={open === 'new' ? preset : 0} free={free} cats={cats} inp={inp} money={money}
+        onClose={() => { setOpen(null); setPreset(0); }}
         onSave={(x) => { const l = [x, ...sims.filter((y) => y.id !== x.id)]; setSims(l); saveSims(l); setOpen(null); }}
         onDone={(id) => { if (id) { const l = sims.filter((y) => y.id !== id); setSims(l); saveSims(l); } setOpen(null); }} />}
     </div>
@@ -344,10 +348,10 @@ function Metric({ i, icon, tone, title, value, money, ratio, pct, under, underLa
 
 /** Simular uma compra: cabe no que sobra depois de cumprir tudo? Pode ser às prestações. Guardar para mais tarde,
  *  adicionar como despesa (ou criar a dívida, se for às prestações) ou apagar. */
-function BuySim({ init, free, cats, inp, money, onClose, onSave, onDone }: { init: SimBuy | null; free: number; cats: Category[]; inp: PlanInput; money: (c: number) => string; onClose: () => void; onSave: (x: SimBuy) => void; onDone: (id: string | null) => void }) {
+function BuySim({ init, preset = 0, free, cats, inp, money, onClose, onSave, onDone }: { preset?: number; init: SimBuy | null; free: number; cats: Category[]; inp: PlanInput; money: (c: number) => string; onClose: () => void; onSave: (x: SimBuy) => void; onDone: (id: string | null) => void }) {
   const navigate = useNavigate();
   const accs = inp.accounts.filter((a) => a.type !== 'debt');
-  const [name, setName] = useState(init?.name ?? ''), [amt, setAmt] = useState(init ? String(init.cents / 100).replace('.', ',') : '');
+  const [name, setName] = useState(init?.name ?? ''), [amt, setAmt] = useState(init ? (init.cents / 100).toFixed(2).replace('.', ',') : preset ? (preset / 100).toFixed(2).replace('.', ',') : '');
   const [cat, setCat] = useState(init?.categoryId ?? ''), [acc, setAcc] = useState(init?.accountId || accs.find((a) => a.isDefault)?.id || accs[0]?.id || '');
   const [date, setDate] = useState(init?.date ?? inp.today), [inst, setInst] = useState(init?.inst ?? false), [n, setN] = useState(String(init?.months ?? 12)), [busy, setBusy] = useState(false);
   const [group, setGroup] = useState(init?.groupId ?? ''), [groups, setGroups] = useState<Array<{ id: string; name: string }>>([]);

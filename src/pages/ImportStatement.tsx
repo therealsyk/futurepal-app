@@ -1,3 +1,4 @@
+import { L } from '../i18n/phrases';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as XLSX from 'xlsx';
@@ -14,6 +15,7 @@ import {
   AI_EXTRACT_PROMPT, type StatementRow,
 } from '../core/statementImport';
 import { CategorySelect, catLabel, Ic, ICON } from '../ui/fx';
+import { loadRules, ruleCategory } from '../core/catRules';
 
 // Importar extrato bancário / documento -> pré-visualização -> transações.
 type Line = StatementRow & { key: string; selected: boolean; dup: boolean; categoryId: string };
@@ -21,7 +23,11 @@ type Phase = 'pick' | 'reading' | 'review' | 'done';
 
 const ACCEPT = '.csv,.txt,.xlsx,.xls,.ods,.ofx,.qfx,.qif,.pdf,image/*';
 
+/** Ecrã tátil (telemóvel/APK): não há arrastar ficheiros, por isso o texto diz para tocar. */
+const TOUCH = typeof window !== 'undefined' && !!window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
+
 export function ImportStatement({ onDone }: { onDone?: () => void }) {
+  const rulesNow = loadRules(); // regras de categoria da pessoa (Categorias › Categorias automáticas)
   const { t } = useTranslation();
   const settings = loadSettings();
   const money = (c: number) => formatMoney(c, settings.currency, settings.language);
@@ -74,7 +80,8 @@ export function ImportStatement({ onDone }: { onDone?: () => void }) {
       const isSalary = type === 'income' && salaryIdx.has(i) && !!salaryCat;
       const dup = seen.has(key) || (isSalary && salaryMonths.has(r.date.slice(0, 7)));
       inFile.add(key);
-      const categoryId = isSalary ? salaryCat! : byName(r.category) ?? suggestCategory(r.description, type, cats, history) ?? cats[0]?.id ?? '';
+      const rules = rulesNow;
+      const categoryId = isSalary ? salaryCat! : byName(r.category) ?? ruleCategory(r.description, rules, new Set(cats.map((c) => c.id))) ?? suggestCategory(r.description, type, cats, history) ?? cats.find((c) => c.nameKey === 'catUnknown')?.id ?? ''; // sem palpite: "Sem categoria", nunca a primeira da lista
       return { ...r, type, key: key + '#' + i, dup, selected: !dup, categoryId };
     });
   }
@@ -202,7 +209,7 @@ export function ImportStatement({ onDone }: { onDone?: () => void }) {
           <span className="im-orb" aria-hidden="true">
             {phase === 'reading' ? <i className="im-spin" /> : <Ic d="M12 16V4M7 9l5-5 5 5M4 20h16" size={26} />}
           </span>
-          <b>{phase === 'reading' ? t('importer.reading', { name: fileName }) : t('importer.pick')}</b>
+          <b>{phase === 'reading' ? t('importer.reading', { name: fileName }) : TOUCH ? L('Toca para escolher um ficheiro') : t('importer.pick')}</b>{TOUCH && phase !== 'reading' && <small className="im-touch">{L('Do telemóvel, do e-mail ou da nuvem')}</small>}
           <span className="im-fmts">{t('importer.formats').split(/,\s*|\s+(?:ou|or|o)\s+/).filter(Boolean).map((f, i) => <em key={f} style={{ '--i': i } as CSSProperties}>{f}</em>)}</span>
         </button>
         <input ref={fileRef} hidden type="file" accept={ACCEPT} data-testid="import-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />

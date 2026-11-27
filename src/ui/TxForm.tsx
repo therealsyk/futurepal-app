@@ -1,6 +1,6 @@
 // Janela "Nova transação": uma só para toda a app. Fica por cima das páginas e continua aberta quando a página de fundo muda
 // (Despesa mostra as Transações; Rendimento mostra Salários e extras).
-import { startTransition, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { startTransition, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import i18next from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -19,16 +19,21 @@ import { loadSettings } from '../core/settings';
 import { addSplitTransaction, putMyShare, splitPeople } from '../core/splitInvite';
 import { SIMPLE_UI } from '../core/uiMode';
 import { L } from '../i18n/phrases';
+import { centsToInput } from '../core/moneyInput';
 import { CalculatorButton } from './Calculator';
 import { appConfirm } from './confirm';
 import { DatePicker } from './DatePicker';
 import { FirstAccount } from './FirstAccount';
-import { AccountRow, AmountField, CategoryRow, DateRow, FI, RepeatRows, Row, TextRow } from './formFields';
+import { AccountRow, AmountField, CategoryRow, DateRow, FI, RepeatRows, Row, TextRow, moneyIn } from './formFields';
 import { catLabel, CategorySelect, Field, Ic, ICON, PickMenu, Seg, Sheet, Toggle } from './fx';
 import { FormError, useMissing } from './missing';
 import { useIsMobile } from './useIsMobile';
+import { loadRules, ruleCategory } from '../core/catRules';
+import { RuleAsk } from './RuleAsk';
 
-export interface TxFormOptions { type: 'expense' | 'income'; accountId?: string; groupId?: string; toAccount?: string; description?: string; recurring?: boolean; currency?: string; language?: string; first?: boolean }
+/** Despesa sem conta (ex.: dinheiro em mão): conta nas estatísticas, mas não muda o saldo de nenhuma conta. */
+export const NO_ACCOUNT = 'none';
+export interface TxFormOptions { type: 'expense' | 'income'; amountCents?: number; accountId?: string; groupId?: string; toAccount?: string; description?: string; recurring?: boolean; currency?: string; language?: string; first?: boolean }
 interface FormData { accounts: Account[]; cats: Category[]; groups: Group[]; bals: Record<string, number> }
 
 const OPEN = 'wallet:tx-open', SAVED = 'wallet:tx-saved';
@@ -99,10 +104,13 @@ function TxForm({ o, d, onClose, onKind }: { o: TxFormOptions; d: FormData; onCl
   const money = (c: number) => formatMoney(c, settings.currency, settings.language);
   const [cats, setCats] = useState(d.cats);
   const [type, setType] = useState(o.type);
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(o.amountCents ? centsToInput(o.amountCents, loadSettings().language) : '');
   const [description, setDescription] = useState(o.description ?? '');
   const [date, setDate] = useState(todayISO());
-  const [categoryId, setCategoryId] = useState(o.type === 'income' ? '' : d.cats[0]?.id ?? '');
+  const [categoryId, setCategoryIdRaw] = useState(''); // nada escolhido: a pessoa escolhe ("Escolher..."), como no rendimento
+  const autoCat = useRef(false); // a categoria veio de uma regra (muda se a descrição mudar; a escolha da pessoa nunca é substituída)
+  const setCategoryId = (v: string) => { autoCat.current = false; setCategoryIdRaw(v); };
+  useEffect(() => { if (categoryId && !autoCat.current) return; const c = ruleCategory(description, loadRules(), new Set(cats.filter((x) => (x.group === 'income') === (type === 'income')).map((x) => x.id))); if (c && c !== categoryId) { autoCat.current = true; setCategoryIdRaw(c); } }, [description]); // eslint-disable-line react-hooks/exhaustive-deps
   const [groupId, setGroupId] = useState(o.groupId ?? '');
   const [toAccount, setToAccount] = useState(accounts.some((a) => a.id === o.toAccount) ? o.toAccount! : ''); // '' = transação normal; id = transferência para essa conta
   const [accountId, setAccountId] = useState(() => {
@@ -130,7 +138,7 @@ function TxForm({ o, d, onClose, onKind }: { o: TxFormOptions; d: FormData; onCl
   const pickType = (v: 'expense' | 'income') => {
     if (v === type) return;
     setType(v); setError(null);
-    setCategoryId(v === 'income' ? '' : cats[0]?.id ?? '');
+    setCategoryId('');
     if (v === 'income') ensureExtras().then(() => activeCategories(db)).then(setCats).catch(() => {});
     onKind(v);
   };
@@ -155,7 +163,7 @@ function TxForm({ o, d, onClose, onKind }: { o: TxFormOptions; d: FormData; onCl
       try {
         if (recurring) {
           if (endDate && endDate < date) { setError(t('transactions.endBeforeStart')); return; }
-          await addRecurring(db, { type: 'expense', categoryId: categoryId || (cats[0]?.id ?? ''), description: description.trim() || L('Transferência'), amountCents: cents, currency: settings.currency, frequency: freq, nextDate: date, endDate: endDate || null, accountId, toAccountId: toAccount });
+          await addRecurring(db, { type: 'expense', categoryId: categoryId || '', description: description.trim() || L('Transferência'), amountCents: cents, currency: settings.currency, frequency: freq, nextDate: date, endDate: endDate || null, accountId, toAccountId: toAccount });
           await materializeDueRecurrings(db, todayISO());
         } else {
           await addTransfer(db, { fromAccountId: accountId, toAccountId: toAccount, amountCents: cents, date, note: description.trim(), categoryId: null });
@@ -180,6 +188,22 @@ function TxForm({ o, d, onClose, onKind }: { o: TxFormOptions; d: FormData; onCl
   };
 
 
+  // "Para a conta": se o nome da conta não couber inteiro, a escolha da conta passa para baixo do rótulo
+  const rowsRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const row = rowsRef.current?.querySelector<HTMLElement>('.tx-row.tx-acc:has(.tx-swap)');
+      if (!row) return;
+      row.classList.remove('tx-stack');
+      const nm = row.querySelector<HTMLElement>('.fx-switch-name');
+      if (nm && nm.scrollWidth > nm.clientWidth + 1) row.classList.add('tx-stack');
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    if (rowsRef.current) ro.observe(rowsRef.current);
+    return () => ro.disconnect();
+  });
+
   return (
       <Sheet open onClose={onClose} title={toAccount ? L('Transferência') : t('transactions.addTransaction')}
         footer={SIMPLE_UI && isMobile
@@ -190,12 +214,13 @@ function TxForm({ o, d, onClose, onKind }: { o: TxFormOptions; d: FormData; onCl
           {/* Formulário (telemóvel): valor grande e linhas com ícone */}
           <div className="tx-seg"><Seg value={type} onChange={pickType} label={t('transactions.type')} options={[{ id: 'expense', label: t('transactions.typeExpense') }, { id: 'income', label: t('transactions.typeIncome') }]} /></div>
           <AmountField value={amount} onChange={setAmount} currency={settings.currency} cls={miss.cls('amount')} autoFocus kind={type} />
-          <div className={'tx-rows' + (o.first ? ' tx-first' : '')} style={o.first ? ({ '--h1': q(L('Opcional: adiciona detalhes')), '--h2': q(L('Onde gastaste?')), '--h3': q(L('Com que dinheiro pagaste?')), '--h5': q(L('Quando foi?')), '--h6': q(L('Repete todos os meses?')) } as CSSProperties) : undefined}>
+          <div ref={rowsRef} className={'tx-rows' + (o.first ? ' tx-first' : '')} style={o.first ? ({ '--h1': q(L('Opcional: adiciona detalhes')), '--h2': q(L('Onde gastaste?')), '--h3': q(L('Com que dinheiro pagaste?')), '--h5': q(L('Quando foi?')), '--h6': q(L('Repete todos os meses?')) } as CSSProperties) : undefined}>
             <TextRow label={t('transactions.description')} value={description} onChange={setDescription} />
-            {toAccount ? <Row div icon={FI.cat} label={t('transactions.category')}><span className="tx-muted">{L('Transferência')}</span></Row> : <CategoryRow cats={cats} kind={type} value={categoryId} onChange={setCategoryId} cls={miss.cls('cat')} required={type === 'income'} />}
-            <AccountRow label={toAccount ? L('Da conta') : t('accounts.account')} value={accountId} options={accounts.map((a) => ({ id: a.id, name: a.name, right: bals[a.id] !== undefined ? money(bals[a.id]) : undefined }))} balance={bals[accountId] !== undefined ? money(bals[accountId]) : undefined} onChange={(v) => { setAccountId(v); if (v === toAccount) setToAccount(''); }} />
-            {!toAccount && <button type="button" className="tx-row tx-swaprow" onClick={() => (accounts.length > 1 ? setToAccount(accounts.find((a) => a.id !== accountId)?.id ?? '') : setError(L('Para transferir, cria primeiro outra conta (ex.: Poupanças) em Contas.')))}><span><Ic d="M4 7h13l-3-3M20 17H7l3 3" size={18} />{L('Transferir para outra conta')}</span><Ic d={ICON.right} size={16} /></button>}
-            {toAccount && <AccountRow icon={FI.swap} label={L('Para a conta')} value={toAccount} options={accounts.filter((a) => a.id !== accountId).map((a) => ({ id: a.id, name: a.name }))} owed={accounts.find((a) => a.id === toAccount)?.type === 'debt'} balance={bals[toAccount] !== undefined ? money(bals[toAccount]) : undefined} onChange={setToAccount}>
+            {toAccount ? <Row div icon={FI.cat} label={t('transactions.category')}><span className="tx-muted">{L('Transferência')}</span></Row> : <CategoryRow cats={cats} kind={type} value={categoryId} onChange={setCategoryId} cls={miss.cls('cat')} required />}
+            {!toAccount && <RuleAsk description={description} type={type} categoryId={categoryId} cats={cats} onPick={setCategoryId} />}
+            <AccountRow label={toAccount ? L('Da conta') : t('accounts.account')} value={accountId} options={[...accounts.filter((a) => !toAccount || a.type !== 'debt').map((a) => ({ id: a.id, name: a.name, right: bals[a.id] !== undefined ? money(a.type === 'debt' ? -bals[a.id] : bals[a.id]) : undefined })), ...(toAccount ? [] : [{ id: NO_ACCOUNT, name: L('Sem conta (dinheiro em mão)'), sub: L('Conta nos gastos, não sai de nenhuma conta') }])]} balance={accountId !== NO_ACCOUNT && bals[accountId] !== undefined ? money(accounts.find((a) => a.id === accountId)?.type === 'debt' ? -bals[accountId] : bals[accountId]) : undefined} onChange={(v) => { setAccountId(v); if (v === toAccount) setToAccount(''); }} />
+            {!toAccount && accountId !== NO_ACCOUNT && <button type="button" className="tx-row tx-swaprow" onClick={() => (accounts.length > 1 ? setToAccount(accounts.find((a) => a.id !== accountId)?.id ?? '') : setError(L('Para transferir, cria primeiro outra conta (ex.: Poupanças) em Contas.')))}><span><Ic d="M4 7h13l-3-3M20 17H7l3 3" size={18} />{L('Transferir para outra conta')}</span><Ic d={ICON.right} size={16} /></button>}
+            {toAccount && <AccountRow icon={FI.swap} label={L('Para a conta')} value={toAccount} options={accounts.filter((a) => a.id !== accountId).map((a) => ({ id: a.id, name: a.name, right: bals[a.id] !== undefined ? money(a.type === 'debt' ? -bals[a.id] : bals[a.id]) : undefined }))} owed={accounts.find((a) => a.id === toAccount)?.type === 'debt'} balance={bals[toAccount] !== undefined ? money(accounts.find((a) => a.id === toAccount)?.type === 'debt' ? -bals[toAccount] : bals[toAccount]) : undefined} onChange={setToAccount}>
               <button type="button" className="tx-swap off" onClick={() => setToAccount('')} aria-label={L('Cancelar transferência')}><Ic d={ICON.close} size={16} /></button></AccountRow>}
             <DateRow label={t('transactions.date')} value={date} onChange={setDate} testId="tx-date" />
             {!toAccount && groups.length > 0 && <label className="tx-row"><span><Ic d="M4 6h16M4 12h16M4 18h10" size={18} />{L('Grupo')}</span>
@@ -206,7 +231,7 @@ function TxForm({ o, d, onClose, onKind }: { o: TxFormOptions; d: FormData; onCl
           </div>
         </>) : (<>
         <Seg value={type} onChange={pickType} label={t('transactions.type')} options={[{ id: 'expense', label: t('transactions.typeExpense') }, { id: 'income', label: t('transactions.typeIncome') }]} />
-        <Field label={t('transactions.amount')} miss={miss.cls('amount')}><input className="fx-input big" autoFocus inputMode="decimal" value={amount} placeholder="0,00" onChange={(e) => setAmount(e.target.value)} /></Field>
+        <Field label={t('transactions.amount')} miss={miss.cls('amount')}><input className="fx-input big" autoFocus inputMode="decimal" value={amount} placeholder="0,00" onChange={(e) => setAmount(moneyIn(e.target.value))} /></Field>
         <Field label={t('transactions.description')}><input className="fx-input" value={description} placeholder={t('transactions.descriptionPlaceholder')} onChange={(e) => setDescription(e.target.value)} /></Field>
         <div className="fx-two">
           <Field label={t('transactions.category')}>
@@ -214,6 +239,7 @@ function TxForm({ o, d, onClose, onKind }: { o: TxFormOptions; d: FormData; onCl
           </Field>
           <Field label={t('transactions.date')}><DatePicker value={date} onChange={setDate} ariaLabel={t('transactions.date')} testId="tx-date" /></Field>
         </div>
+        {!toAccount && <RuleAsk description={description} type={type} categoryId={categoryId} cats={cats} onPick={setCategoryId} />}
         {isMobile && !moreOpts ? (
           <button type="button" className="tx-moreopts" onClick={() => setMoreOpts(true)}>+ {t('mobile.moreOptions')}</button>
         ) : (<>

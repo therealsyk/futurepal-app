@@ -1,4 +1,4 @@
-import { afterPayments, splitDesc } from './debtPlan';
+import { afterPayments, joinDesc, splitDesc, termEnd } from './debtPlan';
 import type { WalletDB, Account, AccountType, Transaction, Transfer } from '../db/database';
 import { stampNew } from '../db/database';
 import { L } from '../i18n/phrases';
@@ -147,7 +147,10 @@ export async function loadTransfers(db: WalletDB): Promise<Transfer[]> {
 
 export interface NewTransfer { fromAccountId: string; toAccountId: string; amountCents: number; date: string; note: string; categoryId?: string | null }
 
-export type TransferError = 'amount' | 'same' | 'currency' | 'missing' | 'date';
+export type TransferError = 'amount' | 'same' | 'currency' | 'missing' | 'date' | 'fromDebt';
+
+/** Categoria das despesas que pagam uma dívida (catálogo: "Pagamento de dívidas"). */
+export const DEBT_PAYMENT_CAT = 'cat-catDebtPayment';
 
 // Valida e devolve o código do erro (ou null se estiver tudo certo).
 export function validateTransfer(input: NewTransfer, accounts: Account[]): TransferError | null {
@@ -157,6 +160,7 @@ export function validateTransfer(input: NewTransfer, accounts: Account[]): Trans
   const from = accounts.find((a) => a.id === input.fromAccountId);
   const to = accounts.find((a) => a.id === input.toAccountId);
   if (!from || !to) return 'missing';
+  if (from.type === 'debt') return 'fromDebt'; // uma dívida é para ser paga: não sai dinheiro dela
   if (from.currency !== to.currency) return 'currency';
   return null;
 }
@@ -166,17 +170,14 @@ export async function addTransfer(db: WalletDB, input: NewTransfer): Promise<Tra
   if (err) throw new Error('transfer:' + err);
   const accounts = await listAccounts(db);
   const toAcc = accounts.find((a) => a.id === input.toAccountId);
-  // Transferências para dívida/poupança são sempre despesas explícitas na origem:
-  // aparecem nas despesas ligadas à conta destino e baixam o saldo, sem duplicar (o saldo ignora tx ligados a transfers).
-  let categoryId = input.categoryId ?? null;
-  if (!categoryId && toAcc && toAcc.type !== 'spending') {
-    // sem categoria escolhida: usa uma categoria fixa de transferência (existe em todas as contas)
-    categoryId = toAcc.type === 'debt' ? 'transfer-debt' : 'transfer-savings';
-  }
+  // Regras (sem duplicar dinheiro):
+  //  • para uma DÍVIDA: é uma despesa a sério (abate um empréstimo) → despesa ligada, categoria "Pagamento de dívidas",
+  //    com a informação "conta X → dívida". O saldo só desce uma vez (o saldo ignora despesas ligadas a transferências).
+  //  • para uma POUPANÇA (ou outra conta de gastos): é só uma transferência — o dinheiro muda de conta, não é gasto.
+  const debtDest = toAcc?.type === 'debt';
+  const categoryId = debtDest ? (input.categoryId || DEBT_PAYMENT_CAT) : null;
   const row = stampNew<Transfer>({ ...input, note: input.note.trim(), categoryId });
-  // A transferência fica registada como despesa na categoria escolhida (movimento da conta de origem).
-  // Só para dívida/poupança: entre contas de gastos é só uma mudança de bolso, não é gasto.
-  if (categoryId && toAcc && toAcc.type !== 'spending') {
+  if (debtDest && categoryId) {
     const tx = stampNew<Transaction>({
       date: input.date, type: 'expense', categoryId,
       description: row.note || L('Transferência'), amountCents: input.amountCents,
@@ -216,4 +217,48 @@ export function salariesUntil(salaries: Array<{ year: number; month: number; amo
   return salaries
     .filter((s) => s.deletedAt === null && (s.year < year || (s.year === year && s.month <= month)))
     .reduce((a, s) => a + s.amountCents, 0);
+}
+
+/** Dados antigos → regras atuais (corre no arranque; pode correr várias vezes):
+ *  • despesas de pagamento de dívida com a categoria provisória 'transfer-debt' passam a "Pagamento de dívidas";
+ *  • transferências para poupanças deixam de ter despesa ligada (são só transferências, não gastos). */
+export async function migrateTransferExpenses(db: WalletDB): Promise<number> {
+  const accounts = await db.accounts.toArray(), typeOf = new Map(accounts.map((a) => [a.id, a.type]));
+  const transfers = await db.transfers.toArray(), byId = new Map(transfers.map((t) => [t.id, t]));
+  const now = new Date().toISOString();
+  let n = 0;
+  for (const tx of await db.transactions.toArray()) {
+    if (tx.deletedAt !== null || !(tx.transferId || tx.id.startsWith('tr-'))) continue;
+    const tr = byId.get(tx.transferId ?? tx.id.slice(3)), dest = tr ? typeOf.get(tr.toAccountId) : undefined;
+    if (dest === 'debt' && (tx.categoryId === 'transfer-debt' || !tx.categoryId)) {
+      await db.transactions.update(tx.id, { categoryId: DEBT_PAYMENT_CAT, updatedAt: now });
+      if (tr) await db.transfers.update(tr.id, { categoryId: DEBT_PAYMENT_CAT, updatedAt: now });
+      n++;
+    } else if (dest === 'savings' || dest === 'spending') {
+      await db.transactions.update(tx.id, { deletedAt: now, updatedAt: now });
+      if (tr) await db.transfers.update(tr.id, { transactionId: null, categoryId: null, updatedAt: now });
+      n++;
+    }
+  }
+  return n;
+}
+
+/** Empréstimos com prazo (nº de prestações + início): atualiza a data final da meta ligada.
+ *  Os meses antes de a conta existir na app contam como pagos (foram pagos na vida real); depois disso, conta o que entrou
+ *  na conta da dívida. Se houver atrasos, a data anda para a frente; se a pessoa pagar em dia, volta à do contrato. */
+export async function refreshDebtTerms(db: WalletDB, today = new Date().toLocaleDateString('sv-SE')): Promise<number> {
+  const transfers = (await db.transfers.toArray()).filter((t) => t.deletedAt === null);
+  let n = 0;
+  for (const a of (await db.accounts.toArray()).filter((x) => x.deletedAt === null && x.type === 'debt')) {
+    const plan = splitDesc(a.description).plan;
+    if (!plan?.term) continue;
+    const created = a.createdAt.slice(0, 7), before: string[] = [];
+    for (let k = 0; k < plan.term.n; k++) { const d = new Date(Number(plan.term.start.slice(0, 4)), Number(plan.term.start.slice(5, 7)) - 1 + k, 1); const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; if (ym >= created) break; before.push(ym); }
+    const paid = [...before, ...transfers.filter((t) => t.toAccountId === a.id).map((t) => t.date.slice(0, 7))];
+    const { end } = termEnd(plan.term, paid, today);
+    const g = plan.goalId ? await db.goals.get(plan.goalId) : undefined;
+    if (g && !g.deletedAt) { if (g.targetDate?.slice(0, 10) !== end) { await db.goals.update(g.id, { targetDate: end, updatedAt: new Date().toISOString() }); n++; } }
+    else if (plan.end !== end) { const { text } = splitDesc(a.description); await db.accounts.update(a.id, { description: joinDesc(text, { ...plan, end }), updatedAt: new Date().toISOString() }); n++; }
+  }
+  return n;
 }

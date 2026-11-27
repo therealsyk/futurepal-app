@@ -42,6 +42,21 @@
         "--strictPort"
       ],
       "port": 5174
+    },
+    {
+      "name": "wallet-preview-full",
+      "runtimeExecutable": "npm.cmd",
+      "runtimeArgs": [
+        "exec",
+        "--",
+        "vite",
+        "--mode",
+        "preview",
+        "--port",
+        "5177",
+        "--strictPort"
+      ],
+      "port": 5177
     }
   ]
 }

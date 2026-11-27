@@ -5,6 +5,7 @@
     "transactions": "Transações",
     "budgets": "Orçamentos",
     "goals": "Metas",
+    "challenges": "Desafios",
     "help": "Ajuda",
     "recurring": "Recorrentes",
     "salaries": "Salários",
@@ -414,6 +415,7 @@
     "catVacationSavings": "Poupança para férias",
     "catGoals": "Metas",
     "catBankFees": "Comissões bancárias",
+    "catDebtPayment": "Pagamento de dívidas",
     "catStudentLoan": "Crédito estudante",
     "catUnknown": "Desconhecido",
     "search": "Pesquisar categorias…",
@@ -653,6 +655,7 @@
     "noTransfers": "Sem transferências",
     "err_amount": "Indica um valor maior que zero.",
     "err_same": "Escolhe contas diferentes.",
+    "err_fromDebt": "Não dá para transferir a partir de uma conta de dívida.",
     "err_currency": "As contas têm moedas diferentes.",
     "err_missing": "Conta não encontrada.",
     "err_date": "Data inválida."

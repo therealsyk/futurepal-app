@@ -1,6 +1,7 @@
 // Convites por responder: aviso num canto, com o mesmo cartão das notificações. Na página Grupos aparece sempre.
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePopSlot } from '../core/popQueue';
 import { useLocation } from 'react-router-dom';
 import { getSupabase } from '../auth/supabase';
 import { useAuth } from '../auth/AuthContext';
@@ -41,7 +42,8 @@ export function SplitInvitePopup() {
     return () => window.removeEventListener(SHARE_REMOVED, on);
   }, [auth.user]);
   const show = groups ? list : list.filter((i) => !seen.includes(i.id));
-  if (show.length === 0) return null;
+  const turn = usePopSlot('invites', !groups && show.length > 0, 1);
+  if (show.length === 0 || (!groups && !turn)) return null;
   const answer = async (id: string, accept: boolean) => {
     setBusy(true);
     const e = await answerSplitInvite(auth.user, id, accept);

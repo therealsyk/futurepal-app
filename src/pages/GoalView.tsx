@@ -1,15 +1,17 @@
 import { CountMoney } from '../ui/CountMoney';
 // Metas: cartão da lista (anel com a percentagem) e página de uma meta, com tudo o que se pode fazer nela.
+import { accKindLabel, isEmergencyAcc } from '../core/accKind';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { db } from '../db/app-db';
 import type { Account, Goal } from '../db/database';
-import { contributeToGoal, removeGoalEntry, withdrawFromGoal } from '../core/finance';
+import { advanceDate, contributeToGoal, removeGoalEntry, withdrawFromGoal } from '../core/finance';
 import { todayISO } from '../core/dates';
 import { joinDesc, splitDesc } from '../core/debtPlan';
 import { removeAccount } from '../core/accounts';
 import { parseMoneyToCents } from '../core/money';
+import { centsToInput } from '../core/moneyInput';
 import { loadSettings } from '../core/settings';
 import { appConfirm } from '../ui/confirm';
 import { AccountRow, AmountField, DateRow, SwitchRow, TextRow } from '../ui/formFields';
@@ -19,6 +21,7 @@ import { Ic, ICON } from '../ui/fx';
 import { GoalRing } from '../ui/GoalRing';
 import { PC_MOBILE } from '../core/uiMode';
 import { L } from '../i18n/phrases';
+import { activeLinks } from '../core/challenges';
 import { BottomSheet } from './SimplePages';
 import { CALENDAR, GTile } from './Split';
 import { DayRows, SecHead } from './DebtBoost';
@@ -35,7 +38,7 @@ export function GoalCard({ g, acc, icon, info, money, onOpen, i }: { g: Goal; ac
     <button type="button" className="mv-card gl-card" style={{ '--i': i } as CSSProperties} onClick={onOpen}>
       <GoalRing r={info.r} size={86} debt={acc?.type === 'debt'} />
       <span className="gl-main">
-        {acc && <span className={'goal-acc t-' + acc.type}><Ic d={icon!} size={14} />{acc.type === 'debt' ? L('Conta de dívida') : L('Conta de poupança')}</span>}
+        {acc && <span className={'goal-acc t-' + (isEmergencyAcc(acc) ? 'emergency' : acc.type)}><Ic d={icon!} size={14} />{acc.type === 'debt' ? L('Conta de dívida') : isEmergencyAcc(acc) ? L('Fundo de emergência') : L('Conta de poupança')}</span>}
         <b className="gl-name">{g.name}</b>
         <span className={'gl-amts' + (info.done ? ' done' : '')}>
           <span className="gl-now"><small>{L('Juntaste')}</small><b className={info.cur < 0 ? 'fx-neg' : ''}><CountMoney cents={info.cur} money={money} /></b></span>
@@ -43,6 +46,7 @@ export function GoalCard({ g, acc, icon, info, money, onOpen, i }: { g: Goal; ac
           <span className="gl-goalv"><small>{L('Objetivo')}</small><b>{money(g.targetCents)}</b></span>
         </span>
         <span className="gl-chips">
+          {(() => { const lk = activeLinks(); return lk.has('goal:' + g.id) || (acc && lk.has(acc.type + ':' + acc.id)) ? <em className="gl-ch">🏆 {L('Desafio a decorrer')}</em> : null; })()}
           {info.done ? <em className="ok">{L('Objetivo atingido 🎉')}</em> : info.eta ? <em><Ic d={I.flag} size={13} />{info.eta}</em> : <em className="dim">{L('Ainda não dá para prever')}</em>}
           {g.paused && (!g.paused.until || g.paused.until >= new Date().toISOString().slice(0, 10)) ? <em className="paused"><Ic d="M8 5v14M16 5v14" size={13} />{L('Em pausa')}</em>
             : info.when && <em className={info.when.ok ? 'ok' : 'bad'}><Ic d={I.clock} size={13} />{info.when.ok ? L('A tempo') : L('Atrasada')}</em>}
@@ -53,43 +57,103 @@ export function GoalCard({ g, acc, icon, info, money, onOpen, i }: { g: Goal; ac
   );
 }
 
-/** Juntar ou tirar dinheiro: fica na meta e também nas transações (despesa ou rendimento, categoria "Metas"), na conta escolhida. */
-function MoveSheet({ g, take, money, accounts, defAcc, onClose, onDone }: { g: Goal; take: boolean; money: (c: number) => string; accounts: Account[]; defAcc?: Account; onClose: () => void; onDone: () => void }) {
+const WALLET_IC = 'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2zM16 14.5h.01';
+const TARGET_IC = 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zM12 12h.01';
+
+/** Dica (não insistente) para quem junta à mão: tirar o dinheiro de uma conta, para ficar separado do que é para gastar. */
+function FromAccountTip({ acc, goal, onUse, onHide }: { acc: Account; goal: string; onUse: () => void; onHide: () => void }) {
+  return (
+    <div className="gtip" role="note">
+      <div className="gtip-flow" aria-hidden="true">
+        <span className="gtip-node"><Ic d={WALLET_IC} size={17} /><small>{acc.name}</small></span>
+        <span className="gtip-path"><i /><i /><i /></span>
+        <span className="gtip-node goal"><Ic d={TARGET_IC} size={17} /><small>{goal}</small></span>
+      </div>
+      <div className="gtip-txt">
+        <b>{L('Dica: tira o dinheiro de uma conta')}</b>
+        <small>{fill(L('Assim fica separado na {a} e deixa de contar no que tens para gastar. Não o gastas sem querer.'), { a: acc.name })}</small>
+      </div>
+      <div className="gtip-acts">
+        <button type="button" className="gtip-go" onClick={onUse}><Ic d="M20 6 9 17l-5-5" size={15} />{fill(L('Tirar da {a}'), { a: acc.name })}</button>
+        <button type="button" className="gtip-no" onClick={onHide}>{L('Agora não')}</button>
+      </div>
+    </div>
+  );
+}
+
+/** Juntar ou tirar dinheiro de uma meta.
+ *  • Meta com conta (escolhida ao criar): vem já essa conta; mudar pede confirmação. O dinheiro fica reservado nessa conta.
+ *  • Meta "à mão": por defeito não sai de conta nenhuma (só fica registado, nada é reservado). Pode ligar-se "Tirar de uma conta". */
+function MoveSheet({ g, take, money, accounts, defAcc, balOf, onClose, onDone }: { g: Goal; take: boolean; money: (c: number) => string; accounts: Account[]; defAcc?: Account; balOf: (a: Account) => number; onClose: () => void; onDone: () => void }) {
   const s0 = loadSettings();
   const pool = accounts.filter((a) => a.type !== 'debt');
+  const mainAcc = pool.find((a) => a.isDefault) ?? pool[0];
   const [v, setV] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
-  const [useDef, setUseDef] = useState(!!defAcc), [acc, setAcc] = useState(defAcc?.id ?? pool.find((a) => a.isDefault)?.id ?? pool[0]?.id ?? '');
-  const [date, setDate] = useState(todayISO()), [desc, setDesc] = useState('');
+  const [fromAcc, setFromAcc] = useState(!!defAcc), [acc, setAcc] = useState(defAcc?.id ?? mainAcc?.id ?? '');
+  const [tipOff, setTipOff] = useState(() => localStorage.getItem('wallet.tipFromAcc') === 'off');
+  const [date, setDate] = useState(todayISO()), [desc, setDesc] = useState(''), [repeat, setRepeat] = useState(false);
   const c = Math.abs(parseMoneyToCents(v || '0') ?? 0), missing = useMissing(), left = Math.max(0, g.targetCents - g.currentCents);
-  const accId = useDef && defAcc ? defAcc.id : acc;
-  const miss = missing([['v', L('o valor'), c > 0], ['acc', L('a conta'), !!accId]]);
+  const accId = fromAcc ? acc : '';
+  const chosen = pool.find((a) => a.id === accId);
+  const miss = missing([['v', L('o valor'), c > 0], ['acc', L('a conta'), !fromAcc || !!accId]]);
+  const pickAcc = async (id: string) => {
+    if (id === acc) return;
+    // a conta da meta foi escolhida ao criá-la: mudar só depois de confirmar
+    if (defAcc && acc === defAcc.id && id !== defAcc.id) {
+      const to = pool.find((a) => a.id === id)?.name ?? '';
+      const ok = await appConfirm(fill(take ? L('"{a}" é a conta que escolheste para esta meta quando a criaste. Queres mesmo devolver o dinheiro para "{b}"?') : L('"{a}" é a conta que escolheste para esta meta quando a criaste. Queres mesmo tirar o dinheiro de "{b}" desta vez?'), { a: defAcc.name, b: to }), { ok: L('Sim, mudar de conta'), danger: false });
+      if (!ok) return;
+    }
+    setAcc(id);
+  };
+  const hideTip = () => { setTipOff(true); try { localStorage.setItem('wallet.tipFromAcc', 'off'); } catch { /* sem storage */ } };
   const save = async () => {
     if (!miss.check() || busy) return;
     if (take && c > g.currentCents) { setErr(fill(L('Só tens {m} nesta meta.'), { m: money(g.currentCents) })); return; }
     setBusy(true);
     try {
       await (take ? withdrawFromGoal(db, g.id, c) : contributeToGoal(db, g.id, c));
-      // o registo fica com a conta e a data escolhidas: o dinheiro continua na conta, mas reservado para a meta
+      // o registo fica com a data e (se houver) a conta de onde saiu: aí o dinheiro fica reservado para a meta
       const fresh = await db.goals.get(g.id);
       const list = [...(fresh?.contributions ?? [])];
-      if (list.length) { list[list.length - 1] = { ...list[list.length - 1], date, accountId: accId || undefined, ...(desc.trim() ? { note: desc.trim() } : {}) }; await db.goals.update(g.id, { contributions: list }); }
+      if (list.length) { const { accountId: _old, ...last } = list[list.length - 1]; list[list.length - 1] = { ...last, date, ...(accId ? { accountId: accId } : {}), ...(desc.trim() ? { note: desc.trim() } : {}) }; await db.goals.update(g.id, { contributions: list }); } // eslint-disable-line @typescript-eslint/no-unused-vars
+      if (!take && repeat) { // repetir todos os meses: fica no plano da meta e a app junta sozinha no mesmo dia de cada mês
+        const n = splitDesc(fresh?.notes), day = Number(date.slice(8));
+        await db.goals.update(g.id, { notes: joinDesc(n.text, { ...(n.plan ?? { startCents: 0 }), monthlyCents: c, auto: { next: advanceDate(date, 'monthly', day), acc: accId, day } }), updatedAt: new Date().toISOString() });
+      }
       onDone();
     } finally { setBusy(false); }
   };
   const quick = take ? [g.currentCents] : [...[1000, 2500, 5000, 10000].filter((x) => x < left), ...(left > 0 ? [left] : [])];
+  const accRow = <>
+    <AccountRow label={take ? L('Volta para a conta') : L('Sai da conta')} cls={miss.cls('acc')} value={acc} options={pool.map((a) => ({ id: a.id, name: a.name, sub: accKindLabel(a), right: money(balOf(a)), ...(a.id === defAcc?.id ? { tag: L('Conta da meta') } : {}) }))} balance={chosen ? money(balOf(chosen)) : undefined} onChange={(id) => { pickAcc(id).catch(() => {}); }} />
+    {defAcc && <div className={'gmv-def' + (acc === defAcc.id ? ' on' : ' off')} key={acc}>
+      {acc === defAcc.id ? <><span className="gmv-star"><Ic d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" size={11} /></span><span>{fill(L('{a} é a conta desta meta'), { a: defAcc.name })}</span></>
+        : <><Ic d="M12 8v5M12 16h.01M12 3l9 16H3z" size={13} /><span>{fill(L('Diferente da conta da meta ({a})'), { a: defAcc.name })}</span><button type="button" onClick={() => setAcc(defAcc.id)}>{L('Repor')}</button></>}
+    </div>}
+  </>;
   return (
     <BottomSheet title={take ? L('Tirar dinheiro') : L('Juntar dinheiro')} onClose={onClose}>
       <div className="acc-form">
         {miss.note}{err && <FormError text={err} />}
-        <AmountField value={v} onChange={(x) => { setV(x); setErr(''); }} currency={s0.currency} kind={take ? 'income' : 'expense'} cls={miss.cls('v')} autoFocus={PC_MOBILE} />
-        {quick.length > 0 && <div className="gl-quick">{quick.map((q) => <button key={q} type="button" className={q === c ? 'on' : ''} onClick={() => { setV(String(q / 100).replace('.', ',')); setErr(''); }}>{take ? `${L('Tudo')} · ${money(q)}` : q === left ? `${L('Tudo o que falta')} · ${money(q)}` : money(q)}</button>)}</div>}
+        <AmountField value={v} onChange={(x) => { setV(x); setErr(''); }} currency={s0.currency} cls={miss.cls('v')} autoFocus={PC_MOBILE} />
+        {quick.length > 0 && <div className="gl-quick">{quick.map((q) => <button key={q} type="button" className={q === c ? 'on' : ''} onClick={() => { setV(centsToInput(q, loadSettings().language)); setErr(''); }}>{take ? `${L('Tudo')} · ${money(q)}` : q === left ? `${L('Tudo o que falta')} · ${money(q)}` : money(q)}</button>)}</div>}
         <div className="tx-rows">
           <TextRow label={L('Descrição')} value={desc} onChange={setDesc} placeholder={take ? fill(L('Tirado da meta {n}'), { n: g.name }) : fill(L('Para a meta {n}'), { n: g.name })} />
-          {defAcc && <SwitchRow icon={ICON.wallet} label={useDef ? fill(take ? L('Volta para {a}') : L('Reservado em {a}'), { a: defAcc.name }) : L('Usar a conta da meta?')} sub={useDef ? L('A conta escolhida quando criaste a meta') : L('Escolhe abaixo outra conta')} on={useDef} onChange={setUseDef} />}
-          {(!defAcc || !useDef) && <AccountRow label={take ? L('Volta para a conta') : L('Reservar na conta')} cls={miss.cls('acc')} value={acc} options={pool.map((a) => ({ id: a.id, name: a.name, sub: a.type === 'savings' ? L('Poupança') : L('Gastos') }))} onChange={setAcc} />}
-          <DateRow label={L('Data')} value={date} onChange={setDate} />
+          <DateRow label={repeat ? L('A primeira em') : L('Data')} value={date} onChange={setDate} />
+          {!take && <SwitchRow icon="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3" label={L('Repetir todos os meses')} sub={repeat ? undefined : L('A app junta sozinha este valor todos os meses')} on={repeat} onChange={setRepeat} />}
         </div>
-        <p className="gl-hint gl-hint2"><Ic d="M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20zM12 16v-4M12 8h.01" size={14} />{take ? L('O dinheiro volta a ficar disponível na conta.') : L('O dinheiro continua na tua conta, mas fica reservado para esta meta e deixa de contar no saldo disponível.')}</p>
+        <div className={'tx-rows acc-recbox' + (fromAcc ? ' on' : '')}>
+          {defAcc ? accRow : <>
+            <SwitchRow icon={ICON.wallet} label={take ? L('Devolver a uma conta?') : L('Tirar de uma conta?')} sub={fromAcc ? undefined : take ? L('Desligado: só sai do registo da meta') : L('Desligado: juntas à mão, só fica registado na meta')} on={fromAcc} onChange={setFromAcc} />
+            {fromAcc && accRow}
+          </>}
+        </div>
+        {!take && !defAcc && !fromAcc && !tipOff && mainAcc && <FromAccountTip acc={mainAcc} goal={g.name} onUse={() => { setAcc(mainAcc.id); setFromAcc(true); }} onHide={hideTip} />}
+        {!take && repeat && c > 0 && <p className="gl-hint gl-hint2 gl-repsum"><Ic d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3" size={14} /><span><Hl text={fill(L('Todos os meses, no dia {d}, juntas {m} a esta meta.'), { d: String(Number(date.slice(8))), m: money(c) })} /></span></p>}
+        <p className="gl-hint gl-hint2 gmv-sum" key={accId || 'hand'}><Ic d={chosen ? WALLET_IC : 'M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20zM12 16v-4M12 8h.01'} size={14} /><span>{take
+          ? (chosen ? fill(L('O dinheiro volta a ficar disponível na {a}.'), { a: chosen.name }) : L('Só sai do registo da meta: não mexe em nenhuma conta.'))
+          : (chosen ? fill(L('O dinheiro continua na {a}, mas fica reservado para esta meta e deixa de contar no saldo disponível.'), { a: chosen.name }) : L('Juntas à mão: fica só registado na meta. Não sai de nenhuma conta e nada fica reservado.'))}</span></p>
         <button type="button" className="tx-addbtn" disabled={busy} onClick={save}>{take ? L('Tirar dinheiro') : L('Juntar dinheiro')}</button>
       </div>
     </BottomSheet>
@@ -127,8 +191,13 @@ export function GoalView({ g, acc, info, extra, accounts, valueOf, money, date, 
   const plans = [3, 6, 12, 24].map((n) => ({ n, m: Math.ceil(left / n / 100) * 100 }));
   const setPlan = async (m: number) => {
     if (!(await appConfirm(fill(L('Passar a juntar {m} por mês nesta meta?'), { m: money(m) }), { ok: L('Sim') }))) return;
-    await db.goals.update(g.id, { notes: joinDesc(note.text, { monthlyCents: m, startCents: 0 }), updatedAt: new Date().toISOString() });
+    await db.goals.update(g.id, { notes: joinDesc(note.text, { ...(note.plan ?? {}), monthlyCents: m, startCents: 0 }), updatedAt: new Date().toISOString() });
     reload();
+  };
+  const stopAuto = async () => {
+    if (!note.plan || !(await appConfirm(L('Deixar de juntar sozinho todos os meses?'), { ok: L('Parar'), danger: false }))) return;
+    const { auto: _a, ...rest } = note.plan; // eslint-disable-line @typescript-eslint/no-unused-vars
+    await db.goals.update(g.id, { notes: joinDesc(note.text, rest), updatedAt: new Date().toISOString() }); reload();
   };
   const [askDel, setAskDel] = useState(false);
   const del = async () => {
@@ -153,13 +222,14 @@ export function GoalView({ g, acc, info, extra, accounts, valueOf, money, date, 
         <div className="gl-sum">
           <div className="gl-have"><small>{debt ? L('Já pagaste') : L('Já tens')}</small><b className={info.cur < 0 ? 'fx-neg' : 'fx-pos'}>{money(info.cur)}</b><small>{L('de')} {money(g.targetCents)}</small></div>
           {!acc && linked.length > 0 && <div className="gl-accs">{linked.map((a2) => <span key={a2.id} className="gl-note gl-acc"><Ic d={ICON.wallet} size={14} /><span>{a2.name}</span><b className={valueOf(a2) < 0 ? 'fx-neg' : 'fx-pos'}>{money(valueOf(a2))}</b></span>)}</div>}
+          {hand && note.plan?.auto && monthly > 0 && <p className="gl-note gl-auto"><Ic d="M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3" size={14} /><span>{fill(L('Juntas {m} todos os meses · próxima a {d}'), { m: money(monthly), d: new Date(note.plan.auto.next + 'T12:00:00').toLocaleDateString(loadSettings().language, { day: 'numeric', month: 'short' }) })}</span><button type="button" onClick={stopAuto}>{L('Parar')}</button></p>}
           {note.text && <p className="gl-note" title={L('Notas')}><Ic d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" size={14} /><span>{note.text}</span></p>}
           <div className="gl-acts">
             {hand ? <>
               <button type="button" className="gl-act main" onClick={() => setMove('add')}><Ic d={I.add} size={18} />{L('Juntar')}</button>
               <button type="button" className="gl-act" disabled={g.currentCents <= 0} onClick={() => setMove('take')}><Ic d={I.take} size={18} />{L('Tirar')}</button>
             </> : linked[0] && <Link className="gl-act main" to={`/transacoes?nova=1&para=${linked[0].id}&desc=${encodeURIComponent(fill(L('Para a meta {n}'), { n: g.name }))}`}><Ic d={I.swap} size={18} />{debt ? L('Abater') : L('Juntar')}</Link>}
-            {acc ? <Link className="gl-act" to={'/contas' + (acc.type === 'debt' || acc.type === 'savings' ? `?tab=${acc.type}` : '')}><Ic d={ICON.wallet} size={18} />{L('Ver conta')}</Link> : <button type="button" className="gl-act" onClick={onEdit}><Ic d={I.edit} size={18} />{L('Alterar')}</button>}
+            {acc ? <Link className="gl-act" to={'/contas' + (acc.type === 'debt' || acc.type === 'savings' ? `?tab=${isEmergencyAcc(acc) ? 'emergency' : acc.type}` : '')}><Ic d={ICON.wallet} size={18} />{L('Ver conta')}</Link> : <button type="button" className="gl-act" onClick={onEdit}><Ic d={I.edit} size={18} />{L('Alterar')}</button>}
           </div>
         </div>
       </section>
@@ -170,7 +240,7 @@ export function GoalView({ g, acc, info, extra, accounts, valueOf, money, date, 
           : <GTile d={I.flag} label={debt ? L('Acabas em') : L('Chegas lá em')} value={info.eta || '—'} />}
         <GTile d={I.clock} label={L('Data limite')} value={g.targetDate ? date(g.targetDate) : L('Sem data')} />
       </div>
-      {!debt && (info.done ? <section className="mv-card gl-sec gfc done">
+      {!debt && g.targetCents > 0 && (info.done ? <section className="mv-card gl-sec gfc done">
         <span className="gfc-cheer" aria-hidden="true"><i /><i /><b>🏆</b></span>
         <div className="gfc-done-tx"><h2>{L('Conseguiste!')}</h2><p>{L('Chegaste ao objetivo. Que tal começar o próximo?')}</p></div>
         {onNew && <button type="button" className="gfc-next" onClick={onNew}><Ic d="M12 5v14M5 12h14" size={16} />{L('Começar a próxima meta')}</button>}
@@ -205,15 +275,15 @@ export function GoalView({ g, acc, info, extra, accounts, valueOf, money, date, 
         <SecHead title={L('O que já juntaste')} more={log.length > 5 && <button type="button" className="gl-seemore" onClick={() => setAll(!all)}>{all ? L('Ver menos') : `${L('Ver mais')} (${log.length})`}<Ic d={all ? 'M6 15l6-6 6 6' : 'M9 6l6 6-6 6'} size={15} /></button>} />
         <DayRows rows={(all ? log : log.slice(0, 5)).map((c) => ({ ...c, id: String(c.idx) }))} lang={loadSettings().language} render={(c) => (
           <div key={c.id} className="sh-tx gl-tx">
-            <span className={'txs-tric' + (c.cents < 0 ? ' out' : '')}><Ic d={c.cents < 0 ? I.take : I.add} size={17} /></span>
+            <span className={'gl-txic ' + (c.cents < 0 ? 'out' : 'in')}><Ic d={c.cents < 0 ? ICON.takeOut : ICON.coins} size={17} /></span>
             <span className="sh-tx-main"><b>{c.cents < 0 ? L('Tirar dinheiro') : L('Juntar dinheiro')}</b><small>{g.name}</small></span>
             <b className={c.cents < 0 ? 'fx-neg' : 'fx-pos'}>{c.cents > 0 ? '+' : ''}{money(c.cents)}</b>
-            <button type="button" className="gl-x" onClick={() => delEntry(c.idx, c.cents)} aria-label={L('Apagar')}><Ic d={ICON.trash} size={16} /></button>
+            <button type="button" className="gl-x gl-trash" onClick={() => delEntry(c.idx, c.cents)} aria-label={L('Apagar')}><Ic d={ICON.trash2} size={16} /></button>
           </div>
         )} />
       </section>}
       {<div className="gx-end gl-end"><button type="button" className="gx-rm" onClick={() => setAskDel(true)}><Ic d={ICON.trash} size={18} />{L('Apagar meta')}</button></div>}
-      {move && <MoveSheet g={g} take={move === 'take'} money={money} accounts={accounts} defAcc={linked[0]} onClose={() => setMove('')} onDone={() => { setMove(''); reload(); }} />}
+      {move && <MoveSheet g={g} take={move === 'take'} money={money} accounts={accounts} defAcc={linked[0]} balOf={valueOf} onClose={() => setMove('')} onDone={() => { setMove(''); reload(); }} />}
       {askDel && <DeleteGoalModal name={g.name} account={acc?.name} onCancel={() => setAskDel(false)} onConfirm={() => { setAskDel(false); del(); }} />}
     </div>
   );

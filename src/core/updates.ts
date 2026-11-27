@@ -119,6 +119,20 @@ export async function fallbackRepo(client: SupabaseClient | null): Promise<strin
 
 // "Agora não": não volta a avisar desta versão (mas avisa da seguinte).
 const DISMISS_KEY = 'wallet.updateDismissed';
+const SNOOZE_KEY = 'wallet.updateSnooze';
+/** Intervalos de "lembrar mais tarde": cada "Agora não" seguido espera mais um pouco. */
+export const SNOOZE_STEPS_H = [4, 24, 72];
+export interface UpdateSnooze { v: string; n: number; until: number }
+export function loadSnooze(): UpdateSnooze | null { try { return JSON.parse(localStorage.getItem(SNOOZE_KEY) || 'null') as UpdateSnooze | null; } catch { return null; } }
+/** Adia o aviso desta versão; devolve até quando (ms). */
+export function snoozeUpdate(version: string, now = Date.now()): number {
+  const s = loadSnooze(), n = s && s.v === version ? s.n + 1 : 1;
+  const until = now + SNOOZE_STEPS_H[Math.min(n, SNOOZE_STEPS_H.length) - 1] * 3600e3;
+  try { localStorage.setItem(SNOOZE_KEY, JSON.stringify({ v: version, n, until })); } catch { /* sem storage */ }
+  return until;
+}
+export function isSnoozed(version: string, now = Date.now()): boolean { const s = loadSnooze(); return !!s && s.v === version && now < s.until; }
+
 export function isDismissed(version: string): boolean {
   try { return localStorage.getItem(DISMISS_KEY) === version; } catch { return false; }
 }

@@ -1,6 +1,9 @@
 import { reservedByAccount } from '../core/goalReserve';
+import { isEmergencyAcc } from '../core/accKind';
 import { PC_MOBILE } from '../core/uiMode';
 import { markPeriodChange } from '../ui/rollGate';
+import { EmergencyNudge } from './EmergencyFund';
+import { ChallengesRow } from './Challenges';
 // Contas e Limites, organizados como no vídeo de referência, no estilo MyFuturePal.
 import { beforePayments, goalValueCents, joinDesc, payoff, planInfo, splitDesc } from '../core/debtPlan';
 import { AccountPlanBox, endText as planEnd, fill } from '../ui/AccountPlan';
@@ -12,7 +15,8 @@ import { DeleteGoalModal, GoalCard, GoalView, type GoalInfo } from './GoalView';
 import { isGoalPaused } from '../core/goalPause';
 import { GoalRing } from '../ui/GoalRing';
 import { milestone } from '../core/onboarding';
-import { DebtBoost, MoreInfo, PaySection } from './DebtBoost';
+import { DebtBoost, MoreInfo, PaySection, removePayment } from './DebtBoost';
+import { debtKind } from '../core/debtKinds';
 import { CountMoney } from '../ui/CountMoney';
 import { CountText } from '../ui/CountText';
 import { allPayments, inPeriod, isEssential } from '../core/payments';
@@ -23,13 +27,13 @@ import { useMissing } from '../ui/missing';
 import { useEffect, useRef, useState } from 'react';
 import { useFitSheet } from '../ui/useFitSheet';
 import { appConfirm } from '../ui/confirm';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { db } from '../db/app-db';
 import type { Account, Budget, Category, Goal, Recurring, Salary, Transaction, Transfer } from '../db/database';
-import { accountBalanceCents, removeAccount, removeTransfer, updateAccount } from '../core/accounts';
+import { accountBalanceCents, removeAccount, updateAccount } from '../core/accounts';
 import { setBudget } from '../core/finance';
 import { formatMoney, parseMoneyToCents } from '../core/money';
 import { loadSettings } from '../core/settings';
@@ -39,11 +43,12 @@ import { Ic, ICON, CatIcon, catLabel } from '../ui/fx';
 import { AmountField, CategoryRow, FI, SwitchRow } from '../ui/formFields';
 import { AddTile, EmptyState } from '../ui/EmptyState';
 import { L } from '../i18n/phrases';
+import { activeLinks, CHALLENGES_ON } from '../core/challenges';
 import { DatePicker } from '../ui/DatePicker';
 import { openTxForm } from '../ui/TxForm';
 
 // Folha que sobe do fundo do ecrã (resto desfocado). Voltar, tocar fora ou Esc fecham.
-export function BottomSheet({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: ReactNode }) {
+export function BottomSheet({ title, sub, onClose, onBack, children }: { title: string; sub?: string; onClose: () => void; onBack?: () => void; children: ReactNode }) {
   const body = useRef<HTMLDivElement>(null);
   useFitSheet(body);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
@@ -51,7 +56,7 @@ export function BottomSheet({ title, sub, onClose, children }: { title: string; 
     <div className="bs-backdrop" onClick={onClose}>
       <div className="bs-sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <span className="bs-grab" aria-hidden="true" />
-        <header className="bs-head"><button type="button" className="bs-back" onClick={onClose}><Ic d={ICON.left} size={18} />{L('Voltar')}</button><h2>{title}{sub && <small className="bs-sub" key={sub}>{sub}</small>}</h2><span /></header>
+        <header className="bs-head"><button type="button" className="bs-back" onClick={onBack ?? onClose}><Ic d={ICON.left} size={18} />{L('Voltar')}</button><h2>{title}{sub && <small className="bs-sub" key={sub}>{sub}</small>}</h2><span /></header>
         <div className="bs-body" ref={body}>{children}</div>
       </div>
     </div>,
@@ -71,14 +76,17 @@ const useMoney = () => { const s = loadSettings(); return (c: number) => formatM
 
 // ── Contas: total no topo, separadores Gastos / Poupança / Dívidas, um cartão por conta
 // nomes lidos na altura: assim seguem a língua escolhida
-const TYPES = [{ id: 'spending', get label() { return L('Gastos'); } }, { id: 'savings', get label() { return L('Poupança'); } }, { id: 'debt', get label() { return L('Dívidas'); } }] as const;
-const TYPE_IC: Record<string, string> = { spending: ICON.wallet, savings: 'M19 7a3 3 0 0 0-3-2H9a6 6 0 0 0-6 6c0 2 1 3.5 2 4.5V19h3v-2h5v2h3v-3a6 6 0 0 0 2-3h2V9h-2z', debt: 'M3 10l9-6 9 6M5 10v9h14v-9M9 19v-5h6v5' };
+const TYPES = [{ id: 'spending', get label() { return L('Gastos'); } }, { id: 'savings', get label() { return L('Poupança'); } }, { id: 'emergency', get label() { return L('Emergência'); } }, { id: 'debt', get label() { return L('Dívidas'); } }] as const;
+/** Conta do fundo de emergência: uma poupança marcada como tal (os cálculos da app tratam-na como poupança). */
+const isEf = isEmergencyAcc;
+const inTab = (a: Account, tab: string) => (tab === 'emergency' ? isEf(a) : tab === 'savings' ? a.type === 'savings' && !isEf(a) : a.type === tab);
+const TYPE_IC: Record<string, string> = { spending: ICON.wallet, savings: 'M19 7a3 3 0 0 0-3-2H9a6 6 0 0 0-6 6c0 2 1 3.5 2 4.5V19h3v-2h5v2h3v-3a6 6 0 0 0 2-3h2V9h-2z', debt: 'M3 10l9-6 9 6M5 10v9h14v-9M9 19v-5h6v5', emergency: 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z' };
 
 export function SimpleAccounts() {
   const money = useMoney();
   const s = loadSettings();
   const [d, setD] = useState<Data | null>(null);
-  const [tab, setTab] = useState<'spending' | 'savings' | 'debt'>(() => { const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tab'); return q === 'debt' || q === 'savings' ? q : 'spending'; });
+  const [tab, setTab] = useState<'spending' | 'savings' | 'debt' | 'emergency'>(() => { const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tab'); return q === 'debt' || q === 'savings' || q === 'emergency' ? q : 'spending'; });
   const [form, setForm] = useState(false);
   const [edit, setEdit] = useState<string | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
@@ -92,7 +100,7 @@ export function SimpleAccounts() {
     const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
     if (q.get('nova') !== '1') return;
     const v = Number(q.get('valor') || 0);
-    setPrefill({ name: q.get('nome') || undefined, bal: q.get('tab') === 'debt' && v > 0 ? String(v / 100).replace('.', ',') : undefined });
+    setPrefill({ name: q.get('nome') || undefined, bal: q.get('tab') === 'debt' && v > 0 ? (v / 100).toFixed(2).replace('.', ',') : undefined });
     setForm(true);
     window.history.replaceState(null, '', window.location.href.split('?')[0] + '?tab=' + (q.get('tab') || 'savings'));
   }, []);
@@ -112,7 +120,7 @@ export function SimpleAccounts() {
   const saveEdit = async (a: Account, e: AccountEdit) => {
     const before = balOf(a), old = splitDesc(a.description).plan, v = e.balCents;
     // dívida: o que devia no início não muda quando a pessoa corrige quanto deve agora (a não ser que deva mais)
-    const plan = a.type === 'spending' ? null : { monthlyCents: e.monthlyCents, startCents: a.type === 'debt' ? Math.max(v, old?.startCents ?? Math.max(a.initialBalanceCents, before)) : old?.startCents ?? 0, rate: (a.type === 'debt' && e.rate) || undefined, goalId: old?.goalId };
+    const plan = a.type === 'spending' ? null : { monthlyCents: e.monthlyCents, startCents: a.type === 'debt' ? Math.max(v, old?.startCents ?? Math.max(a.initialBalanceCents, before)) : old?.startCents ?? 0, rate: (a.type === 'debt' && e.rate) || undefined, goalId: old?.goalId, ...(a.type === 'debt' && (e.kind ?? old?.kind) ? { kind: e.kind ?? old?.kind } : {}), ...(a.type === 'debt' && (e.term === undefined ? old?.term : e.term) ? { term: (e.term === undefined ? old?.term : e.term)! } : {}), ...(e.end ? { end: e.end } : {}), ...(a.type !== 'debt' && e.target ? { target: e.target } : {}) };
     // acompanhamento (meta ligada à conta): data limite e quanto juntar
     if (plan && e.goal) {
       const total = a.type === 'debt' ? plan.startCents : e.targetCents, g = goals.find((x) => x.id === old?.goalId);
@@ -122,6 +130,11 @@ export function SimpleAccounts() {
         await db.goals.update(n.id, { notes: e.desc.trim() || undefined, accountIds: [a.id] });
         plan.goalId = n.id;
       }
+    }
+    if (plan && !e.goal && old?.goalId) { // deixou de acompanhar: sai das Metas (a conta e o dinheiro ficam)
+      const t0 = new Date().toISOString();
+      await db.goals.update(old.goalId, { deletedAt: t0, updatedAt: t0 });
+      plan.goalId = undefined;
     }
     // com juros, o valor inicial é o que dá exatamente o saldo escrito depois do que já foi pago
     const paid = a.type === 'debt' ? (d?.transfers ?? []).filter((t2) => t2.toAccountId === a.id).reduce((x, t2) => x + t2.amountCents, 0) : 0;
@@ -138,12 +151,16 @@ export function SimpleAccounts() {
     for (const x of await db.recurrings.toArray()) if (x.toAccountId === a.id && x.deletedAt === null) await db.recurrings.update(x.id, { deletedAt: t2, updatedAt: t2 }); // sem transferências para uma conta que já não existe
     await removeAccount(db, a.id); closeEdit(); reload();
   };
-  const list = (d?.accounts ?? []).filter((a) => a.type === tab).sort((a, b) => a.order - b.order);
+  // vindo da sugestão do fundo de emergência ("Criar"): abre já o formulário, preenchido com o sugerido
+  const [efAuto, setEfAuto] = useState(false);
+  const loc = useLocation();
+  useEffect(() => { if (/[?&]novo=(sugerido|1)/.test(window.location.hash)) { setTab('emergency'); setEfAuto(false); setForm(true); window.history.replaceState(null, '', window.location.href.replace(/&?novo=(sugerido|1)/, '')); } }, [loc.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = (d?.accounts ?? []).filter((a) => inTab(a, tab)).sort((a, b) => a.order - b.order);
   const endText = (months: number) => planEnd(months, s.language);
   const editing = (d?.accounts ?? []).find((a) => a.id === edit);
   const [preset, setPreset] = useState<string | null>(null); // poupança por mês pedida ao criar a 1.ª conta de gastos
   // vindo da simulação de compra às prestações: nova dívida já preenchida
-  const [debtPre] = useState(() => { const q = new URLSearchParams(window.location.hash.split('?')[1] ?? ''); return q.get('nova') === 'debt' ? { name: q.get('nome') ?? '', bal: String(Number(q.get('valor') || 0) / 100).replace('.', ','), monthly: String(Number(q.get('mes') || 0) / 100).replace('.', ',') } : null; });
+  const [debtPre] = useState(() => { const q = new URLSearchParams(window.location.hash.split('?')[1] ?? ''); return q.get('nova') === 'debt' ? { name: q.get('nome') ?? '', bal: (Number(q.get('valor') || 0) / 100).toFixed(2).replace('.', ','), monthly: (Number(q.get('mes') || 0) / 100).toFixed(2).replace('.', ',') } : null; });
   const [debtOpen, setDebtOpen] = useState(!!debtPre);
 
   return (
@@ -153,19 +170,20 @@ export function SimpleAccounts() {
         const accs = d?.accounts ?? [], net = accs.filter((a) => a.includeInNetWorth).reduce((x, a) => x + (a.type === 'debt' ? -Math.abs(balOf(a)) : balOf(a)), 0);
         return <section className="mv-card acc-netcard"><span className="acc-netic"><Ic d="M3 17l6-6 4 4 8-8M14 7h7v7" size={20} /></span><div><small>{L('Património líquido')}</small><b className={net < 0 ? 'fx-neg' : 'fx-pos'}><CountMoney cents={net} money={money} /></b><em>{L('O que tens nas contas menos o que deves.')}</em></div></section>;
       })()}
-      <div className={'acc-seg t-' + tab} role="tablist" style={{ ['--i' as string]: Math.max(0, TYPES.findIndex((x) => x.id === tab)) }}>
+      <div className={'acc-seg four t-' + tab} role="tablist" style={{ ['--i' as string]: Math.max(0, TYPES.findIndex((x) => x.id === tab)) }}>
         <span className="acc-seg-pill" aria-hidden="true" />
         {TYPES.map((x) => {
-          const n = (d?.accounts ?? []).filter((a) => a.type === x.id).length;
+          const n = (d?.accounts ?? []).filter((a) => inTab(a, x.id)).length;
           return <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} className={'t-' + x.id + (tab === x.id ? ' on' : '')} onClick={() => { markPeriodChange(); setTab(x.id); setForm(false); }}><span className="acc-seg-ic"><Ic d={TYPE_IC[x.id]} size={17} /></span>{x.label}{n > 0 && <em>{n}</em>}</button>;
         })}
       </div>
+      {tab === 'emergency' && list.length === 0 && <EmergencyNudge where="savings" onCreate={() => { setEfAuto(false); setForm(true); }} />}
       {(() => {
         const accs = d?.accounts ?? [];
-        const sumOf = (k: Account['type']) => accs.filter((a) => a.type === k).reduce((x, a) => x + balOf(a), 0);
+        const sumOf = (k: string) => accs.filter((a) => inTab(a, k)).reduce((x, a) => x + balOf(a), 0);
         const net = accs.filter((a) => a.includeInNetWorth).reduce((x, a) => x + (a.type === 'debt' ? -Math.abs(balOf(a)) : balOf(a)), 0);
         const out = accs.filter((a) => !a.includeInNetWorth).length;
-        const tile = (k: Account['type'], d2: string, label: string, v: number, tone: string, i: number) => (
+        const tile = (k: 'spending' | 'savings' | 'debt' | 'emergency', d2: string, label: string, v: number, tone: string, i: number) => (
           <button key={k} type="button" className={'gx-tile acc-tile t-' + k + (tab === k ? ' on' : '')} style={{ ['--i' as string]: i }} onClick={() => { markPeriodChange(); setTab(k); setForm(false); }} aria-pressed={tab === k}>
             <span aria-hidden="true"><Ic d={d2} size={20} /></span><div><small>{label}</small><b className={tone}>{money(v)}</b></div>
           </button>
@@ -174,37 +192,38 @@ export function SimpleAccounts() {
           <div className="gx-tiles even acc-tiles">
             {tile('spending', TYPE_IC.spending, L('Gastos'), sumOf('spending'), sumOf('spending') < 0 ? 'fx-neg' : '', 0)}
             {tile('savings', TYPE_IC.savings, L('Poupança'), sumOf('savings'), sumOf('savings') > 0 ? 'fx-pos' : '', 1)}
-            {tile('debt', TYPE_IC.debt, L('Dívidas'), sumOf('debt'), sumOf('debt') > 0 ? 'fx-neg' : '', 2)}
-            <div className="gx-tile acc-tile acc-net" style={{ ['--i' as string]: 3 }} title={L('O que tens nas contas menos o que deves.')}>
+            {tile('emergency', TYPE_IC.emergency, L('Fundo de emergência'), sumOf('emergency'), sumOf('emergency') > 0 ? 'fx-pos' : '', 2)}
+            {tile('debt', TYPE_IC.debt, L('Dívidas'), -Math.abs(sumOf('debt')), sumOf('debt') !== 0 ? 'fx-neg' : '', 3)}
+            <div className="gx-tile acc-tile acc-net" style={{ ['--i' as string]: 4 }} title={L('O que tens nas contas menos o que deves.')}>
               <span aria-hidden="true"><Ic d="M3 17l6-6 4 4 8-8M14 7h7v7" size={20} /></span>
               <div><small>{L('Património líquido')}</small><b className={net < 0 ? 'fx-neg' : 'fx-pos'}>{money(net)}</b>{out > 0 && <em>{out === 1 ? L('1 conta fora das contas') : fill(L('{n} contas fora das contas'), { n: String(out) })}</em>}</div>
             </div>
           </div>
         );
       })()}
-      {list.length === 0 && <EmptyState icon="M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2zM16 14.5h.01" title={tab === 'debt' ? L('Sem dívidas registadas') : tab === 'savings' ? L('Sem contas de poupança') : L('Sem contas de gastos')} text={tab === 'debt' ? L('Regista um empréstimo para acompanhares quanto ainda falta pagar.') : L('Cria uma conta para veres o teu saldo sempre atualizado.')} examples={tab === 'debt' ? ['🏠 Crédito habitação', '🚗 Crédito auto'] : tab === 'savings' ? ['🐷 Poupanças', '🛟 Fundo de emergência'] : ['🏦 Conta do banco', '💶 Dinheiro']} />}
+      {list.length === 0 && <EmptyState icon="M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2zM16 14.5h.01" title={tab === 'debt' ? L('Sem dívidas registadas') : tab === 'emergency' ? L('Ainda não tens um fundo de emergência') : tab === 'savings' ? L('Sem contas de poupança') : L('Sem contas de gastos')} text={tab === 'debt' ? L('Regista um empréstimo para acompanhares quanto ainda falta pagar.') : tab === 'emergency' ? L('Dinheiro guardado só para imprevistos: perder o emprego, uma avaria, uma despesa de saúde. Calculamos quanto precisas pelas tuas despesas.') : L('Cria uma conta para veres o teu saldo sempre atualizado.')} examples={tab === 'emergency' ? ['🛟 3 meses de despesas', '🔒 Só para imprevistos'] : tab === 'debt' ? ['🏠 Crédito habitação', '🚗 Crédito auto'] : tab === 'savings' ? ['🐷 Poupanças', '🛟 Fundo de emergência'] : ['🏦 Conta do banco', '💶 Dinheiro']} ask={tab === 'debt' ? L('Adicionar dívida') : tab === 'emergency' ? L('Criar fundo de emergência') : tab === 'savings' ? L('Criar conta de poupança') : L('Criar conta')} onAsk={() => { setEfAuto(false); setForm(true); }} />}
       {list.map((a) => (
         <div key={a.id} className="sh-accwrap">
           <button type="button" className={'acc-card sh-acc t-' + a.type} onClick={() => (a.type === 'spending' ? openEdit(a) : setOpenAcc(openAcc === a.id ? null : a.id))} aria-expanded={a.type === 'spending' ? undefined : openAcc === a.id} aria-label={a.type === 'spending' ? `${L('Alterar conta')}: ${a.name}` : a.name}>
             {a.type !== 'spending' && <span className="acc-chev"><Ic d={ICON.down} size={18} /></span>}
-            <div className="acc-card-top"><span className="acc-card-ic"><Ic d={TYPE_IC[a.type]} size={16} /></span><b>{a.name}</b>{a.isDefault && a.name !== L('Principal') && <small>{L('Principal')}</small>}</div>
-            <div className={'acc-card-val' + (balOf(a) < 0 ? ' neg' : '')}><CountMoney cents={a.type === 'debt' ? balOf(a) : balOf(a) - (resv.get(a.id) ?? 0)} money={money} /></div>
+            <div className="acc-card-top"><span className="acc-card-ic"><Ic d={(a.type === 'debt' && debtKind(splitDesc(a.description).plan?.kind)?.icon) || TYPE_IC[a.type]} size={16} /></span><b>{a.name}</b>{a.isDefault && a.name !== L('Principal') && <small>{L('Principal')}</small>}</div>
+            <div className={'acc-card-val' + (a.type === 'debt' || balOf(a) < 0 ? ' neg' : '')}><CountMoney cents={a.type === 'debt' ? -Math.abs(balOf(a)) : balOf(a) - (resv.get(a.id) ?? 0)} money={money} /></div>
             {a.type !== 'debt' && (resv.get(a.id) ?? 0) > 0 && <small className="acc-resv">{fill(L('Disponível · {m} reservado em metas'), { m: money(resv.get(a.id) ?? 0) })}</small>}
           </button>
           {a.type === 'spending' ? splitDesc(a.description).text && <p className="acc-desc">{splitDesc(a.description).text}</p> : (
             <div className={'acc-exp' + (openAcc === a.id ? ' open' : '')} aria-hidden={openAcc !== a.id} inert={openAcc !== a.id}><div>
               <AccountPlanBox a={a} p={planInfo(a, balOf(a), d?.transfers ?? [], goals.find((x) => x.id === splitDesc(a.description).plan?.goalId), now)} money={money} lang={s.language} onEdit={() => openEdit(a)} more={<MoreInfo id={a.id} />}>
-                <PaySection inner title={a.type === 'debt' ? L('Pagamentos feitos') : L('Dinheiro que entrou')} a={a} transfers={d?.transfers ?? []} txs={d?.txs ?? []} accounts={d?.accounts ?? []} money={money} lang={s.language} short={3} onDelete={(id: string) => removeTransfer(db, id).then(reload)} />
+                <PaySection inner title={a.type === 'debt' ? L('Pagamentos feitos') : L('Dinheiro que entrou')} a={a} transfers={d?.transfers ?? []} txs={d?.txs ?? []} accounts={d?.accounts ?? []} money={money} lang={s.language} short={3} onDelete={(id: string) => removePayment(id).then(reload)} />
               </AccountPlanBox>
             </div></div>
           )}
         </div>
       ))}
-      {list.length > 0 && <AddTile label={tab === 'debt' ? L('Adicionar dívida') : tab === 'savings' ? L('Criar conta de poupança') : L('Criar conta')} onClick={() => setForm(true)} />}
+      {list.length > 0 && tab !== 'emergency' && <AddTile label={tab === 'debt' ? L('Adicionar dívida') : tab === 'savings' ? L('Criar conta de poupança') : L('Criar conta')} onClick={() => { setEfAuto(false); setForm(true); }} />}
       {tab === 'debt' && list.length > 0 && <p className="acc-tip"><Ic d="M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20zM12 16v-4M12 8h.01" size={15} />{L('Para baixar uma dívida, faz uma transferência de uma conta de gastos ou de poupança para a conta da dívida.')}</p>}
 
       {debtOpen && debtPre && <NewAccount key="debtpre" initial="debt" preset={debtPre} accounts={d?.accounts ?? []} balOf={balOf} money={money} endText={endText} onClose={() => setDebtOpen(false)} onDone={() => { setDebtOpen(false); setTab('debt'); reload(); }} />}
-      {form && <NewAccount key={preset ?? (prefill ? 'pre' : 'new')} initial={preset ? 'savings' : tab} preset={preset ? { monthly: preset } : prefill ? { monthly: '', name: prefill.name, bal: prefill.bal } : undefined} accounts={d?.accounts ?? []} balOf={balOf} money={money} endText={endText} onClose={() => { setForm(false); setPreset(null); setPrefill(null); }}
+      {form && <NewAccount key={preset ?? (prefill ? 'pre' : 'new') + tab} initial={preset ? 'savings' : tab === 'emergency' ? 'savings' : tab} emergency={!preset && tab === 'emergency'} onKind={preset || prefill ? undefined : (k) => { setEfAuto(false); setTab(k); }} efAuto={efAuto} preset={preset ? { monthly: preset } : prefill ? { monthly: '', name: prefill.name, bal: prefill.bal } : undefined} accounts={d?.accounts ?? []} balOf={balOf} money={money} endText={endText} onClose={() => { setForm(false); setPreset(null); setPrefill(null); }}
         onDone={(k, next) => { reload(); setPrefill(null); if (next) { setTab('savings'); setPreset(next.saveMonthly); setForm(true); } else { setForm(false); setPreset(null); setTab(k); } }} />}
       {editing && <NewAccount key={editing.id} initial={editing.type} presetMonthly={presetM} accounts={d?.accounts ?? []} balOf={balOf} money={money} endText={endText} onClose={() => { closeEdit(); setPresetM(undefined); }} onDone={() => setPresetM(undefined)}
         edit={{ acc: editing, goal: goals.find((x) => x.id === splitDesc(editing.description).plan?.goalId), onSave: (e) => saveEdit(editing, e), onDelete: editing.isDefault ? undefined : () => delAcc(editing) }} />}
@@ -231,6 +250,7 @@ export function SimpleLimits() {
   const [amt, setAmt] = useState('');
   const [hasEnd, setHasEnd] = useState(false);
   const [endM, setEndM] = useState(''); // AAAA-MM
+  const [lStep, setLStep] = useState<'cat' | 'amt' | 'end'>('cat'); // novo limite por passos
   const reload = () => loadAll().then(setD).catch(() => {});
   useEffect(() => { reload(); }, []);
   // vindo de uma sugestão do Planeamento: abre "Novo limite" com a categoria e o valor sugeridos (para o mês que vem)
@@ -238,7 +258,7 @@ export function SimpleLimits() {
     const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
     if (q.get('novo') !== '1') return;
     const v = Number(q.get('valor') || 0);
-    if (q.get('cat')) setCat(q.get('cat')!);
+    if (q.get('cat')) { setCat(q.get('cat')!); setLStep('amt'); }
     if (v > 0) setAmt((v / 100).toFixed(2).replace('.', ','));
     setCur({ y: new Date(now.getFullYear(), now.getMonth() + 1, 1).getFullYear(), m: new Date(now.getFullYear(), now.getMonth() + 1, 1).getMonth() });
     setForm(true);
@@ -252,6 +272,10 @@ export function SimpleLimits() {
   const catOf = (id: string) => d?.cats.find((c) => c.id === id);
   const spentIn = (id: string) => month.filter((x) => x.type === 'expense' && x.categoryId === id).reduce((a, x) => a + x.amountCents, 0);
   const expenseCats = (d?.cats ?? []).filter((c) => c.group !== 'income' && !limits.some((b) => b.categoryId === c.id));
+  // média dos últimos 3 meses por categoria, para ajudar a escolher
+  const avg3 = (id: string) => { let sum = 0; for (let k = 1; k <= 3; k++) { const dt = new Date(cur.y, cur.m - k, 1), pre = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`; sum += (d?.txs ?? []).filter((x) => x.type === 'expense' && x.categoryId === id && x.date.startsWith(pre)).reduce((a, x) => a + x.amountCents, 0); } return Math.round(sum / 3); };
+  const topCats = expenseCats.map((c) => ({ c, v: avg3(c.id) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 8);
+  const round5 = (c: number) => { const st = c < 5000 ? 100 : 500; return Math.max(st, Math.round(c / st) * st); }; // até 50 € arredonda ao euro, acima disso a 5 €
   const miss = missing([['amount', L('o valor'), (parseMoneyToCents(amt) ?? 0) > 0], ['cat', L('a categoria'), !!cat], ['end', L('a data limite'), !hasEnd || !!endM]]);
   const ymOf = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}`;
   const missEdit = missingEdit([['amount', L('o valor'), (parseMoneyToCents(editAmt) ?? 0) > 0], ['end', L('a data limite'), !editHas || (!!edit && editEnd >= ymOf(edit.year, edit.month))]]);
@@ -278,7 +302,7 @@ export function SimpleLimits() {
     for (const x of chain(edit)) if (ymOf(x.year, x.month) > end) await db.budgets.update(x.id, { deletedAt: t2, updatedAt: t2 });
     setEdit(null); missEdit.reset(); reload();
   };
-  const closeForm = () => { setForm(false); miss.reset(); };
+  const closeForm = () => { setForm(false); setLStep('cat'); miss.reset(); };
   const create = async () => {
     const cents = parseMoneyToCents(amt);
     if (!miss.check() || !cents) return;
@@ -288,7 +312,7 @@ export function SimpleLimits() {
     const [ey, em] = hasEnd && endM ? endM.split('-').map(Number) : [y, mo];
     while (y * 100 + mo <= ey * 100 + em) { await setBudget(db, cat, Math.abs(cents), y, mo); mo++; if (mo > 12) { mo = 1; y++; } }
     setHasEnd(false); setEndM('');
-    setCat(''); setAmt(''); setForm(false); reload();
+    setCat(''); setAmt(''); setLStep('cat'); setForm(false); reload();
   };
   const label = new Date(cur.y, cur.m, 1).toLocaleDateString(s.language, { month: 'long', year: 'numeric' });
 
@@ -332,7 +356,7 @@ export function SimpleLimits() {
             onClick={() => openEdit(b)} aria-label={`${L('Alterar limite')}: ${c ? catLabel(t, c) : ''}`}>
             <GoalRing r={Math.min(1, r)} size={86} tone={toneOf(r)}><CatIcon cat={c ?? {}} size={52} /></GoalRing>
             <span className="gl-main">
-              <b className="gl-name">{c ? catLabel(t, c) : '—'}</b>
+              <b className="gl-name">{c ? catLabel(t, c) : '—'}</b>{c && activeLinks().has('budget:' + c.id) && <em className="lm-ch">🏆 {L('Desafio a decorrer')}</em>}
               <span className={'lm-left2 ' + (l < 0 ? 'over' : r > 0.85 ? 'warn' : 'ok')}><Ic d={l < 0 ? 'M12 8v5M12 16h.01M12 3l9 16H3z' : 'M20 6 9 17l-5-5'} size={13} /><small>{l >= 0 ? L('Podes gastar') : L('Passaste')}</small><b>{money(Math.abs(l))}</b></span>
               <span className={'gl-amts lm-amts' + (toneOf(r) ? ' t-' + toneOf(r) : '')}>
                 <span className="gl-now"><small>{L('Gasto')}</small><b><CountMoney cents={u} money={money} /></b></span>
@@ -340,7 +364,7 @@ export function SimpleLimits() {
                 <span className="gl-goalv"><small>{L('Limite')}</small><b>{money(b.limitCents)}</b></span>
               </span>
             </span>
-            <span className={'lm-tag ' + (toneOf(r) || 'ok')}>{Math.round(r * 100)}%</span>
+            <span className={'lm-tag heat ' + (toneOf(r) || 'ok')} style={heatOf(r)}>{Math.round(r * 100)}%</span>
           </button>
         ))}
         <AddTile label={L('Novo limite')} onClick={() => setForm(true)} />
@@ -365,15 +389,37 @@ export function SimpleLimits() {
             }}>{delConfirm ? L('Toca outra vez para apagar') : L('Apagar limite')}</button>
           </div>
         </BottomSheet>); })()}
-      {form && <BottomSheet title={L('Novo limite')} onClose={closeForm}>
+      {form && <BottomSheet title={L('Novo limite')} onClose={closeForm} onBack={lStep === 'end' ? () => setLStep('amt') : lStep === 'amt' ? () => setLStep('cat') : undefined}>
           <div className="acc-form">
             {miss.note}
-            <AmountField value={amt} onChange={setAmt} currency={s.currency} label={L('Máximo por mês')} cls={miss.cls('amount')} />
-            <div className="tx-rows">
-              <CategoryRow required cats={expenseCats} kind="expense" value={cat} onChange={setCat} cls={miss.cls('cat')} />
+            <div className="lmw" key={lStep}>
+            <ol className="efw-dots" aria-hidden="true">{(['cat', 'amt', 'end'] as const).map((x) => <li key={x} className={x === lStep ? 'on' : ''} />)}</ol>
+            {lStep === 'cat' && <>
+              <p className="efw-q c">{L('Em que queres gastar menos?')}<small>{L('Escolhe a categoria ou toca numa sugestão.')}</small></p>
+              <div className="tx-rows">
+                <CategoryRow required cats={expenseCats} kind="expense" value={cat} onChange={(v) => { setCat(v); if (v) setLStep('amt'); }} cls={miss.cls('cat')} />
+              </div>
+              {topCats.length > 0 && <><p className="lmw-sugt"><Ic d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8L4 8.8h6.1z" size={13} />{L('Sugestões, pelo que costumas gastar')}</p><div className="lmw-cats">{topCats.map(({ c, v }, n) => <button key={c.id} type="button" style={{ '--i': n } as CSSProperties} className={cat === c.id ? 'on' : ''} onClick={() => { if (cat !== c.id || !amt) setAmt((round5(v) / 100).toFixed(2).replace('.', ',')); setCat(c.id); setLStep('amt'); }}><CatIcon cat={c} size={30} /><b>{catLabel(t, c)}</b><small>{money(v)}{L('/mês')}</small></button>)}</div></>}
+            </>}
+            {lStep === 'amt' && (() => { const c = catOf(cat), v = avg3(cat); return <>
+              <div className="lmw-cat"><CatIcon cat={c ?? {}} size={34} /><b>{c ? catLabel(t, c) : '—'}</b><button type="button" onClick={() => setLStep('cat')}>{L('Trocar')}</button></div>
+              <p className="efw-q c">{L('Quanto queres gastar, no máximo, por mês?')}{v > 0 && <small>{L('Em média gastas')} <b className="lmw-hl">{money(v)}</b> {L('por mês.')}</small>}</p>
+              <AmountField bare value={amt} onChange={setAmt} currency={s.currency} label={L('Máximo por mês')} cls={miss.cls('amount')} autoFocus />
+              {v > 0 && <div className="lmw-sug">{([[L('Igual ao normal'), round5(v)], [L('Um pouco menos'), round5(v * 0.9)], [L('Bem menos'), round5(v * 0.75)]] as Array<[string, number]>).filter(([, c2], n, all) => all.findIndex(([, c3]) => c3 === c2) === n).map(([l, c2], n) => <button key={l} type="button" style={{ '--i': n } as CSSProperties} className={(parseMoneyToCents(amt) ?? 0) === c2 ? 'on' : ''} onClick={() => setAmt((c2 / 100).toFixed(2).replace('.', ','))}><small>{l}</small><b>{money(c2)}</b></button>)}</div>}
+              <button type="button" className="tx-addbtn" onClick={() => { if (miss.checkOnly(['amount'])) setLStep('end'); }}>{L('Continuar')}<Ic d="M5 12h14M13 6l6 6-6 6" size={16} /></button>
+              <button type="button" className="efw-back" onClick={() => setLStep('cat')}><Ic d="M15 18l-6-6 6-6" size={14} />{L('Voltar')}</button>
+            </>; })()}
+            {lStep === 'end' && (() => { const c = catOf(cat); return <>
+              <div className="eff-sum ac lmw-sum"><div className="eff-top"><CatIcon cat={c ?? {}} size={30} /><b>{c ? catLabel(t, c) : '—'}</b><button type="button" onClick={() => setLStep('amt')}><Ic d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" size={13} />{L('Alterar')}</button></div>
+                <div className="eff-grid"><span style={{ '--i': 0 } as CSSProperties}><small>{L('Máximo por mês')}</small><b>{money(Math.abs(parseMoneyToCents(amt) ?? 0))}</b></span><span style={{ '--i': 1 } as CSSProperties}><small>{L('Começa em')}</small><b className="cap">{label}</b></span></div></div>
+              <p className="efw-q c">{L('Até quando?')}<small>{L('Liga para repetir o limite nos meses seguintes.')}</small></p>
+              <div className="tx-rows">
               <SwitchRow icon={FI.date} cls={miss.cls('end')} label={hasEnd ? L('Até ao mês') : L('Tem data limite?')} sub={hasEnd ? undefined : L('Se não ativares, fica só para este mês')} on={hasEnd} onChange={setHasEnd}><DatePicker value={endM ? endM + '-01' : ''} onChange={(v) => setEndM(v.slice(0, 7))} className="fx-input tx-val" /></SwitchRow>
+              </div>
+              <button type="button" className="tx-addbtn" onClick={create}>{L('Guardar limite')}</button>
+              <button type="button" className="efw-back" onClick={() => setLStep('amt')}><Ic d="M15 18l-6-6 6-6" size={14} />{L('Voltar')}</button>
+            </>; })()}
             </div>
-            <button type="button" className="tx-addbtn" onClick={create}>{L('Guardar limite')}</button>
           </div>
         
       </BottomSheet>}
@@ -394,6 +440,7 @@ export function SimpleGoals() {
   const [preset, setPreset] = useState<string | undefined>(undefined); // data sugerida pelo Planeamento (AAAA-MM-DD)
   const [pause, setPause] = useState(false);
   const [congrats, setCongrats] = useState<string | null>(null), [delGoal, setDelGoal] = useState<string | null>(null); // meta concluída: parabéns e opções
+  const [showDone, setShowDone] = useState(false), [doneIdx, setDoneIdx] = useState(0); // metas concluídas em meses passados (como os meses dos Limites)
   const reload = async () => setD({ ...(await loadAll()), goals: live(await db.goals.toArray()) });
   useEffect(() => { reload().catch(() => {}); }, []);
   useEffect(() => {
@@ -460,6 +507,16 @@ export function SimpleGoals() {
   // metas criadas à parte e, separadas, as que pertencem a uma conta
   const accGoals = (d?.goals ?? []).flatMap((x) => { const acc = (d?.accounts ?? []).find((a) => splitDesc(a.description).plan?.goalId === x.id); return acc ? [{ g: x, acc }] : []; });
   const ownGoals = (d?.goals ?? []).filter((x) => !accGoals.some((y) => y.g.id === x.id));
+  /** Quando a meta chegou ao objetivo: o dia do registo que a completou (ou a última alteração). */
+  const doneAt = (x: Goal) => {
+    let sum = 0;
+    for (const c of [...(x.contributions ?? [])].sort((a, b) => a.date.localeCompare(b.date))) { sum += c.cents; if (x.targetCents > 0 && sum >= x.targetCents) return c.date; }
+    return x.updatedAt.slice(0, 10);
+  };
+  // concluídas antes deste mês saem da lista principal e ficam em "Metas concluídas" (com os meses, como nos Limites)
+  const thisYm = todayISO().slice(0, 7);
+  const pastDone = ownGoals.filter((x) => x.targetCents > 0 && currentOf(x) >= x.targetCents && doneAt(x).slice(0, 7) < thisYm);
+  const activeOwn = ownGoals.filter((x) => !pastDone.includes(x));
   const info = (x: Goal): GoalInfo => {
     const cur = currentOf(x), f = fc(x, cur);
     return { cur, r: x.targetCents > 0 ? Math.max(0, Math.min(1, cur / x.targetCents)) : 0, eta: etaLabel(f), per: f.etaMonths === null ? 0 : f.perMonthCents, done: x.targetCents > 0 && cur >= x.targetCents, when: deadlineInfo(x, cur), long: forecastLong(x, cur, (accGoals.find((y) => y.g.id === x.id)?.acc ?? (x.id.startsWith('acc:') ? d?.accounts.find((y) => y.id === x.id.slice(4)) : undefined))?.type === 'debt') };
@@ -470,12 +527,14 @@ export function SimpleGoals() {
   const gAcc = viaAcc ?? accGoals.find((y) => y.g.id === g?.id)?.acc;
   if (g && d) return (
     <>
-      <GoalView g={g} acc={gAcc} info={info(g)} accounts={d.accounts} extra={gAcc?.type === 'debt' ? <DebtBoost key={gAcc.id} a={gAcc} left={Math.max(0, balOf(gAcc))} txs={d.txs} accounts={d.accounts} transfers={d.transfers} balOf={balOf} money={money} lang={s.language} reload={reload} goals={d.goals} /> : gAcc ? <PaySection title={L('Dinheiro que entrou')} a={gAcc} transfers={d.transfers} txs={d.txs} accounts={d.accounts} money={money} lang={s.language} short={5} /> : undefined} valueOf={(a) => goalValueCents(a, balOf(a))} money={money} date={date} onBack={() => { if (viaGoal) { setLeft(true); navigate('/contas'); } else setOpen(null); }} onEdit={() => setForm(true)} reload={reload} onNew={viaGoal ? undefined : () => { setOpen(null); setForm(true); }} />
+      <GoalView g={g} acc={gAcc} info={info(g)} accounts={d.accounts} extra={gAcc?.type === 'debt' ? <DebtBoost key={gAcc.id} a={gAcc} left={Math.max(0, balOf(gAcc))} txs={d.txs} accounts={d.accounts} transfers={d.transfers} balOf={balOf} money={money} lang={s.language} reload={reload} goals={d.goals} /> : gAcc ? <PaySection title={L('Dinheiro que entrou')} a={gAcc} transfers={d.transfers} txs={d.txs} accounts={d.accounts} money={money} lang={s.language} short={5} onDelete={(id) => removePayment(id).then(reload)} /> : undefined} valueOf={(a) => goalValueCents(a, balOf(a))} money={money} date={date} onBack={() => { if (viaGoal) { setLeft(true); navigate('/contas'); } else setOpen(null); }} onEdit={() => setForm(true)} reload={reload} onNew={viaGoal ? undefined : () => { setOpen(null); setForm(true); }} />
       {form && <NewGoal edit={g} presetEnd={preset} current={currentOf(g)} accounts={d.accounts} balOf={balOf} money={money} onClose={() => { setForm(false); setPreset(undefined); }} onDone={() => { setForm(false); setPreset(undefined); reload(); }} />}
     </>
   );
   // total juntado: cada conta conta uma só vez, mesmo que sirva para várias metas
-  const saveGoals = (d?.goals ?? []).filter((x) => !accGoals.some((y) => y.g.id === x.id && y.acc.type === 'debt'));
+  // poupanças sem objetivo definido ("Juntar até") não têm progresso: ficam fora do resumo do topo
+  const noTarget = (g: Goal) => accGoals.some((y) => y.g.id === g.id && y.acc.type === 'savings' && !isEf(y.acc) && !(splitDesc(y.acc.description).plan?.target));
+  const saveGoals = (d?.goals ?? []).filter((x) => !noTarget(x) && !accGoals.some((y) => y.g.id === x.id && y.acc.type === 'debt'));
   const usedAccs = new Set(saveGoals.flatMap((x) => x.accountIds ?? []));
   const savedTotal = saveGoals.reduce((a, x) => a + (x.accountIds?.length ? 0 : x.currentCents), 0) + (d?.accounts ?? []).filter((a) => usedAccs.has(a.id)).reduce((a, x) => a + goalValueCents(x, balOf(x)), 0);
   const aim = saveGoals.reduce((a, x) => a + x.targetCents, 0), doneN = (d?.goals ?? []).filter((x) => info(x).done).length;
@@ -483,10 +542,11 @@ export function SimpleGoals() {
   return (
     <div className="fx-page mv sh">
       <header className="mv-head gpz-head"><h1 className="sh-title">{L('Metas')}</h1>
-        <span className="pg-acts">        {(d?.goals ?? []).some((x) => !isGoalPaused(x)) && <button type="button" className="gpz-pill" onClick={() => setPause(true)} title={L('Para quando o mês aperta. Retomas quando quiseres.')}><span className="gpz-ic sm"><i /><i /></span>{L('Pausar metas')}</button>}</span>
+        <span className="pg-acts">        {pastDone.length > 0 && !(saveGoals.length > 1 && aim > 0) && <button type="button" className="gpz-pill gt-donepill" onClick={() => setShowDone(true)}>🏆 {L('Metas concluídas')} <em>{pastDone.length}</em></button>}
+        {(d?.goals ?? []).some((x) => !isGoalPaused(x)) && <button type="button" className="gpz-pill" onClick={() => setPause(true)} title={L('Para quando o mês aperta. Retomas quando quiseres.')}><span className="gpz-ic sm"><i /><i /></span>{L('Pausar metas')}</button>}</span>
       </header>
       {d && ownGoals.length === 0 && accGoals.length === 0 && <EmptyState icon="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zM12 12h.01" title={L('Ainda não tens metas')} text={L('Uma meta é um objetivo para juntar dinheiro. A app mostra quanto falta e quando lá chegas.')} examples={['🏖️ Férias', '🚗 Carro', '🛟 Emergências', '🏠 Casa']} ask={L('Queres criar a tua primeira meta?')} onAsk={() => setForm(true)} />}
-      {(d?.goals.length ?? 0) > 1 && aim > 0 && (() => {
+      {saveGoals.length > 1 && aim > 0 && (() => {
         const r = Math.max(0, Math.min(1, savedTotal / aim)), left = Math.max(0, aim - savedTotal);
         return <section className="mv-hero sh-hero gl-total gt-v2">
           <span className="gt-glow" aria-hidden="true" />
@@ -499,7 +559,8 @@ export function SimpleGoals() {
             <div className="gt-chips">
               <span><small>{L('Objetivo')}</small><b>{money(aim)}</b></span>
               {left > 0 && <span><small>{L('Falta')}</small><b>{money(left)}</b></span>}
-              {doneN > 0 && <span className="ok"><small>{L('Concluídas')}</small><b>✓ {doneN}</b></span>}
+              {pastDone.length > 0 ? <button type="button" className="ok gt-done" onClick={() => setShowDone(true)}><small>{L('Concluídas')}</small><b>🏆 {pastDone.length}<Ic d="M9 6l6 6-6 6" size={13} /></b></button>
+                : doneN > 0 && <span className="ok"><small>{L('Concluídas')}</small><b>✓ {doneN}</b></span>}
             </div>
         </section>;
       })()}
@@ -509,9 +570,25 @@ export function SimpleGoals() {
           <button type="button" className="gpz-go" onClick={async () => { const t2 = new Date().toISOString(); for (const x of d?.goals ?? []) if (x.paused) await db.goals.update(x.id, { paused: null, updatedAt: t2 }); reload(); }}><Ic d="M7 5l12 7-12 7z" size={14} />{L('Retomar')}</button></section>;
       })()}
       {ownGoals.length > 0 && accGoals.length > 0 && <div className="goal-sec gl-part"><h2><span className="pco-mic"><Ic d="M6 21V4h11l-2 4 2 4H6" size={18} /></span>{L('As tuas metas')}</h2></div>}
-      {ownGoals.length > 0 && <div className="gl-grid">{ownGoals.map((x, i) => <GoalCard key={x.id} g={x} info={info(x)} money={money} i={i} onOpen={() => (info(x).done ? setCongrats(x.id) : setOpen(x.id))} />)}<AddTile label={L('Criar meta')} onClick={() => setForm(true)} /></div>}
+      {ownGoals.length > 0 && <div className="gl-grid">{activeOwn.map((x, i) => <GoalCard key={x.id} g={x} info={info(x)} money={money} i={i} onOpen={() => (info(x).done ? setCongrats(x.id) : setOpen(x.id))} />)}<AddTile label={L('Criar meta')} onClick={() => setForm(true)} /></div>}
+      {pastDone.length > 0 && (() => {
+        const months = [...new Set(pastDone.map((x) => doneAt(x).slice(0, 7)))].sort().reverse(), i = Math.min(doneIdx, months.length - 1), ym = months[i];
+        const list = pastDone.filter((x) => doneAt(x).startsWith(ym)), label = new Date(ym + '-01T12:00:00').toLocaleDateString(s.language, { month: 'long', year: 'numeric' });
+        if (!showDone) return null;
+        return <BottomSheet title={L('Metas concluídas')} onClose={() => setShowDone(false)}><div className="gdn-pop">
+          <p className="gdn-pop-lead">🏆 {pastDone.length === 1 ? L('1 meta concluída em meses anteriores') : fill(L('{n} metas concluídas em meses anteriores'), { n: String(pastDone.length) })}</p>
+          {months.length > 1 && <div className="mv-hero-top gdn-nav">
+            <button type="button" className="mv-chev" disabled={i >= months.length - 1} onClick={() => setDoneIdx(i + 1)} aria-label={L('Mês anterior')}><Ic d={ICON.left} size={18} /></button>
+            <span className="mv-month" key={ym}>{label}</span>
+            <button type="button" className="mv-chev" disabled={i <= 0} onClick={() => setDoneIdx(i - 1)} aria-label={L('Mês seguinte')}><Ic d={ICON.right} size={18} /></button>
+          </div>}
+          {months.length === 1 && <p className="gdn-one">{label}</p>}
+          <div className="gl-grid gdn-grid" key={ym}>{list.map((x, k) => <GoalCard key={x.id} g={x} info={info(x)} money={money} i={k} onOpen={() => { setShowDone(false); setCongrats(x.id); }} />)}</div>
+        </div></BottomSheet>;
+      })()}
       {accGoals.length > 0 && <div className={'goal-sec gl-part' + (ownGoals.length > 0 ? ' line' : '')}><h2><span className="pco-mic"><Ic d={ICON.wallet} size={18} /></span>{L('Das tuas contas')}</h2></div>}
       {accGoals.length > 0 && <div className="gl-grid">{accGoals.map(({ g: x, acc }, i) => <GoalCard key={x.id} g={x} acc={acc} icon={TYPE_IC[acc.type]} info={info(x)} money={money} i={i} onOpen={() => setOpen(x.id)} />)}{ownGoals.length === 0 && <AddTile label={L('Criar meta')} onClick={() => setForm(true)} />}</div>}
+      <div className="pef-tail"><EmergencyNudge where="goals" />{CHALLENGES_ON && <ChallengesRow />}</div>
       {congrats && (() => { const cg = d?.goals.find((x) => x.id === congrats); if (!cg) return null; return createPortal(<div className="spi-back gcg-back" onMouseDown={(e) => { if (e.target === e.currentTarget) setCongrats(null); }}>
         <section className="spi-card gcg-card" role="dialog" aria-modal="true" aria-label={L('Objetivo concluído')}>
           <button type="button" className="gcg-ret" onClick={() => setCongrats(null)}><Ic d={ICON.left} size={16} />{L('Voltar')}</button>
@@ -573,6 +650,7 @@ export function SimpleOverview({ yearly = false, embed }: { yearly?: boolean; em
   const cmp = (id: string, now_: number, before: number, upIsGood: boolean) => {
     if (before === 0) return null;
     const pctv = Math.round(((now_ - before) / Math.abs(before)) * 100);
+    if (pctv === 0) return null; // igual: não mostra nada
     const tone = pctv === 0 ? 'same' : (pctv > 0) === upIsGood ? 'good' : 'bad';
     const label = `${L('Em comparação com')} ${prevName}`;
     return (
@@ -798,4 +876,11 @@ function PauseGoals({ goals, onClose, onDone }: { goals: Goal[]; onClose: () => 
       </div>
     </BottomSheet>
   );
+}
+
+/** Cor da percentagem dos limites, como uma temperatura: cinzento (pouco gasto), azul (normal) e cada vez mais vermelho a chegar aos 100%. */
+function heatOf(r: number): CSSProperties {
+  if (r < 0.35) return { ['--hc' as string]: 'var(--muted)' };
+  const t = Math.min(1, r), hue = t <= 0.75 ? 210 - ((t - 0.35) / 0.4) * 165 : 45 - ((t - 0.75) / 0.25) * 45;
+  return { ['--hc' as string]: `hsl(${Math.round(Math.max(0, hue))} 85% 62%)` };
 }

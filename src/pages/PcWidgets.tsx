@@ -13,6 +13,11 @@ import { CountMoney } from '../ui/CountMoney';
 import { GoalRing } from '../ui/GoalRing';
 import { WidgetEmpty, WidgetRow, WidgetTop } from '../ui/WidgetRow';
 import { L } from '../i18n/phrases';
+import { loadSpend, SpendToday, type SpendInfo } from './PlanDayWeek';
+import { loadPlanInput } from '../core/planningData';
+import { addDaysISO, project, type PlanEvent } from '../core/planning';
+import { emergencyInfo } from './EmergencyFund';
+import { loadSims, type SimBuy } from '../core/simBuys';
 
 const live = <T extends { deletedAt: string | null }>(r: T[]) => r.filter((x) => x.deletedAt === null);
 const WALLET = 'M3 7h18v12H3zM3 7l3-4h12l3 4M16 13h2';
@@ -43,7 +48,7 @@ export function AccountsWidget({ money }: { money: (c: number) => string }) {
       {rows.length > 0 && (() => { const tot = rows.filter((x) => x.a.type !== 'debt').reduce((a, x) => a + x.bal, 0); return <WidgetTop label={L('Dinheiro nas contas')} value={<CountMoney cents={tot} money={money} />} tone={tot < 0 ? 'fx-neg' : 'fx-pos'} />; })()}
       <div className="pco-wlist">
         {rows.length === 0 && <p className="fx-muted">{t('pco.noAccounts')}</p>}
-        {rows.map(({ a, bal }, i) => <WidgetRow key={a.id} i={i} to="/contas" title={a.name} sub={t('pco.accType_' + a.type)} value={<CountMoney cents={bal} money={money} />} tone={a.type === 'debt' || bal < 0 ? 'fx-neg' : 'fx-pos'} pic={<span className={'wr-ic t-' + a.type}><Ic d={ACC_IC[a.type] ?? WALLET} size={22} /></span>} />)}
+        {rows.map(({ a, bal }, i) => <WidgetRow key={a.id} i={i} to="/contas" title={a.name} sub={t('pco.accType_' + a.type)} value={<CountMoney cents={a.type === 'debt' ? -Math.abs(bal) : bal} money={money} />} tone={a.type === 'debt' || bal < 0 ? 'fx-neg' : 'fx-pos'} pic={<span className={'wr-ic t-' + a.type}><Ic d={ACC_IC[a.type] ?? WALLET} size={22} /></span>} />)}
       </div>
     </section>
   );
@@ -136,6 +141,70 @@ export function PlanWidget({ row, money }: { row: PlanRow | undefined; money: (c
     <section className="mv-card pco-w">
       <Head icon={PLAN_IC} title={row?.a.name ?? L('Conta')} to="/contas" link={L('Abrir')} />
       {row ? <PlanOne a={row.a} p={row.p} money={money} lang={loadSettings().language} /> : <p className="fx-muted">{L('Esta conta já não existe.')}</p>}
+    </section>
+  );
+}
+
+
+const TODAY_IC = 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM15 9l-2 5-5 2 2-5z';
+/** Hoje podes gastar: o mesmo anel do Planeamento › Dia. */
+export function TodayWidget() {
+  const [d, setD] = useState<SpendInfo | null | undefined>(undefined);
+  useEffect(() => { const go = () => { loadSpend().then(setD).catch(() => setD(null)); }; go(); window.addEventListener('wallet:tx-saved', go); return () => window.removeEventListener('wallet:tx-saved', go); }, []);
+  return (
+    <section className="mv-card pco-w pco-today-w">
+      <Head icon={TODAY_IC} title={L('Hoje podes gastar')} to="/planeamento?v=semana" link={L('Ver a semana')} />
+      {d ? <SpendToday d={d} /> : d === null ? <WidgetEmpty pic={<Ic d={TODAY_IC} size={28} />} text={L('Regista o teu rendimento para saberes quanto podes gastar por dia.')} to="/salarios" label={L('Rendimentos')} /> : null}
+    </section>
+  );
+}
+
+const CAL_IC = 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4';
+const KIND_EMO: Record<string, string> = { recurring: '🔁', salary: '💶', debt: '💳', goal: '🏁', annual: '📅', group: '👥', income: '💶' };
+/** Próximos pagamentos (30 dias): o que vai sair e entrar, pela mesma previsão do Planeamento e do Calendário. */
+export function UpcomingWidget({ money }: { money: (c: number) => string }) {
+  const [evs, setEvs] = useState<PlanEvent[] | null>(null);
+  useEffect(() => { (async () => { const inp = await loadPlanInput(db); const p = project(inp, inp.today, addDaysISO(inp.today, 30)); setEvs(p.events.filter((e) => e.date > inp.today && e.certainty === 'scheduled').sort((a, b) => a.date.localeCompare(b.date))); })().catch(() => setEvs([])); }, []);
+  const lang = loadSettings().language, out = (evs ?? []).filter((e) => e.cents < 0).reduce((a, e) => a - e.cents, 0);
+  return (
+    <section className="mv-card pco-w">
+      <Head icon={CAL_IC} title={L('Próximos pagamentos')} to="/calendario" link={L('Calendário')} />
+      {evs && evs.length === 0 ? <WidgetEmpty pic={<Ic d={CAL_IC} size={28} />} text={L('Nada marcado para os próximos 30 dias.')} to="/subscricoes" label={L('Recorrentes')} />
+        : evs && <><WidgetTop label={L('Vai sair nos próximos 30 dias')} value={<CountMoney cents={out} money={money} />} tone="fx-neg" ratio={0} />
+          <div className="pco-wlist">{evs.slice(0, 8).map((e, i) => <WidgetRow key={e.id} i={i} to="/calendario" title={e.label} sub={<small>{new Date(e.date + 'T12:00:00').toLocaleDateString(lang, { weekday: 'short', day: 'numeric', month: 'short' })}</small>}
+            value={<b>{e.cents < 0 ? '−' : '+'}{money(Math.abs(e.cents))}</b>} tone={e.cents < 0 ? 'fx-neg' : 'fx-pos'} pic={<span className="pco-evemo">{KIND_EMO[e.kind] ?? '•'}</span>} />)}</div></>}
+    </section>
+  );
+}
+
+const SHIELD = 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z';
+/** Fundo de emergência: quantos meses de despesas essenciais tens de lado, e o caminho até aos 3 meses. */
+export function EmergencyWidget({ money }: { money: (c: number) => string }) {
+  const [info, setInfo] = useState<{ covered: number; essential: number; hasGoal: boolean } | null>(null);
+  useEffect(() => { emergencyInfo().then(setInfo).catch(() => {}); }, []);
+  const c = info?.covered ?? 0, months = c >= 1 ? `${c.toFixed(1).replace('.', ',').replace(',0', '')} ${c.toFixed(1) === '1.0' ? L('mês') : L('meses')}` : `${Math.round(c * 30)} ${L('dias')}`;
+  return (
+    <section className="mv-card pco-w">
+      <Head icon={SHIELD} title={L('Fundo de emergência')} to={info?.hasGoal ? "/contas?tab=emergency" : "/contas?tab=emergency&novo=1"} link={info?.hasGoal ? L('Ver') : L('Criar')} />
+      {info && (info.essential <= 0 ? <WidgetEmpty pic={<Ic d={SHIELD} size={28} />} text={L('Regista as tuas despesas para calcularmos o teu fundo de emergência.')} to="/transacoes" label={L('Transações')} />
+        : <><WidgetTop label={L('Hoje estás protegido durante')} value={<span>{months}</span>} tone={c >= 3 ? 'fx-pos' : c >= 1 ? 'lm-warn' : 'fx-neg'} ratio={Math.min(1, c / 3)} barTone={c >= 3 ? '' : 'warn'} />
+          <p className="pco-efnote">{L('O ideal são 3 meses')}: <b>{money(info.essential * 3)}</b> · {L('despesas essenciais por mês')}: <b>{money(info.essential)}</b></p></>)}
+    </section>
+  );
+}
+
+const BAG = 'M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0';
+/** Compras simuladas no Planeamento: o que estás a pensar comprar e quanto pesa no mês. */
+export function SimsWidget({ money }: { money: (c: number) => string }) {
+  const [sims] = useState<SimBuy[]>(loadSims);
+  const lang = loadSettings().language, total = sims.reduce((a, s) => a + (s.inst && s.months > 0 ? Math.round(s.cents / s.months) : s.cents), 0);
+  return (
+    <section className="mv-card pco-w">
+      <Head icon={BAG} title={L('Compras simuladas')} to="/planeamento" link={sims.length ? L('Ver todas') : L('Simular')} />
+      {sims.length === 0 ? <WidgetEmpty pic={<Ic d={BAG} size={28} />} text={L('Pensas comprar alguma coisa? Simula no Planeamento e vê se cabe no mês.')} to="/planeamento" label={L('Simular compra')} />
+        : <><WidgetTop label={L('Se comprares tudo, este mês pesa')} value={<CountMoney cents={total} money={money} />} tone="fx-neg" ratio={0} />
+          <div className="pco-wlist">{sims.slice(0, 6).map((s, i) => <WidgetRow key={s.id} i={i} to="/planeamento" title={s.name || L('Compra')} sub={<small>{s.inst && s.months > 1 ? `${s.months}× ${money(Math.round(s.cents / s.months))}` : new Date(s.date + 'T12:00:00').toLocaleDateString(lang, { day: 'numeric', month: 'short' })}</small>}
+            value={<b>{money(s.cents)}</b>} tone="" pic={<span className="pco-evemo">🛍️</span>} />)}</div></>}
     </section>
   );
 }

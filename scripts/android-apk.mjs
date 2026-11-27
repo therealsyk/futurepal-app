@@ -1,4 +1,4 @@
-// Compila o APK assinado do Android e copia-o para release/android/MyFuturePal-<versão>.apk.
+// Compila o APK assinado do Android e copia-o para release/<versão>/MyFuturePal-<versão>.apk (a mesma pasta do instalador do PC).
 // Precisa: Android SDK (D:\Android SDK), Java 21 (C:\Users\rafae\tools\jdk21) e android/keystore.properties.
 // Uso: npm run android:apk
 import { execSync } from 'node:child_process';
@@ -19,7 +19,7 @@ if (!existsSync(join(root, 'android', 'keystore.properties'))) {
 }
 const gradlew = join(root, 'android', process.platform === 'win32' ? 'gradlew.bat' : 'gradlew');
 execSync(`"${gradlew}" assembleRelease --no-daemon -q`, { cwd: join(root, 'android'), stdio: 'inherit', env, shell: true });
-const out = join(root, 'release', 'android');
+const out = join(root, 'release', version); // uma pasta por versão, com o PC e o APK juntos
 mkdirSync(out, { recursive: true });
 const dest = join(out, `MyFuturePal-${version}.apk`);
 copyFileSync(join(root, 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk'), dest);

@@ -5,6 +5,7 @@
     "transactions": "Transactions",
     "budgets": "Budgets",
     "goals": "Goals",
+    "challenges": "Challenges",
     "help": "Help",
     "recurring": "Recurring",
     "salaries": "Salaries",
@@ -502,6 +503,7 @@
     "catVacationSavings": "Holiday savings",
     "catGoals": "Goals",
     "catBankFees": "Bank fees",
+    "catDebtPayment": "Debt payments",
     "catStudentLoan": "Student loan",
     "catUnknown": "Unknown",
     "search": "Search categories…",
@@ -653,6 +655,7 @@
     "noTransfers": "No transfers",
     "err_amount": "Enter an amount above zero.",
     "err_same": "Choose different accounts.",
+    "err_fromDebt": "You can’t transfer out of a debt account.",
     "err_currency": "The accounts use different currencies.",
     "err_missing": "Account not found.",
     "err_date": "Invalid date."

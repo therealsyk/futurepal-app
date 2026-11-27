@@ -1,0 +1,91 @@
+# Notas da próxima versão
+
+Uma linha "- ..." por alteração. São usadas e limpas no próximo `npm run release`.
+
+- Recorrentes: no modo anual, o botão "Remover" em "Quanto podias poupar" mostra o valor por ano
+- Planeamento e sugestões das dívidas passam a usar o mesmo "livre por mês" (deixam de mostrar números diferentes)
+- Planeamento: as despesas anuais (IUC, seguros) passam a ter uma reserva mensal nas contas fixas
+- Sugestões das dívidas: contam só com o salário para aumentar a prestação, usam no máximo metade do que sobra e menos (ou nada) se houve meses no vermelho
+- Rendimentos registados na categoria Salário passam a contar como salário
+- Planeamento com Dia, Semana e Mês: quanto podes gastar hoje, "E se gastar…?", o que podes gastar até domingo e o teu ritmo
+- Atalho "Hoje ainda podes gastar" na página inicial, que abre o Planeamento no Dia
+- Planeamento Dia e Semana com a mesma organização do Mês: indicadores, hábitos do dia da semana, ritmo, categorias e últimas semanas
+- "Ainda tenho" passa a descontar o que está reservado para metas e outros compromissos
+- "E se gastar…?" mostra se uma compra cabe no dia, na semana e no mês, e leva ao simulador de compras com o valor já preenchido
+- "Amanhã" mostra os pagamentos marcados para amanhã (ou o próximo, se não houver)
+- Calendário: cada dia mostra o dinheiro que entra e sai e o saldo previsto; ao tocar num dia abre uma caixa com o que gastaste ou o que vai acontecer
+- Fundo de emergência: sugestão nas Metas e na aba Conta poupança, com um guia para o criar
+- Revisão do mês no Resumo do mês, com conquistas por progresso real
+- Categorias automáticas na página Categorias: a app aprende palavras e escolhe a categoria sozinha (ao registar e ao importar extratos)
+- Comparações iguais ao mês/semana/dia anterior deixam de mostrar a etiqueta "Igual"
+- Calendário: a caixa do dia aparece por baixo do calendário; toca em "Gastaste", "Recebeste" ou "Vai sair" para ver os movimentos em resumo, e abre-os todos nos Movimentos com um toque
+- Fundo de emergência: a sugestão passa a ser um aviso que se pode fechar; a janela do guia ficou mais clara no telemóvel (despesas essenciais a abrir e fechar, barra explicada)
+- Os pop-ups aparecem um de cada vez, cada um com o tempo certo para ler e decidir, e esperam enquanto houver uma janela aberta
+- O guia de configuração passa a explicar o Planeamento por dia e semana, as Categorias automáticas e o novo calendário
+- Resumo (PC): "Quanto posso gastar por dia?" passa para uma linha própria por baixo das caixas, sem cortar o valor de "Ainda tenho"
+- Calendário (PC): ao tocar num cartão do dia, a lista abre presa por baixo desse cartão; no telemóvel mantém-se a versão compacta (cartões lado a lado, lista por baixo)
+- Calendário: botões "Ver todos nos Movimentos" e "Ver nos Recorrentes" no canto superior direito da lista, discretos e animados
+- Categorias automáticas com novo visual: exemplo animado, sugestões com botão +, "Quando a descrição tiver… fica em…" e lista das tuas regras
+- Transações: "Possíveis repetidos" num botão pequeno no topo (só aparece quando há); abre uma janela para manter, juntar ou apagar cada par, com Desfazer
+- Transações: botão "Filtros" dentro da pesquisa, com categoria, conta (agrupada por Gastos, Poupança e Dívidas, com o saldo), valor mínimo e máximo e ordem
+- Transações (PC): "Nova transação" passa para entre as caixas de cima e os Movimentos
+- Registar: ao escrever um nome que já usaste, a app pergunta se queres que vá sempre para a mesma categoria
+- Resumo (PC): a Revisão do mês passa a aparecer também na disposição de origem; "Ainda tenho" tem um atalho para ver quanto podes gastar por dia, sem a caixa crescer
+- Resumo (PC) › Personalizar: novos widgets "Hoje podes gastar", "Próximos pagamentos", "Fundo de emergência" e "Compras simuladas"
+- Resumo (PC): a Revisão do mês segue o filtro; em Anual ou num intervalo dá para mudar entre os meses, e o título diz o que estás a ver (ex.: "Revisão de 2026")
+- Frases de estado vazio (calendário, planeamento, dívidas, metas) passam a ser cartões com ícone, no estilo da app
+- Planeamento (Dia e Semana): "Queres comprar algo maior?" fica amarelo como no Mês; "Ao sábado costumas gastar…" passa a uma linha com o valor em destaque, menos emojis e o português certo ("ao sábado", "à segunda")
+- Dívidas: valores sempre a vermelho e em negativo (registar, Contas, filtros, Início); "Mais informações" com os números do simulador e das sugestões mais fáceis de ler
+- Criar conta de dívida: ao contar para o património líquido, a app explica o efeito e pede confirmação
+- Conta poupança: "Acompanhar esta poupança?" só aparece quando escolhes um valor a juntar
+- Contas: novo separador Emergência para o fundo de emergência, com criação passo a passo (sugestão da app, escolher meses e ritmo, ou escrever os valores)
+- Fundo de emergência: a sugestão diz o valor certo para ti, ou que já tens o suficiente e porque vale a pena marcá-lo; o guia explica o que é e como calculamos
+- Registar: opção "Sem conta (dinheiro em mão)"; a pergunta das categorias automáticas passa para baixo da Categoria
+- Planeamento: o gasto aparece a verde, amarelo ou vermelho conforme o valor; "Onde está a ir o dinheiro" diz quanto gastaste a mais ou a menos do que o normal
+- Transações: filtros com abertura suave e contas com saldo a cores; aviso no sino quando há possíveis repetidos; janela de repetidos compacta no telemóvel
+- Categorias: título à esquerda, linha das categorias automáticas por cima da pesquisa e "As minhas regras" numa janela própria, onde dá para acrescentar palavras a uma regra
+- Calendário (PC): pontos ao lado do dia para dinheiro que entrou, pagamentos recorrentes e saldo negativo, com legenda; a dica pode fechar-se
+- Limites: percentagem com cor de "temperatura" e "Podes gastar" alinhado; Metas: "Concluídas" alinhada com as outras caixinhas
+- Recorrentes: "pagamentos recorrentes", sem repetir o total, e a caixa dos encontrados pode fechar-se
+- Telemóvel: a Revisão do mês aparece como janela no início de cada mês; listas de escolha abrem com uma altura que cabe no ecrã; sem barra de scroll em "As tuas contas"
+- Novo fundo de emergência: perguntas mais simples (sugestão da app ou escolher eu), "Recomendado" em destaque e último passo só com o resumo, o dinheiro que já tens e como queres juntar
+- Planeamento: fica só com Mês e Semana (o Dia foi retirado; os atalhos abrem a Semana)
+- Possíveis repetidos: um par de cada vez, com pergunta clara, botões grandes, progresso e lista do que já decidiste com Desfazer
+- Nova conta poupança por passos: para quê, até um valor e até quando (ou só ir juntando) e um resumo final
+- Fundo de emergência: valores sugeridos em caixinhas, valor a juntar em destaque, caixa própria no topo das Contas e fora da Poupança; todas as entradas levam ao percurso por passos
+- Metas: poupanças sem objetivo deixam de contar para o resumo do topo
+- Fundo de emergência e poupança: títulos do último passo centrados; "Transferir de outra conta" abre um passo próprio (de que conta, valor agora, repetir todos os meses e a 1.ª data)
+- Nova conta de gastos e nova conta de dívida por passos, com resumo final e todos os campos de antes
+- "Alterar conta": topo com o nome e cada grupo num cartão com título, sem perder campos
+- Novo limite por passos: categoria no topo, sugestões pelo que costumas gastar, valores sugeridos e resumo final
+- Nova meta por passos: para quê, quanto, até quando/quanto por mês (com sugestão para chegar a tempo) e como juntar
+- Passos com título: por baixo do valor aparece só a moeda (ex.: EUR)
+- Limites: corrigido o "Podes gastar" sobreposto ao valor no telemóvel
+- Fundo de emergência separado da Poupança: nos seletores de conta, no início, nas Metas e no filtro de contas aparece como "Fundo de emergência"; o dinheiro das poupanças deixa de contar como fundo; "guardar o que sobra" vai para uma poupança
+- "Criar conta" tem agora também o botão "Emergência", que abre os passos do fundo (e dá para voltar a outro tipo)
+- Passos de criar conta, meta e limite: em vez de botão cinzento, aparece o aviso "Falta preencher" como nas despesas
+- Da conta / Para a conta: contas com saldo 0 aparecem a cinzento (não a verde)
+- Sugestão do fundo de emergência: só no separador Emergência e só enquanto não tens um fundo; "Criar" abre logo os passos (antes não fazia nada); o aviso no sino também funciona quando já estás nas Contas
+- "Dinheiro que entrou" / "Pagamentos feitos" vazios: caixa animada que pergunta se queres adicionar dinheiro (ou registar um pagamento)
+- "Criamos também a tua conta de poupança": a janela cabe no ecrã sem deslizar
+- Criar conta, meta ou limite: o "Voltar" do topo volta ao passo anterior em vez de fechar a janela
+- Escolher "Transferir de outra conta" segue logo para o passo da conta, valor e transferência mensal (no APK o passo aparecia vazio)
+- APK: "Emergência" cabe inteira no botão; "Usar o que a app sugere" com as três caixas na mesma linha; os passos do fundo já não encolhem o texto e as despesas essenciais não saem do ecrã
+- Planeamento: "Gastaste X de Y" já não sai do ecrã; no APK o "Com extras" é um interruptor no canto do cartão do mês
+- APK: planeamento da semana compacto — o cartão da semana, os pagamentos até domingo e um cartão com separadores (O teu ritmo, Onde vai, Domingo)
+- Transações: o botão "Rever" nunca fica por cima do título
+- Setup: a caixa "Bom saber" ficou arrumada — ícone e título na mesma linha, texto alinhado à esquerda
+- APK: deixa de aparecer a barra de deslocamento nas páginas (continua a dar para deslizar)
+- Início: saiu a caixa "Quanto posso gastar por dia?"; fica só a caixa com o valor que ainda tens para gastar
+- APK, Planeamento: o interruptor no cartão do mês é um só botão que mostra "Com extras" ou "Só salário" conforme está
+- APK, Planeamento: interruptor "Só salário" / "Salário + extras" e o título do cartão sempre numa linha
+- APK, planeamento da semana: cartão compacto no estilo do mês (quanto ainda podes gastar, barra, Gastaste / Por dia / Faltam, os dias para tocar e "Como calculamos?")
+- APK, Calendário: como na versão anterior — só o dia e o que gastaste, sem pontos nem legenda
+- Passos de criar conta, meta, limite e grupo: títulos centrados; um só "Voltar", no canto (no 1.º passo fecha a janela); os botões do tipo de conta só aparecem no 1.º passo
+- Fundo de emergência: "Como queres definir quanto juntar?" (sem o "Primeiro:"); com as despesas essenciais abertas, tudo continua visível
+- Passo da transferência: a data fica logo por baixo do valor a transferir
+- Telemóvel: a lista de contas abre junto ao campo, em vez de no fundo do ecrã
+- Janelas que abrem de baixo: nunca têm scroll — se não couberem, escondem os textos de ajuda e ficam um pouco mais pequenas
+- Novo grupo por passos: para que é, quem vai usar (só tu ou dividir) e com quem dividir
+- APK, Calendário: igual ao da versão anterior — tocar num dia abre as transações desse dia (sem a caixa a expandir, sem dica e só com "Total do mês" e "Dia mais caro")
+- Novo grupo: o campo do nome é igual ao da criação de contas (nome e "Continuar" na mesma linha)

@@ -1,5 +1,7 @@
 import { L } from '../i18n/phrases';
 import { AdminLive } from './AdminLive';
+import { AdminTests } from './AdminTests';
+import { AdminStatus } from './AdminStatus';
 import { AdminDashboard, AdminMoreMetrics } from './AdminDash';
 import { AdminCI, type CIPage } from './AdminCI';
 import { CI_ENABLED } from '../core/ciFlag';
@@ -30,7 +32,7 @@ export function useIsAdmin(): boolean {
   useEffect(() => {
     const sb = getAppSupabase();
     if (!sb || !auth.user) { setAdmin(false); return; }
-    sb.rpc('admin_role').then(({ data }) => setAdmin(data === 'super'), () => setAdmin(false));
+    sb.rpc('admin_role').then(({ data }) => setAdmin(typeof data === 'string' && data.length > 0), () => setAdmin(false));
   }, [auth.user]);
   return admin;
 }
@@ -150,6 +152,8 @@ export function AdminPage() {
       {shown === 'engagement' && <><AdminMoreMetrics section="engagement" /><AdminDashboard part="audience" /></>}
       {(shown === 'health' || shown === 'safety' || shown === 'money') && <AdminMoreMetrics section={shown} />}
       {shown === 'live' && <AdminLive />}
+      {shown === 'tests' && <AdminTests />}
+      {shown === 'status' && <AdminStatus />}
       {tab === 'plans' && (<>
       <div className="fx-card ad-card">
         <h3>{t('admin.subsTitle')}</h3>

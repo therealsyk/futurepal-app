@@ -3,6 +3,7 @@ import { CountText } from '../ui/CountText';
 // e faz as contas a quanto se podia poupar. Aviso (RecurringPopup): pergunta se a pessoa quer adicionar um que se repete.
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
+import { usePopSlot } from '../core/popQueue';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { db } from '../db/app-db';
@@ -88,6 +89,7 @@ export function RecurringPage() {
       <span className="rc-val"><b className="fx-neg">−{money(p.cents)}</b><small>{money(p.monthlyCents * 12)}/{L('ano')}</small></span>
     </button>
   );
+  const [lockN, setLockN] = useState(() => { try { return Number(localStorage.getItem('wallet.rcLockOff') || '0'); } catch { return 0; } }), lockOff = hidden > 0 && lockN >= hidden;
   return (
     <div className="fx-page mv sh rc-page">
       <header className="mv-head gpz-head"><h1 className="sh-title">{L('Recorrentes')}</h1></header>
@@ -95,8 +97,8 @@ export function RecurringPage() {
       {all.length > 0 && <>
         <section className="mv-hero sh-hero gl-hero lm-sum rc-hero">
           <GoalRing r={Math.min(1, ratio)} size={176}><b><CountText text={`${Math.round(ratio * 100)}%`} /></b><small>{L('dos teus gastos')}</small></GoalRing>
-          <div className="gl-have"><small>{L('Pagamentos que se repetem')}</small><b className="fx-neg"><CountMoney cents={paid + due} money={money} /></b>
-            {due > 0 && <small>{fill(L('ainda vão sair {m}'), { m: money(due) })}</small>}</div>
+          <div className="gl-have"><small>{L('Pagamentos recorrentes')}</small><b className="fx-neg"><CountMoney cents={paid + due} money={money} /></b>
+            {due > 0 && paid > 0 && <span className="rc-due"><span className="rc-due-ic"><Ic d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 7v5l3 2" size={13} /></span>{L('Ainda vão sair')}<b>{money(due)}</b></span>}</div>
         </section>
         <div className="gx-tiles lm-tiles">
           {per.mode === 'year' ? <>
@@ -119,7 +121,7 @@ export function RecurringPage() {
           </div>
         ))}</div>
       </section>}
-      {hidden > 0 && <section className="mv-card rc-lock"><span className="gg-ic"><Ic d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" size={28} /></span><div><b>{fill(L('Encontrámos {d} pagamentos que se repetem'), { d: String(hidden) })}</b><small>{L('Vê-los e adicioná-los com um toque faz parte do Plus.')}</small></div><Link to="/plus" className="gl-act main">{L('Ver planos')}</Link></section>}
+      {hidden > 0 && !lockOff && <section className="mv-card rc-lock"><button type="button" className="rc-lockx" aria-label={L('Fechar')} onClick={() => { setLockN(hidden); try { localStorage.setItem('wallet.rcLockOff', String(hidden)); } catch { /* */ } }}><Ic d={ICON.close} size={14} /></button><span className="gg-ic"><Ic d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" size={28} /></span><div><b>{fill(L('Encontrámos {d} pagamentos recorrentes'), { d: String(hidden) })}</b><small>{L('Vê-los e adicioná-los com um toque faz parte do Plus.')}</small></div><Link to="/plus" className="gl-act main">{L('Ver planos')}</Link></section>}
       {all.length > 0 && <section className="rc-sec">{found.length > 0 && added.length > 0 && <h2>{L('Os teus pagamentos')}</h2>}<div className="gl-grid">{added.map(card)}<AddTile label={L('Novo recorrente')} onClick={() => openTxForm({ type: 'expense', recurring: true })} /></div></section>}
       {d && all.length === 0 && hidden === 0 && <EmptyState icon={REPEAT} title={L('Sem pagamentos recorrentes')} text={L('Adiciona os que pagas todos os meses. A app também os encontra nas tuas despesas.')} examples={['🎬 Netflix', '🎵 Spotify', '💡 ' + L('Luz'), '🏠 ' + L('Renda')]} ask={L('Queres adicionar o primeiro pagamento que se repete?')} onAsk={() => openTxForm({ type: 'expense', recurring: true })} />}
       {all.length > 0 && <section className="mv-card gl-sec rc-save">
@@ -128,7 +130,7 @@ export function RecurringPage() {
         <div className="rc-chips">{all.map((p) => <button key={p.recId ?? p.key} type="button" aria-pressed={freed(p)} className={freed(p) ? 'on' : ''} onClick={() => setOff((o) => ({ ...o, [p.key]: !freed(p) }))}><Ic d={freed(p) ? 'M20 6 9 17l-5-5' : ICON.plus} size={15} /><span>{title(p)}</span><b>{per.mode === 'year' ? <>{money(p.monthlyCents)}/{L('mês')}</> : <>{money(Math.round(p.monthlyCents * 12 / 365))}/{L('dia')}</>}</b></button>)}</div>
         {(() => { const sel = all.filter((p) => freed(p) && p.recId), tot = sel.reduce((a, p) => a + p.monthlyCents, 0); return sel.length > 0 && <button type="button" className="rc-rmbtn" key={sel.length} onClick={() => setRm(true)}>
           <span className="rc-rmb-ic"><Ic d={ICON.trash} size={17} /></span>
-          <span className="rc-rmb-tx"><b>{sel.length === 1 ? L('Remover o pagamento escolhido') : fill(L('Remover os {n} pagamentos escolhidos'), { n: String(sel.length) })}</b><small>{fill(L('Deixas de os registar na app · {v}/mês'), { v: money(tot) })}</small></span>
+          <span className="rc-rmb-tx"><b>{sel.length === 1 ? L('Remover o pagamento escolhido') : fill(L('Remover os {n} pagamentos escolhidos'), { n: String(sel.length) })}</b><small>{per.mode === 'year' ? fill(L('Deixas de os registar na app · {v}/ano'), { v: money(tot * 12) }) : fill(L('Deixas de os registar na app · {v}/mês'), { v: money(tot) })}</small></span>
           <em>{sel.length}</em><Ic d="M9 6l6 6-6 6" size={16} />
         </button>; })()}
       </section>}
@@ -195,18 +197,36 @@ export function RecurringPopup() {
   const { pathname } = useLocation();
   const { d, found } = usePayments();
   const [later, setLater] = useState(() => { try { return sessionStorage.getItem(LATER) === '1'; } catch { return false; } });
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(false), [gone, setGone] = useState(false);
   useEffect(() => { const id = setTimeout(() => setReady(true), 2500); return () => clearTimeout(id); }, []); // só depois de a app assentar
-  const s = loadSettings(), p = found.find((x) => x.sure);
-  if (!SIMPLE_UI || !ready || later || guiding() || !p || pathname === '/subscricoes' || document.querySelector('.nt-pop:not(.rc-pop)')) return null;
+  // Admin > Testes: mostra um pagamento de exemplo (os botões só fecham, não mudam dados)
+  const [test, setTest] = useState<Payment | null>(null);
+  useEffect(() => { const on = () => setTest({ key: 'test-' + Date.now(), name: 'EDP', categoryId: '', cents: 4694, frequency: 'monthly', sure: true } as unknown as Payment); window.addEventListener('wallet:test-recpop', on); return () => window.removeEventListener('wallet:test-recpop', on); }, []);
+  const s = loadSettings(), p = test ?? found.find((x) => x.sure);
+  const want = !!test || (SIMPLE_UI && ready && !later && !gone && !guiding() && !!p && pathname !== '/subscricoes');
+  const turn = usePopSlot('recurring', want, 3);
+  useEffect(() => { if (!turn || test) return; const id = setTimeout(() => setGone(true), 25000); return () => clearTimeout(id); }, [turn, test, p?.key]);
+  if (!test && !turn) return null;
+  if (!p) return null;
+  const doIgnore = (k: string) => (test ? setTest(null) : ignore(k)), doAdopt = async (x: Payment) => (test ? setTest(null) : adopt(x));
   const c = d?.cats.find((x) => x.id === p.categoryId), name = p.name || (c ? catLabel(t, c) : '');
   return createPortal(
-    <aside key={p.key} className="nt-pop rc-pop" role="dialog" aria-label={L('Pagamento que se repete')}>
-      <div className="rc-poptop"><span className="rc-ic"><CatIcon cat={c ?? {}} size={52} /></span><div><small>{L('Pagamento que se repete')}</small><b>{name}</b><span>{formatMoney(p.cents, s.currency, s.language)} · {t('goals.' + p.frequency)}</span></div></div>
-      <p>{L('Queres adicionar como pagamento recorrente?')}</p>
-      <div className="rc-popbtns"><button type="button" className="no" onClick={() => ignore(p.key)}>{L('Não')}</button><button type="button" className="yes" onClick={() => { adopt(p).catch(() => {}); }}>{L('Adicionar')}</button></div>
-      <button type="button" className="spi-later" onClick={() => { setLater(true); try { sessionStorage.setItem(LATER, '1'); } catch { /* sem storage */ } }}>{L('Decidir mais tarde')}</button>
-    </aside>,
+    // igual aos avisos de cima ("Já te cobraram X?"): título, valor e frequência em pastilhas, frase curta e dois botões
+    <div key={p.key} className="ntt rc-ntt nt-pop rc-pop" role="dialog" aria-label={L('Pagamento que se repete')}>
+      <div className="nt-ask in-toast">
+        <span className="nt-ask-ic rc-ntt-ic"><CatIcon cat={c ?? {}} size={36} /></span>
+        <div className="nt-ask-body"><b>{fill(L('Adicionar {n} aos recorrentes?'), { n: name })}</b>
+          <span className="nt-ask-meta"><em className="nt-ask-amt">{formatMoney(p.cents, s.currency, s.language)}</em><em className="nt-ask-when"><Ic d="M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3" size={12} />{t('goals.' + p.frequency)}</em></span>
+          <small>{L('Parece um pagamento que se repete. Se o adicionares, a app lembra-te de cada vez.')}</small>
+          <div className="nt-ask-btns">
+            <button type="button" className="yes" onClick={() => { doAdopt(p).catch(() => {}); }}><Ic d="M12 5v14M5 12h14" size={15} />{L('Adicionar')}</button>
+            <button type="button" className="no" onClick={() => doIgnore(p.key)}>{L('Não')}</button>
+          </div>
+          <button type="button" className="rc-ntt-later" onClick={() => { if (test) { setTest(null); return; } setLater(true); try { sessionStorage.setItem(LATER, '1'); } catch { /* sem storage */ } }}>{L('Decidir mais tarde')}</button>
+        </div>
+      </div>
+      <button type="button" className="ntt-x" onClick={() => { if (test) { setTest(null); return; } setLater(true); try { sessionStorage.setItem(LATER, '1'); } catch { /* sem storage */ } }} aria-label={L('Fechar')}><Ic d="M6 6l12 12M18 6 6 18" size={14} /></button>
+    </div>,
     document.body,
   );
 }

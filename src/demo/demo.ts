@@ -1,11 +1,14 @@
 // Modo de demonstração (para o website): a própria app, com dados de exemplo, sem login nem servidor.
 // Compila-se com `npm run demo:build` (vite --mode demo) para ../website/demo e atualiza-se a cada versão.
 import type { WalletDB } from '../db/database';
-import { addTransaction, setBudget, addGoal } from '../core/finance';
+import { addTransaction, setBudget, addGoal, addRecurring } from '../core/finance';
 import { syncSalaryTransactions } from '../core/salaryTx';
-import { ensureDefaultAccount } from '../core/accounts';
+import { ensureDefaultAccount, addAccount, addTransfer } from '../core/accounts';
+import { joinDesc } from '../core/debtPlan';
 
 export const IS_DEMO = import.meta.env.VITE_DEMO === '1';
+/** Preview de desenvolvimento (vite --mode preview): os mesmos dados fictícios, sem conta nem servidor, mas com a app toda (sem limites da demo). */
+export const DEMO_FULL = IS_DEMO && import.meta.env.VITE_DEMO_FULL === '1';
 
 const LANGS: Record<string, { language: string; country: string; currency: string; dateFormat: 'DMY' | 'MDY' }> = {
   pt: { language: 'pt-PT', country: 'PT', currency: 'EUR', dateFormat: 'DMY' },
@@ -29,14 +32,20 @@ export function prepareDemo(): void {
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Dados de exemplo (só na primeira vez): dois meses de despesas, salários, orçamentos e uma meta. */
-export async function seedDemo(db: WalletDB, mainName: string): Promise<void> {
-  if (!IS_DEMO) return;
+let seeding: Promise<void> | null = null;
+/** Dados de exemplo: uma só vez, mesmo que o arranque corra duas vezes ao mesmo tempo (React StrictMode em dev). */
+export function seedDemo(db: WalletDB, mainName: string): Promise<void> {
+  if (!IS_DEMO) return Promise.resolve();
+  return (seeding ??= seedOnce(db, mainName).finally(() => { seeding = null; }));
+}
+async function seedOnce(db: WalletDB, mainName: string): Promise<void> {
   if ((await db.transactions.count()) > 0) return;
   await ensureDefaultAccount(db, 'EUR', mainName);
+  await db.accounts.update('acc-default', { initialBalanceCents: 300000 }); // saldo de partida realista
   const cats = await db.categories.toArray();
   const cat = (k: string) => cats.find((c) => c.nameKey === k)?.id ?? cats[0].id;
   const now = new Date();
-  const months = [new Date(now.getFullYear(), now.getMonth() - 1, 1), new Date(now.getFullYear(), now.getMonth(), 1)];
+  const months = [3, 2, 1, 0].map((k) => new Date(now.getFullYear(), now.getMonth() - k, 1)); // 3 meses fechados + o atual (o simulador precisa de ≥2 fechados)
   // [dia, categoria, descrição, euros]
   const plan: Array<[number, string, string, number]> = [
     [1, 'catRent', 'Renda', 650], [2, 'catGroceries', 'Continente', 54.3], [3, 'catCoffee', 'Café', 2.4],
@@ -56,13 +65,31 @@ export async function seedDemo(db: WalletDB, mainName: string): Promise<void> {
     }
     const y = m.getFullYear(), mo = m.getMonth() + 1;
     const now2 = new Date().toISOString();
-    await db.salaries.add({ id: `demo-sal-${y}-${mo}`, year: y, month: mo, amountCents: 185000, createdAt: now2, updatedAt: now2, deletedAt: null });
+    await db.salaries.add({ id: `demo-sal-${y}-${mo}`, year: y, month: mo, amountCents: 215000, createdAt: now2, updatedAt: now2, deletedAt: null });
     await setBudget(db, cat('catGroceries'), 25000, y, mo);
     await setBudget(db, cat('catFood'), 12000, y, mo);
     await setBudget(db, cat('catLeisure'), 6000, y, mo);
   }
   const g = await addGoal(db, 'Férias', 200000, `${now.getFullYear()}-01-01`, `${now.getFullYear() + 1}-07-31`);
   await db.goals.update(g.id, { currentCents: 136000 });
+  // uma meta já concluída num mês passado (aparece em "Metas concluídas")
+  const done = await addGoal(db, 'Telemóvel novo', 45000, `${months[0].getFullYear()}-${pad(months[0].getMonth() + 1)}-01`, null);
+  await db.goals.update(done.id, { currentCents: 45000, contributions: [months[0], months[1]].map((m, i) => ({ date: `${m.getFullYear()}-${pad(m.getMonth() + 1)}-1${i}`, cents: i ? 20000 : 25000 })) });
+  // Uma poupança e uma dívida fictícias (com plano mensal), para a demo mostrar Contas, simulador e transferências
+  const main = (await db.accounts.toArray()).find((a) => a.deletedAt === null && a.type === 'spending');
+  const sav = await addAccount(db, { name: 'Fundo de emergência', description: joinDesc('', { monthlyCents: 15000, startCents: 0 }), type: 'savings', currency: 'EUR', initialBalanceCents: 120000, includeInNetWorth: true, isDefault: false, showOnHome: true });
+  const debt = await addAccount(db, { name: 'Crédito auto', description: joinDesc('', { monthlyCents: 25000, startCents: 850000, rate: 6.5, kind: 'car' }), type: 'debt', currency: 'EUR', initialBalanceCents: 850000, includeInNetWorth: true, isDefault: false, showOnHome: true });
+  if (main) {
+    for (const m of months) {
+      const d = `${m.getFullYear()}-${pad(m.getMonth() + 1)}-04`;
+      if (new Date(d + 'T12:00:00') > today) continue;
+      await addTransfer(db, { fromAccountId: main.id, toAccountId: sav.id, amountCents: 15000, date: d, note: '' });
+      await addTransfer(db, { fromAccountId: main.id, toAccountId: debt.id, amountCents: 25000, date: d, note: '' });
+    }
+  }
+  // um pagamento recorrente que vence hoje: mostra a pergunta "já te cobraram?"
+  const iso = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  if (main) await addRecurring(db, { type: 'expense', categoryId: cat('catSubscriptions'), description: 'Spotify', amountCents: 1099, currency: 'EUR', frequency: 'monthly', nextDate: iso, endDate: null, accountId: main.id });
   await syncSalaryTransactions(db, 'EUR').catch(() => {});
 }
 

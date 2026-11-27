@@ -14,7 +14,7 @@ import { PageHead, MonthNav, CatIcon, catLabel, EmptyState, Ic, ICON } from '../
 import { isSalaryTx, syncSalaryTransactions } from '../core/salaryTx';
 import { Metric } from './PcOverview';
 import { L } from '../i18n/phrases';
-import { AmountField } from '../ui/formFields';
+import { AmountField, moneyIn } from '../ui/formFields';
 import { CountText } from '../ui/CountText';
 import { PC_MOBILE } from '../core/uiMode';
 
@@ -148,6 +148,8 @@ export const Salaries = () => {
           sub='' bar={income > 0 ? Math.max(0, saved) / income : 0} />
       </div>}
 
+      {/* entre as caixas do topo e o salário mensal, como nas Transações */}
+      <AddTile cls="sal-addtile" label={L('Adicionar salário ou extra')} onClick={() => openTxForm({ type: 'income' })} />
       <div className="fx-card">
         <div className="sal-xhead sal-mhead">
           <span className="sal-xic sal-mic"><Ic d="M3 7h18v12H3zM3 11h18M7 15h3" size={18} /></span>
@@ -161,7 +163,7 @@ export const Salaries = () => {
               <label key={row.month} className={'fx-salary-cell' + (missing ? ' missing' : '') + (isCurrentYear && row.month === today.getMonth() + 1 ? ' now' : '')} style={{ '--i': row.month - 1 } as React.CSSProperties}>
                 <span>{monthNames[row.month - 1]}</span>
                 <div><input inputMode="decimal" value={shown} placeholder="—" aria-label={`${t('salaries.salaryFor')} ${monthNames[row.month - 1]}`}
-                  onChange={(e) => setDrafts({ ...drafts, [row.month]: e.target.value })}
+                  onChange={(e) => setDrafts({ ...drafts, [row.month]: moneyIn(e.target.value) })}
                   onBlur={(e) => { if (drafts[row.month] !== undefined) commit(row.month, e.target.value); }}
                   onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /><em>{s.currency}</em></div>
               </label>
@@ -183,13 +185,13 @@ export const Salaries = () => {
                 {(di === 0 || arr[di - 1].slice(0, 7) !== day.slice(0, 7)) && <div className="txs-month sal-xmonth"><span>{new Date(day.slice(0, 7) + '-01T12:00:00').toLocaleDateString(s.language, { month: 'long' })}<em>+{fmt(extras.filter((x) => x.date.startsWith(day.slice(0, 7))).reduce((a, x) => a + x.amountCents, 0))}</em></span></div>}
                 <div className="sh-dayhead"><b>{new Date(day + 'T00:00:00').toLocaleDateString(s.language, { weekday: 'short', day: 'numeric', month: 'short' })}</b></div>
                 {extras.filter((x) => x.date === day).map((x) => { const c = cats.find((k) => k.id === x.categoryId); return (
-                  <div key={x.id}>
+                  <div key={x.id} className={'txs-line gl-tx' + (openRow === x.id ? ' show' : '')}>
                     <button type="button" className="sh-tx txs-row" onClick={() => setOpenRow(openRow === x.id ? null : x.id)}>
                       <CatIcon cat={c ?? {}} size={36} />
                       <span className="sh-tx-main"><b>{x.description || (c ? catLabel(t, c) : '')}</b><small>{c ? catLabel(t, c) : ''}</small></span>
                       <b className="fx-pos">{fmt(x.amountCents)}</b>
                     </button>
-                    {openRow === x.id && <div className="txs-actions"><button type="button" className="sh-danger" onClick={async () => { if (await appConfirm(L('Apagar este movimento?'))) { await softDelete(db, 'transactions', x.id); setOpenRow(null); await load(); } }}>{L('Apagar')}</button></div>}
+                    <button type="button" className="gl-x gl-trash txs-del" onClick={async () => { if (await appConfirm(L('Apagar este movimento?'))) { await softDelete(db, 'transactions', x.id); setOpenRow(null); await load(); } }} aria-label={L('Apagar')}><Ic d={ICON.trash2} size={16} /></button>
                   </div>
                 ); })}
               </div>
@@ -197,7 +199,6 @@ export const Salaries = () => {
           </div>
         )}
       </div>
-      <AddTile cls="sal-addtile" label={L('Adicionar salário ou extra')} onClick={() => openTxForm({ type: 'income' })} />
     </div>
   );
 };

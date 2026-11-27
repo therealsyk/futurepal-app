@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { SIMPLE_UI } from '../core/uiMode';
 import { Ic, ICON } from './fx';
+import { CHALLENGES_ON } from '../core/challenges';
 import { L } from '../i18n/phrases';
 
 // Navegação do telemóvel (só aparece em ecrãs estreitos, ver mobile.css):
@@ -26,6 +27,7 @@ const SIMPLE_MORE = ['/visao-mensal', '/subscricoes', '/categorias', '/ajuda'];
 const SIMPLE_HIDE = ['/transacoes', '/orcamentos', '/definicoes'];
 const MORE = [
   { path: '/metas', key: 'nav.goals', d: 'M12 21a9 9 0 1 1 0-18M12 16a4 4 0 1 1 0-8M12 12l8-8M16 4h4v4' },
+  ...(CHALLENGES_ON ? [{ path: '/desafios', key: 'nav.challenges', d: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3' }] : []),
   { path: '/grupos', key: 'simple.groups', d: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5' },
   { path: '/planeamento', key: 'nav.planning', d: 'M3 17l6-6 4 4 8-8M14 7h7v7' },
   { path: '/plus', key: 'nav.plus', d: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z' },

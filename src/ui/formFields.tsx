@@ -8,6 +8,10 @@ import type { Category, RecurringFrequency } from '../db/database';
 import { DatePicker } from './DatePicker';
 import { CategorySelect, Ic, ICON, PickMenu } from './fx';
 import { L } from '../i18n/phrases';
+import { typeMoney } from '../core/moneyInput';
+import { loadSettings } from '../core/settings';
+/** Valor em dinheiro a escrever: dígitos pelos cêntimos (100 → 1,00). */
+export const moneyIn = (raw: string, signed = false) => typeMoney(raw, loadSettings().language, signed);
 
 export const FI = {
   name: 'M4 7h16v12H4zM4 7l3-3h10l3 3', desc: 'M4 20h4L19 9l-4-4L4 16z', month: 'M4 12a8 8 0 0 1 14-5l2-2v6h-6l2-2a5 5 0 1 0 1 6',
@@ -17,12 +21,12 @@ export const FI = {
 export const onlyDigits = (v: string) => v.replace(/[^\d.,]/g, '');
 
 /** Valor grande com a moeda por baixo. Numa transação: despesa a vermelho e com "−", rendimento a verde (o valor guardado não muda). */
-export function AmountField({ value, onChange, currency, label, cls = '', autoFocus, kind, signed, onCurrency }: { onCurrency?: () => void; value: string; onChange: (v: string) => void; currency: string; label?: string; cls?: string; autoFocus?: boolean; kind?: 'expense' | 'income'; signed?: boolean }) {
+export function AmountField({ value, onChange, currency, label, cls = '', autoFocus, kind, signed, onCurrency, bare }: { bare?: boolean; onCurrency?: () => void; value: string; onChange: (v: string) => void; currency: string; label?: string; cls?: string; autoFocus?: boolean; kind?: 'expense' | 'income'; signed?: boolean }) {
   const { t } = useTranslation();
   return (
     <>
-      <input className={'tx-amt' + (kind ? ' k-' + kind : '') + cls} autoFocus={autoFocus} inputMode="decimal" value={kind === 'expense' && value ? '−' + value : value} placeholder="0" onChange={(e) => onChange(signed ? e.target.value.replace(/[^\d.,-]/g, '') : onlyDigits(e.target.value))} aria-label={label ?? t('transactions.amount')} />
-      {onCurrency ? <button type="button" className="tx-cur tx-curbtn" onClick={onCurrency} aria-label={`${t('settings.currency')}: ${currency}`}>{currency}<Ic d={ICON.down} size={14} /></button> : <span className="tx-cur">{label ? `${label} · ${currency}` : currency}</span>}
+      <input className={'tx-amt' + (kind ? ' k-' + kind : '') + cls} autoFocus={autoFocus} inputMode="decimal" value={kind === 'expense' && value ? '−' + value : value} placeholder="0" onChange={(e) => onChange(moneyIn(e.target.value, signed))} aria-label={label ?? t('transactions.amount')} />
+      {onCurrency ? <button type="button" className="tx-cur tx-curbtn" onClick={onCurrency} aria-label={`${t('settings.currency')}: ${currency}`}>{currency}<Ic d={ICON.down} size={14} /></button> : <span className="tx-cur">{label && !bare ? `${label} · ${currency}` : currency}</span>}
     </>
   );
 }
@@ -34,7 +38,7 @@ export function Row({ icon, label, cls = '', children, div }: { icon: string; la
 }
 
 export function TextRow({ icon = FI.desc, label, value, onChange, placeholder = L('Opcional'), cls, money }: { icon?: string; label: string; value: string; onChange: (v: string) => void; placeholder?: string; cls?: string; money?: boolean }) {
-  return <Row icon={icon} label={label} cls={cls}><input className="tx-val" inputMode={money ? 'decimal' : undefined} maxLength={money ? 16 : 120} value={value} placeholder={placeholder} onChange={(e) => onChange(money ? onlyDigits(e.target.value) : e.target.value)} /></Row>;
+  return <Row icon={icon} label={label} cls={cls}><input className="tx-val" inputMode={money ? 'decimal' : undefined} maxLength={money ? 16 : 120} value={value} placeholder={placeholder} onChange={(e) => onChange(money ? moneyIn(e.target.value) : e.target.value)} /></Row>;
 }
 
 export function DateRow({ label, value, onChange, allowEmpty, cls, testId }: { label: string; value: string; onChange: (v: string) => void; allowEmpty?: boolean; cls?: string; testId?: string }) {
@@ -43,13 +47,13 @@ export function DateRow({ label, value, onChange, allowEmpty, cls, testId }: { l
 
 /** Conta e saldo numa só peça. */
 export function AccountRow({ icon = ICON.wallet, label, value, options, balance, owed, onChange, cls = '', children }: {
-  icon?: string; label: string; value: string; options: Array<{ id: string; name: string; sub?: string; right?: string }>; balance?: string; owed?: boolean; onChange: (id: string) => void; cls?: string; children?: ReactNode;
+  icon?: string; label: string; value: string; options: Array<{ id: string; name: string; sub?: string; right?: string; tag?: string }>; balance?: string; owed?: boolean; onChange: (id: string) => void; cls?: string; children?: ReactNode;
 }) {
   return (
     <Row div icon={icon} label={label} cls={' tx-acc' + cls}>
       <span className="tx-accval"><span className="tx-accpick">
-        <PickMenu compact label={label} value={value} options={options.map((a) => ({ value: a.id, label: a.name, sub: a.sub, right: a.right }))} onChange={(v) => onChange(String(v))} />
-        {balance !== undefined && <small className={owed || balance.startsWith('-') || balance.startsWith('−') ? 'fx-neg' : 'fx-pos'}>{balance}</small>}
+        <PickMenu compact label={label} value={value} options={options.map((a) => ({ value: a.id, label: a.name, sub: a.sub, right: a.right, tag: a.tag }))} onChange={(v) => onChange(String(v))} />
+        {balance !== undefined && <small className={!/[1-9]/.test(balance) ? 'fx-zero' : owed || balance.startsWith('-') || balance.startsWith('−') ? 'fx-neg' : 'fx-pos'}>{balance}</small>}
       </span>{children}</span>
     </Row>
   );

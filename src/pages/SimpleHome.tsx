@@ -1,4 +1,5 @@
 import { reservedByAccount } from '../core/goalReserve';
+import { accKindLabel } from '../core/accKind';
 import { openImport } from '../ui/ImportHost';
 // Início simplificado — só o essencial, para qualquer pessoa.
 //  1. Quanto ainda tenho este mês  2. Adicionar gasto / dinheiro recebido  3. A minha poupança  4. Últimos movimentos
@@ -24,6 +25,8 @@ import { formatMoney } from '../core/money';
 import { loadSettings } from '../core/settings';
 import { Ic, ICON, CatIcon, catLabel } from '../ui/fx';
 import { L } from '../i18n/phrases';
+import { useReserved } from './PlanDayWeek';
+import { LockedBox } from '../ui/LoginLock';
 import { PeriodFilter, initialPeriod, periodRange, previousRange, type Period } from '../ui/PeriodFilter';
 
 
@@ -66,7 +69,10 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
   const received = month.filter((x) => x.type === 'income').reduce((a, x) => a + x.amountCents, 0);
   const prevReceived = (data?.txs ?? []).filter((x) => x.type === 'income' && (ppr ? x.date >= ppr.from && x.date <= ppr.to : x.date.startsWith(prevPrefix))).reduce((a, x) => a + x.amountCents, 0);
   const spent = month.filter((x) => x.type === 'expense').reduce((a, x) => a + x.amountCents, 0);
-  const left = received - spent;
+  // mês atual: o que ainda tens desconta o que está reservado (metas, reserva mínima e grupos), como no Planeamento
+  const nowMonth = !embed && !ranged && mode === 'month' && cur.y === now.getFullYear() && cur.m === now.getMonth();
+  const resv = useReserved(nowMonth);
+  const left = received - spent - (nowMonth ? resv?.total ?? 0 : 0);
   const ratio = received > 0 ? Math.min(1, spent / received) : spent > 0 ? 1 : 0;
   const salaryToDate = (data?.salaries ?? []).filter((x) => x.year * 100 + x.month <= now.getFullYear() * 100 + now.getMonth() + 1).reduce((a, x) => a + x.amountCents, 0);
   // Só contas com dinheiro (as dívidas, ex.: empréstimo da casa, ficam de fora para não assustar)
@@ -88,13 +94,14 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
           const dlt = prevSpent > 0 && spent > 0 ? Math.round(((spent - prevSpent) / prevSpent) * 100) : null;
           const nMonths = cur.y === now.getFullYear() ? now.getMonth() + 1 : 12;
           const ref = refText(t, s.language, ranged ? { kind: 'preset', preset: per.preset } : { kind: mode === 'month' ? 'prevMonth' : 'prevYear' });
-          const cmp = dlt === null ? null : <small className="sh-cmp hm-l">{dlt === 0 ? cmpText(t, dlt, ref) : <>{L('Gastaste')} <b className={dlt > 10 ? 'fx-neg' : dlt > 0 ? 'lm-warn' : 'fx-pos'}>{cmpShort(t, dlt)}</b>{cmpText(t, dlt, ref).startsWith(cmpShort(t, dlt)) ? cmpText(t, dlt, ref).slice(cmpShort(t, dlt).length) : ' ' + ref}</>}</small>;
+          const cmp = dlt === null || dlt === 0 ? null : <small className="sh-cmp hm-l">{dlt === 0 ? cmpText(t, dlt, ref) : <>{L('Gastaste')} <b className={dlt > 10 ? 'fx-neg' : dlt > 0 ? 'lm-warn' : 'fx-pos'}>{cmpShort(t, dlt)}</b>{cmpText(t, dlt, ref).startsWith(cmpShort(t, dlt)) ? cmpText(t, dlt, ref).slice(cmpShort(t, dlt).length) : ' ' + ref}</>}</small>;
           return mode === 'month' ? (
             <>
               <small className="mv-hero-label">{L('Ainda tens para gastar')}</small>
               <div className="sh-valrow"><span className={'sh-big ' + (left < 0 ? 'fx-neg' : 'fx-pos')}>{money(left)}</span></div>{pct !== null && <span className="hm-pill hm-pct" style={{ background: heat(pct).background }}><b style={{ color: heat(pct).color }}>{pct}%</b> {L('do rendimento do mês já foi gasto')}</span>}
               <div className={"sh-bar" + (left < 0 ? " over" : "")} aria-hidden="true"><i style={{ width: `${ratio * 100}%` }} /></div>
               {cmp}
+              {nowMonth && resv && resv.total > 0 && <small className="sh-resv"><Ic d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" size={12} />{L('Já sem')} {money(resv.total)} {resv.other > 0 ? L('reservados para metas e outros compromissos') : L('reservados para metas')}</small>}
             </>
           ) : (
             <>
@@ -103,7 +110,7 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
               {!ranged && <span className="hm-pill hm-avg2"><b>{money(Math.round(received / nMonths))}</b> {L('em média por mês')}</span>}
               <div className={"sh-bar" + (left < 0 ? " over" : "")} aria-hidden="true"><i style={{ width: `${ratio * 100}%` }} /></div>
               {(() => { const dr = prevReceived > 0 && received > 0 ? Math.round(((received - prevReceived) / prevReceived) * 100) : null;
-                return dr === null ? null : <small className="sh-cmp hm-l">{dr === 0 ? cmpText(t, dr, ref) : <>{L('Recebeste')} <b className={dr < -10 ? 'fx-neg' : dr < 0 ? 'lm-warn' : 'fx-pos'}>{cmpShort(t, dr)}</b>{cmpText(t, dr, ref).startsWith(cmpShort(t, dr)) ? cmpText(t, dr, ref).slice(cmpShort(t, dr).length) : ' ' + ref}</>}</small>; })()}
+                return dr === null || dr === 0 ? null : <small className="sh-cmp hm-l">{dr === 0 ? cmpText(t, dr, ref) : <>{L('Recebeste')} <b className={dr < -10 ? 'fx-neg' : dr < 0 ? 'lm-warn' : 'fx-pos'}>{cmpShort(t, dr)}</b>{cmpText(t, dr, ref).startsWith(cmpShort(t, dr)) ? cmpText(t, dr, ref).slice(cmpShort(t, dr).length) : ' ' + ref}</>}</small>; })()}
 
             </>
           );
@@ -132,8 +139,8 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
         <div className="sh-accscroll">{accRows.map(({ a, bal }, i) => (
           <Link key={a.id} to="/contas" className={'sh-accrow t-' + a.type} style={{ '--i': i } as CSSProperties}>
             <span className="sh-accic"><Ic d={ACC_IC[a.type] ?? ICON.wallet} size={19} /></span>
-            <span className="sh-tx-main"><b>{a.name}</b><small>{a.type === 'debt' ? L('Dívida') : a.type === 'savings' ? L('Poupança') : L('Gastos')}</small></span>
-            <b className={a.type === 'debt' || bal - (reserved.get(a.id) ?? 0) < 0 ? 'fx-neg' : 'fx-pos'}>{money(a.type === 'debt' ? bal : bal - (reserved.get(a.id) ?? 0))}</b>
+            <span className="sh-tx-main"><b>{a.name}</b><small>{accKindLabel(a)}</small></span>
+            <b className={a.type === 'debt' || bal - (reserved.get(a.id) ?? 0) < 0 ? 'fx-neg' : 'fx-pos'}>{money(a.type === 'debt' ? -Math.abs(bal) : bal - (reserved.get(a.id) ?? 0))}</b>
             {a.type !== 'debt' && (reserved.get(a.id) ?? 0) > 0 && <small className="sh-resv"><Ic d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z" size={11} />{fill(L('{m} em metas'), { m: money(reserved.get(a.id) ?? 0) })}</small>}
           </Link>
         ))}</div>
@@ -161,13 +168,13 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
       {/* 5. Grupos: juntar despesas de uma coisa só (férias, obras...) */}
       <section className="mv-card">
         <div className="mv-card-head">{embed && <span className="pco-mic"><Ic d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" size={18} /></span>}<h2>{L('Os teus grupos')}</h2><Link to="/grupos" className="mv-link">{L('Ver todos')}</Link></div>
-        <div className="sh-scroll wr-list">
+        <LockedBox icon="''' + GRP_IC + '''" text={L('Os grupos precisam de conta: entra para juntares despesas de uma coisa só e as dividires com outras pessoas.')}><div className="sh-scroll wr-list">
           {(data?.groups ?? []).length === 0 && <WidgetEmpty pic={<Ic d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" size={28} />} text={L('Junta despesas de uma coisa só e vê quanto custou no total.')} to="/grupos" label={L('Novo grupo')} />}
           {(data?.groups ?? []).slice(0, embed ? 40 : 3).map((g, i) => {
             const gt = (data?.txs ?? []).filter((x) => x.groupId === g.id);
             return <WidgetRow key={g.id} i={i} to={`/grupos/${g.id}`} title={g.name} sub={`${gt.length} ${gt.length === 1 ? L('movimento') : L('movimentos')}`} value={money(gt.reduce((a, x) => a + (x.type === 'expense' ? x.amountCents : -x.amountCents), 0))} pic={<span style={{ '--g': g.color } as CSSProperties}><GroupPic name={g.name} image={g.image} /></span>} />;
           })}
-        </div>
+        </div></LockedBox>
       </section>
 
   </>);
@@ -181,7 +188,7 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
   const goalsEl = (<>
       {/* 6. Metas: só a principal, com a barra */}
       <section className="mv-card">
-        <div className="mv-card-head">{embed && <span className="pco-mic"><Ic d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z" size={18} /></span>}<h2>{L('Metas')}</h2>{(data?.goals.length ?? 0) > 0 && <Link to="/metas" className="mv-link">{L('Ver todas')}</Link>}</div>
+        <div className="mv-card-head">{embed && <span className="pco-mic"><Ic d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z" size={18} /></span>}<h2>{L('Metas')}</h2><Link to="/metas" className="mv-link">{L('Ver todas')}</Link></div>
         {!embed && <div className="hm-goals">{(data?.goals ?? []).slice(0, 3).map((g, i) => {
           const gc = g.accountIds?.length && accRows.some((x) => splitDesc(x.a.description).plan?.goalId === g.id) ? accRows.filter((x) => g.accountIds!.includes(x.a.id)).reduce((x, y) => x + goalValueCents(y.a, y.bal), 0) : g.currentCents;
           const r = g.targetCents > 0 ? Math.max(0, Math.min(1, gc / g.targetCents)) : 0;

@@ -1,8 +1,10 @@
+import { CHALLENGES_ON } from '../core/challenges';
 import { tipsOff } from '../core/onboarding';
 import { showWelcome } from './WelcomeSplash';
 // Depois do setup: guia passo a passo (conta, despesa e, se a pessoa quiser, o resto da app) e o lembrete para criar conta.
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePopSlot } from '../core/popQueue';
 import i18next from 'i18next';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
@@ -82,6 +84,10 @@ const REST = (): StepDef[] => [
   ...(pc() ? [] : MENU),
   nav('/metas', 'nav.goals'),
   { path: '/metas', sel: '.fx-page > .sh-pill', t: () => L('Metas'), d: I.goal, text: () => after(L('Metas: diz quanto queres juntar e a app mostra quando lá chegas.')) },
+  ...(CHALLENGES_ON ? [
+  nav('/desafios', 'nav.challenges'),
+  { path: '/desafios', sel: '.chl-prog', t: () => L('Desafios'), d: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3', text: () => after(L('Desafios: escolhe um desafio pequeno e a app mede-o sozinha. Ganhas pontos, sobes de nível e recebes mimos para gastar sem culpa.')) },
+  ] : []),
   nav('/orcamentos', 'simple.tabLimits'),
   { path: '/orcamentos', sel: '.fx-page > .sh-pill', t: () => L('Limites'), d: I.lim, text: () => after(L('Limites: escolhe o máximo a gastar numa categoria. A app avisa quando estiveres perto.')) },
   nav('/grupos', 'simple.groups'),
@@ -90,6 +96,7 @@ const REST = (): StepDef[] => [
 const REST2 = (): StepDef[] => [
   nav('/planeamento', 'nav.planning'),
   { path: '/planeamento', sel: '.pl3-health, .pl3-hero, .pl3-ne', t: () => L('Planeamento'), d: 'M3 17l6-6 4 4 8-8M14 7h7v7', text: () => after(L('Planeamento: vê se o próximo mês fecha bem, o que pesa mais e o que podes fazer para folgar.')) },
+  { path: '/planeamento', sel: '.pl3-view', t: () => L('Mês ou Semana'), d: 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4', text: () => L('Troca aqui entre o mês e a semana: vês quanto podes gastar esta semana sem apertar o mês.') },
   { path: '/planeamento', sel: '.pl3-sims', t: () => L('Compras simuladas'), d: 'M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0', text: () => L('Queres comprar alguma coisa? Simula aqui e vê se cabe no mês antes de comprar.') },
   { path: '/', sel: '.ab-bell, [data-tour=bell], .mv-bell', t: () => L('Avisos'), d: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4', text: () => L('No sino recebes avisos: pagamentos a chegar, limites, metas e o planeamento de cada mês novo.') },
   nav('/subscricoes', 'nav.recurring'),
@@ -98,8 +105,9 @@ const REST2 = (): StepDef[] => [
   { path: '/salarios', sel: '.sal-add', t: () => L('Salários'), d: I.sal, text: () => after(L('Salários: escreve o que recebes para saberes quanto te sobra.')) },
   nav('/categorias', 'nav.categories'),
   { path: '/categorias', sel: '.fx-head .fx-btn.primary', t: () => L('Categorias'), d: I.grid, text: () => after(L('Categorias: cria as tuas, com nome, ícone e cor.')) },
+  { path: '/categorias', sel: '.crl-row', t: () => L('Categorias automáticas'), d: 'M15 4V2M15 16v-2M8 9h2M20 9h2M17.8 11.8 19 13M17.8 6.2 19 5M3 21l9-9M12.2 6.2 11 5', text: () => L('Diz uma vez e a app lembra-se: os movimentos com essa palavra ficam logo na categoria certa.') },
   nav('/calendario', 'nav.calendar'),
-  { path: '/calendario', sel: '.sh-cal, .fx-cal, .mv-card', t: () => L('Calendário'), d: I.cal, text: () => after(L('Calendário: quanto gastaste em cada dia.')) },
+  { path: '/calendario', sel: '.sh-cal, .fx-cal, .mv-card', t: () => L('Calendário'), d: I.cal, text: () => after(L('Calendário: quanto gastaste em cada dia e o que vai entrar ou sair. Toca num dia para ver o detalhe.')) },
   nav('/assistente', 'plus.short_assistant'),
   { path: '/assistente', sel: '.ai-top', t: () => L('Assistente'), d: I.ai, text: () => after(L('Assistente: pergunta o que quiseres sobre o teu dinheiro.')) },
   nav('/ajuda', 'nav.help'),
@@ -229,9 +237,10 @@ export function AccountNudge() {
     }, 20_000);
     return () => clearTimeout(id);
   }, [auth.user]);
+  const turn = usePopSlot('guide-nudge', !auth.user && show, 6);
+  useEffect(() => { if (!turn) return; const id = setTimeout(() => setShow(false), 30000); return () => clearTimeout(id); }, [turn]);
   const later = () => { try { const n = (JSON.parse(localStorage.getItem(NK) || '{"n":0}') as { n: number }).n; localStorage.setItem(NK, JSON.stringify({ n: n + 1, next: Date.now() + GAPS[Math.min(n, GAPS.length - 1)] * DAY })); } catch { /* sem storage */ } setShow(false); };
-  if (auth.user) return null;
-  if (!show) return null;
+  if (auth.user || !show || !turn) return null;
   const why: Array<[string, string]> = [['M7 18a4 4 0 0 1-.5-8 6 6 0 0 1 11.6 1.5A3.5 3.5 0 0 1 17.5 18M12 12v8M9 15l3-3 3 3', L('As tuas despesas ficam guardadas na nuvem.')], ['M4 5h11v10H4zM2 19h14M18 9h4v11h-4z', L('Vês tudo no telemóvel e no computador.')], ['M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4', L('Se perderes o aparelho, não perdes nada.')]];
   return createPortal(<aside className="nt-pop gd-nudge" role="dialog" aria-label={L('Protege o que já registaste')}><h3>{L('Protege o que já registaste')}</h3>{why.map(([d, x]) => <p key={x}><span className="pco-mic"><Ic d={d} size={18} /></span>{x}</p>)}<div className="rc-popbtns"><button type="button" className="no gd-no" onClick={later}>{L('Agora não')}</button><button type="button" className="yes" onClick={() => { later(); openLogin('signup'); }}>{L('Criar conta')}</button></div></aside>, document.body);
 }

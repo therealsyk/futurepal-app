@@ -38,6 +38,12 @@ describe('acabar a dívida mais depressa', () => {
     expect(o.map((x) => x.extra)).toEqual([8500, 16000, 25000]);
     expect(o[2].effect.months).toBeLessThan(o[0].effect.months);
   });
+  it('o que vai para poupanças não conta como livre', () => {
+    const sv: Transfer[] = months.map((m) => ({ ...tr(`2026-${m}-06`, 20000), id: 's' + m, toAccountId: 's' }));
+    const b = budget(txs, [...trs, ...sv], [...accs, acc('s', 'savings')], 1000000, now);
+    expect(b).toMatchObject({ saveCents: 20000, freeCents: 30000, extraCents: 15000 }); // 2000 − 1200 − 300 − 200
+    expect(b.topCats[0]).toEqual({ categoryId: 'c', cents: 120000 });
+  });
   it('sem valor combinado usa a média do que foi pago', () => {
     expect(usualPayment(0, 'd', trs, now)).toBe(30000);
     expect(usualPayment(45000, 'd', trs, now)).toBe(45000);

@@ -15,12 +15,11 @@ describe('transferência recorrente', () => {
     ]);
   });
 
-  it('transferência recorrente para savings cria despesa explícita ligada (sem duplicar saldo)', async () => {
+  it('transferência recorrente para savings é só transferência (não cria despesa)', async () => {
     const db = createDatabase('rec-tr-s-' + Date.now());
     await addRecurring(db, { type: 'expense', categoryId: 'c', description: 'Poupança', amountCents: 50000, currency: 'EUR', frequency: 'monthly', nextDate: '2026-09-05', endDate: null, accountId: 'a1', toAccountId: 'a2' });
     await materializeDueRecurrings(db, '2026-11-20');
     const txs = (await db.transactions.toArray()).sort((a, b) => a.date.localeCompare(b.date));
-    expect(txs.length).toBe(3); // uma despesa por transferência, explícita no histórico
-    expect(txs.every((t) => t.transferId)).toBe(true); // ligada ao Transfer: não movimenta saldo duas vezes
+    expect(txs.length).toBe(0); // poupar não é gastar: o dinheiro só muda de conta
   });
 });

@@ -10,6 +10,7 @@ import type { Category } from '../db/database';
 import { activeCategories, addCategory, softDelete } from '../core/finance';
 import { CAT_ICONS, CATEGORY_GROUPS, GROUP_ORDER, groupOf, catalogRank } from '../core/categoryCatalog';
 import { catLabel, PageHead, PickMenu, Sheet, Ic, ICON, CatIcon } from '../ui/fx';
+import { CatRulesRow } from './CatRules';
 
 const COLORS = ['#16a34a', '#0ea5e9', '#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#c2410c', '#6b7280', '#ec4899', '#ef4444', '#14b8a6', '#eab308'];
 const groupColor = (g: string) => CATEGORY_GROUPS.find((x) => x.id === g)?.color ?? COLORS[0];
@@ -85,6 +86,7 @@ export function Categories() {
     <div className="fx-page ct-page">
       <PageHead title={t('panel.categoriesTitle')} />
 
+      <CatRulesRow />
       <label className="ob-search ct-search">
         <Ic d={ICON.search} size={18} />
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('categories.search')} aria-label={t('categories.search')} />

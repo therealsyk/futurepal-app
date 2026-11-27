@@ -16,13 +16,18 @@ import { db } from '../db/app-db';
 import type { Transaction, Transfer, Category, Group } from '../db/database';
 import { softDelete, activeCategories, filterTransactions, listGroups } from '../core/finance';
 import { txsOfAccount, ALL_ACCOUNTS, loadTransfers, removeTransfer } from '../core/accounts';
-import { formatMoney } from '../core/money';
+import { formatMoney, parseMoneyToCents } from '../core/money';
 import { loadSettings } from '../core/settings';
 import { catLabel, PageHead, Seg, MonthNav, EmptyState, AccountSwitch, Ic, ICON, useAccounts, CategorySelect, CatIcon } from '../ui/fx';
 import { Sponsored } from '../ui/Sponsored';
+import { DupButton } from './Duplicates';
+import { AccountSelect } from '../ui/AccountSelect';
+import { moneyIn } from '../ui/formFields';
 import { PeriodFilter, initialPeriod, periodRange, previousRange, type Period } from '../ui/PeriodFilter';
 import { openTxForm, useTxSaved } from '../ui/TxForm';
 import { L } from '../i18n/phrases';
+import { confirmPending, isPendingTx } from '../core/recurringConfirm';
+import { NOTES_EVENT } from '../core/planningAlerts';
 
 const COLORS = ['#8b7cf6', '#5fd4c4', '#e58fd3', '#f5b85a', '#60a5fa', '#4ade9b', '#f87171'];
 
@@ -55,6 +60,8 @@ export function Transactions() {
   const [kind, setKind] = useState<'all' | 'expense' | 'income'>('all');
   const [filterCat, setFilterCat] = useState(() => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('categoria') ?? ''); // ?categoria=<id>: vindo de uma sugestão do Planeamento
   const [filterText, setFilterText] = useState('');
+  // filtros da pesquisa (além do período): conta, valor e ordem
+  const [fOpen, setFOpen] = useState(false), [fAcc, setFAcc] = useState(''), [fMin, setFMin] = useState(''), [fMax, setFMax] = useState(''), [fSort, setFSort] = useState<'new' | 'big' | 'small'>('new');
   // ?conta=<id>: vindo de uma meta/dívida, mostra só o dinheiro que entrou nessa conta (todas as datas)
   const [onlyAcc, setOnlyAcc] = useState<string | null>(new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('conta'));
 
@@ -69,8 +76,13 @@ export function Transactions() {
   useEffect(() => { refresh().catch(() => setReady(true)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [range.from, range.to, filterCat, filterText, onlyAcc]);
 
   const visible = useMemo(
-    () => (onlyAcc ? txs.filter((x) => x.accountId === onlyAcc && x.type === 'income') : txsOfAccount(txs, active, accounts)).filter((x) => kind === 'all' || x.type === kind).sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)),
-    [txs, active, accounts, kind, onlyAcc],
+    () => {
+      const lo = parseMoneyToCents(fMin) ?? 0, hi = parseMoneyToCents(fMax) ?? 0, defAcc = accounts.find((a) => a.isDefault)?.id;
+      return (onlyAcc ? txs.filter((x) => x.accountId === onlyAcc && x.type === 'income') : txsOfAccount(txs, active, accounts)).filter((x) => kind === 'all' || x.type === kind)
+        .filter((x) => (!fAcc || (x.accountId ?? defAcc) === fAcc) && (!lo || x.amountCents >= lo) && (!hi || x.amountCents <= hi))
+        .sort((a, b) => (fSort === 'big' ? b.amountCents - a.amountCents : fSort === 'small' ? a.amountCents - b.amountCents : 0) || b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+    },
+    [txs, active, accounts, kind, onlyAcc, fAcc, fMin, fMax, fSort],
   );
   const money = (c: number, cur = settings.currency) => formatMoney(c, cur, settings.language);
   const income = visible.filter((x) => x.type === 'income').reduce((s, x) => s + x.amountCents, 0);
@@ -143,7 +155,7 @@ export function Transactions() {
       {simple && (
         <div className="txs-new mv sh">
           {/* Transações (telemóvel): só a lista completa, com filtros simples */}
-          <header className="mv-head gpz-head"><h1 className="sh-title">{t('txs.title')}</h1><span className="pg-acts"><button type="button" className="imp-chip txs-imp" onClick={openImport} title={L('Junta várias despesas de uma vez, sem escrever uma a uma')}><span className="imp-chip-ic"><Ic d="M12 3v12M7 10l5 5 5-5M5 21h14" size={15} /></span>{L('Importar extrato')}</button></span></header>
+          <header className="mv-head gpz-head"><h1 className="sh-title">{t('txs.title')}</h1><span className="pg-acts"><DupButton /><button type="button" className="imp-chip txs-imp" onClick={openImport} title={L('Junta várias despesas de uma vez, sem escrever uma a uma')}><span className="imp-chip-ic"><Ic d="M12 3v12M7 10l5 5 5-5M5 21h14" size={15} /></span>{L('Importar extrato')}</button></span></header>
           <PeriodFilter value={per} onChange={setPer} />
           <AddTile cls="txs-addtile" label={t('txs.new')} onClick={openNew} />
           {(() => {
@@ -159,7 +171,22 @@ export function Transactions() {
               </div>
             );
           })()}
-          <label className="txs-search"><Ic d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4" size={17} /><input value={filterText} onChange={(e) => setFilterText(e.target.value)} placeholder={t('txs.search')} /></label>
+          {(() => {
+            const nOn = [filterCat, fAcc, fMin || fMax, fSort !== 'new'].filter(Boolean).length;
+            const clear = () => { setFilterCat(''); setFAcc(''); setFMin(''); setFMax(''); setFSort('new'); };
+            return (<div className={'txs-sbox' + (fOpen ? ' open' : '')}>
+              <div className="txs-search"><Ic d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4" size={17} /><input value={filterText} onChange={(e) => setFilterText(e.target.value)} placeholder={t('txs.search')} aria-label={t('txs.search')} />
+                {filterText && <button type="button" className="txs-sx" aria-label={L('Limpar')} onClick={() => setFilterText('')}><Ic d="M6 6l12 12M18 6 6 18" size={14} /></button>}
+                <button type="button" className={'txs-fbtn' + (fOpen || nOn ? ' on' : '')} aria-expanded={fOpen} onClick={() => setFOpen(!fOpen)}><Ic d="M4 6h16M7 12h10M10 18h4" size={16} /><span>{L('Filtros')}</span>{nOn > 0 && <i key={nOn}>{nOn}</i>}</button></div>
+              <div className={'txs-fwrap' + (fOpen ? ' open' : '')} inert={!fOpen}><div><div className="txs-fpanel">
+                <label><small>{L('Categoria')}</small><CategorySelect cats={cats} value={filterCat} onChange={setFilterCat} className="txs-fsel" emptyLabel={L('Todas')} ariaLabel={L('Categoria')} /></label>
+                {accounts.length > 1 && <label><small>{L('Conta')}</small><AccountSelect accounts={accounts} value={fAcc} onChange={setFAcc} emptyLabel={L('Todas')} className="txs-fsel" /></label>}
+                <div className="txs-frow"><small>{L('Valor')}</small><div className="txs-frange"><input inputMode="decimal" placeholder={L('mín.')} value={fMin} onChange={(e) => setFMin(moneyIn(e.target.value))} aria-label={L('Valor mínimo')} /><em>—</em><input inputMode="decimal" placeholder={L('máx.')} value={fMax} onChange={(e) => setFMax(moneyIn(e.target.value))} aria-label={L('Valor máximo')} /></div></div>
+                <div className="txs-frow"><small>{L('Ordenar')}</small><div className="txs-fchips">{([['new', L('Mais recentes')], ['big', L('Maior valor')], ['small', L('Menor valor')]] as const).map(([v, l]) => <button key={v} type="button" className={fSort === v ? 'on' : ''} onClick={() => setFSort(v)}>{l}</button>)}</div></div>
+                <div className="txs-ffoot"><span key={visible.length}>{visible.length} {visible.length === 1 ? L('movimento') : L('movimentos')}</span>{nOn > 0 && <button type="button" onClick={clear}>{L('Limpar filtros')}</button>}<button type="button" className="go" onClick={() => setFOpen(false)}>{L('Ver resultados')}</button></div>
+              </div></div></div>
+            </div>);
+          })()}
           {(() => {
             const n = visible.length;
             const nowD = new Date();
@@ -205,13 +232,14 @@ export function Transactions() {
               <div className="sh-day">
                 <div className="sh-dayhead"><b>{new Date(day).toLocaleDateString(settings.language, { weekday: 'short', day: 'numeric', month: 'short' })}</b></div>
                 {g.txs.filter((x) => !x.transferId).map((x) => { const c = cats.find((k) => k.id === x.categoryId); return (
-                  <div key={x.id}>
+                  <div key={x.id} className={'txs-line gl-tx' + (openRow === x.id ? ' show' : '')}>
                     <button type="button" className="sh-tx txs-row" onClick={() => setOpenRow(openRow === x.id ? null : x.id)}>
                       <CatIcon cat={c ?? {}} size={36} />
-                      <span className="sh-tx-main"><b>{x.description || (c ? catLabel(t, c) : '')}</b><small>{c ? catLabel(t, c) : ''}</small></span>
+                      <span className="sh-tx-main"><b>{x.description || (c ? catLabel(t, c) : '')}</b><small>{c ? catLabel(t, c) : ''}</small>{isPendingTx(db, x.id) && <em className="txs-pend"><Ic d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 7v5l3 2" size={12} />{L('Pendente de confirmação')}</em>}</span>
                       <b className={x.type === 'income' ? 'fx-pos' : 'fx-neg'}>{x.type === 'income' ? '+' : '−'}{money(x.amountCents)}</b>
                     </button>
-                    {openRow === x.id && <div className="txs-actions"><button type="button" className="sh-danger" onClick={async () => { if (await appConfirm(L('Apagar este movimento?'))) { remove(x.id); setOpenRow(null); } }}>{L('Apagar')}</button></div>}
+                    {isPendingTx(db, x.id) && <button type="button" className="txs-pconf" onClick={() => { confirmPending(db, x.id); window.dispatchEvent(new Event(NOTES_EVENT)); refresh().catch(() => {}); }}><Ic d="M20 6 9 17l-5-5" size={13} />{L('Já paguei')}</button>}
+                    <button type="button" className="gl-x gl-trash txs-del" onClick={async () => { if (await appConfirm(L('Apagar este movimento?'))) { remove(x.id); setOpenRow(null); } }} aria-label={L('Apagar')}><Ic d={ICON.trash2} size={16} /></button>
                   </div>
                 ); })}
                 {g.gls.map((x) => (
@@ -222,13 +250,13 @@ export function Transactions() {
                   </div>
                 ))}
                 {g.trs.map((tr) => (
-                  <div key={tr.id} className="sh-tx txs-tr">
+                  <div key={tr.id} className={'sh-tx txs-tr gl-tx' + (openRow === 'tr' + tr.id ? ' show' : '')}>
                     <button type="button" className="sh-tx-link" onClick={() => setOpenRow(openRow === 'tr' + tr.id ? null : 'tr' + tr.id)}>
                       <span className="txs-tric"><Ic d="M4 7h13l-3-3M20 17H7l3 3" size={17} /></span>
-                      <span className="sh-tx-main"><b>{tr.note || L('Transferência')}</b><small>{fill(L('{a} → {b}'), { a: nameOf(tr.fromAccountId), b: nameOf(tr.toAccountId) })}</small></span>
+                      <span className="sh-tx-main"><b>{tr.note || (() => { const to = accounts.find((a) => a.id === tr.toAccountId); return to?.type === 'debt' ? fill(L('Pagamento da dívida {n}'), { n: to.name }) : to?.type === 'savings' ? fill(L('Para a poupança {n}'), { n: to.name }) : L('Transferência'); })()}</b><small>{fill(L('{a} → {b}'), { a: nameOf(tr.fromAccountId), b: nameOf(tr.toAccountId) })}{(() => { const to = accounts.find((a) => a.id === tr.toAccountId); return to?.type === 'debt' ? ' · ' + L('Dívidas') : to?.type === 'savings' ? ' · ' + L('Poupança') : ''; })()}</small></span>
                     </button>
-                    <b className="fx-neg">−{money(tr.amountCents)}</b>
-                    {openRow === 'tr' + tr.id && <div className="txs-actions"><button type="button" className="sh-danger" onClick={async () => { if (await appConfirm(L('Apagar esta transferência?'))) { removeTr(tr.id); setOpenRow(null); } }}>{L('Apagar')}</button></div>}
+                    <b className={accounts.find((a) => a.id === tr.toAccountId)?.type === 'debt' ? 'fx-neg' : 'txs-move'}>−{money(tr.amountCents)}</b>
+                    <button type="button" className="gl-x gl-trash txs-del" onClick={async () => { if (await appConfirm(L('Apagar esta transferência?'))) { removeTr(tr.id); setOpenRow(null); } }} aria-label={L('Apagar')}><Ic d={ICON.trash2} size={16} /></button>
                   </div>
                 ))}
               </div>

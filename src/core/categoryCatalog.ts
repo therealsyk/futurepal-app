@@ -92,7 +92,7 @@ export const CATEGORY_GROUPS: CatalogGroup[] = [
   ] },
   { id: 'savings', color: '#c2410c', items: [{ key: 'catEmergencySavings', icon: 'coins' }, { key: 'catVacationSavings', icon: 'sun' }, { key: 'catGoals', icon: 'coins' }] },
   { id: 'misc', color: '#6b7280', items: [
-    { key: 'catBankFees', icon: 'bank' }, { key: 'catStudentLoan', icon: 'grad' }, { key: 'catOther', icon: 'dots' }, { key: 'catUnknown', icon: 'question' },
+    { key: 'catBankFees', icon: 'bank' }, { key: 'catDebtPayment', icon: 'handcoin' }, { key: 'catStudentLoan', icon: 'grad' }, { key: 'catOther', icon: 'dots' }, { key: 'catUnknown', icon: 'question' },
   ] },
 ];
 

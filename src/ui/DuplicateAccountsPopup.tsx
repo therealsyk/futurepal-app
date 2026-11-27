@@ -2,6 +2,7 @@
 // Com sessão, só aparece depois de uma sincronização completa, para não avisar com dados a meio. "Não" não volta a perguntar.
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePopSlot } from '../core/popQueue';
 import { db } from '../db/app-db';
 import { useAuth } from '../auth/AuthContext';
 import { duplicateSummary, mergeDuplicateDefaults, type DuplicateSummary } from '../core/mergeAccounts';
@@ -33,7 +34,8 @@ export function DuplicateAccountsPopup() {
     window.addEventListener(SYNC_DONE_EVENT, on);
     return () => window.removeEventListener(SYNC_DONE_EVENT, on);
   }, [uid, auth.ready]);
-  if (!dup) return null;
+  const turn = usePopSlot('dup-accounts', !!dup, 0);
+  if (!dup || !turn) return null;
 
   const lang = loadSettings().language;
   const money = (c: number) => formatMoney(c, dup.currency, lang);

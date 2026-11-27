@@ -43,6 +43,9 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- Resposta do PackageInstaller à atualização feita dentro da app (ApkUpdaterPlugin) -->
+        <receiver android:name=".ApkInstallReceiver" android:exported="false" />
     </application>
 
     <!-- Permissions -->

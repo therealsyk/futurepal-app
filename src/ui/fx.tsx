@@ -14,6 +14,7 @@ import { loadSettings } from '../core/settings';
 // Peças partilhadas pelas páginas (mesmo visual do Painel).
 
 export const ICON = {
+  trash2: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3', coins: 'M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6', takeOut: 'M12 20V8M6 13l6-6 6 6M5 4h14', payIn: 'M3 10 12 3l9 7M5 10v10h14V10M12 17v-5M9.5 14.5 12 12l2.5 2.5',
   plus: 'M12 5v14M5 12h14',
   close: 'M6 6l12 12M18 6L6 18',
   left: 'M15 6l-6 6 6 6',
@@ -281,6 +282,19 @@ export function Popover({ anchor, open, onClose, children, minWidth = 220, class
       if (!a) return;
       const vw = window.innerWidth, vh = window.innerHeight;
       const width = Math.min(Math.max(a.width, minWidth), vw - 16);
+      // telemóvel: abre como uma folha em baixo (por cima da barra), com altura que cabe no ecrã e sem tapar os botões de cima
+      if (vw <= 520) {
+        // dentro de uma janela (ex.: "Da conta" ao criar uma conta): abre logo junto ao campo, por baixo ou por cima
+        if (anchor.current?.closest('.bs-sheet, .fx-sheet')) {
+          const below = vh - a.bottom - 14, above = a.top - 14;
+          if (below >= 170 || above >= 170) {
+            if (below >= 170 && (below >= 260 || below >= above)) setPos({ left: 8, top: a.bottom + 6, width: vw - 16, maxH: Math.min(360, below) });
+            else setPos({ left: 8, bottom: vh - a.top + 6, width: vw - 16, maxH: Math.min(360, above) });
+            return;
+          }
+        }
+        setPos({ left: 8, bottom: 84, width: vw - 16, maxH: Math.max(200, Math.min(Math.round(vh * 0.55), vh - 200)) }); return;
+      }
       // dentro de uma janela, a lista não sai dela (para os lados, e para cima/baixo se houver espaço)
       const host = anchor.current?.closest('.fx-sheet, .bs-sheet')?.getBoundingClientRect();
       const left = Math.max(8, Math.min(a.left, (host ? host.right - 14 : vw - 8) - width));
@@ -336,8 +350,11 @@ export function Popover({ anchor, open, onClose, children, minWidth = 220, class
 }
 
 // Menu de escolha com o mesmo visual do seletor de contas (substitui o <select> nativo, que abre com o estilo do sistema).
+/** Valor em dinheiro numa lista: verde se positivo, vermelho se negativo (outros textos ficam como estão). */
+const moneyTone = (s: string) => (/\d/.test(s) && !/[1-9]/.test(s) ? 'fx-zero' : /^[-−]/.test(s) ? 'fx-neg' : /\d[\d\s.,]*\s?[€$£¥]|[€$£¥]\s?\d|\d\s?(EUR|USD|GBP|BRL|CHF)/.test(s) ? 'fx-pos' : '');
+
 export function PickMenu<T extends string | number>({ value, options, onChange, label, testId, compact }: {
-  value: T; options: Array<{ value: T; label: string; sub?: string; right?: string }>; onChange: (v: T) => void; label: string; testId?: string; compact?: boolean;
+  value: T; options: Array<{ value: T; label: string; sub?: string; right?: string; tag?: string; icon?: string }>; onChange: (v: T) => void; label: string; testId?: string; compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -369,15 +386,18 @@ export function PickMenu<T extends string | number>({ value, options, onChange, 
     <div className={'fx-switch fx-pick' + (compact ? ' compact' : '')} ref={ref} onKeyDown={open ? onKey : undefined}>
       <button ref={btn} type="button" className="fx-btn" aria-haspopup="listbox" aria-expanded={open} aria-label={`${label}: ${current?.label ?? ''}`}
         onClick={() => setOpen(!open)} data-testid={testId}>
+        {current?.tag && <em className="fx-ptag on" key={String(value)} title={current.tag}><Ic d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" size={11} /></em>}
+        {current?.icon && <span className="fx-pick-ic sm"><Ic d={current.icon} size={13} /></span>}
         <span className="fx-switch-name">{current?.label ?? ''}</span>
         <Ic d={ICON.down} size={14} />
       </button>
       {open && (
-        <Popover anchor={btn} open onClose={() => setOpen(false)} minWidth={options.some((o) => o.right) ? 280 : 200} className="fx-pick-pop"><div className="fx-pick-list" role="listbox" aria-label={label} ref={listRef}>
+        <Popover anchor={btn} open onClose={() => setOpen(false)} minWidth={options.some((o) => o.right) ? 280 : options.some((o) => o.icon) ? 250 : 200} className="fx-pick-pop"><div className="fx-pick-list" role="listbox" aria-label={label} ref={listRef}>
           {options.map((o) => (
             <button key={String(o.value)} type="button" role="option" aria-selected={o.value === value} className={o.value === value ? 'on' : ''} onClick={() => pick(o.value)}>
-              <span className="fx-pick-txt">{o.label}{o.sub ? <small>{o.sub}</small> : null}</span>
-              {o.right ? <b className={/^[-−]/.test(o.right) ? 'fx-neg' : ''}>{o.right}</b> : null}
+              {o.icon && <span className="fx-pick-ic"><Ic d={o.icon} size={16} /></span>}
+              <span className="fx-pick-txt"><span className="fx-pick-name">{o.tag && <em className="fx-ptag"><Ic d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" size={10} />{o.tag}</em>}{o.label}</span>{o.sub ? <small>{o.sub}</small> : null}</span>
+              {o.right ? <b className={moneyTone(o.right)}>{o.right}</b> : null}
             </button>
           ))}
         </div></Popover>

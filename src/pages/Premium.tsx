@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { moneyIn } from '../ui/formFields';
 import { fill } from '../ui/AccountPlan';
 import { L } from '../i18n/phrases';
 import { useMissing } from '../ui/missing';
@@ -77,7 +78,7 @@ const PLAN_ICON: Record<PlanId, string> = { free: 'M3 7h18v12H3zM3 7l3-4h12l3 4M
 // Os 3 planos: cada um tem tudo o do anterior. Preço sempre por mês; no anual, o equivalente mensal.
 const PLANS: Array<{ id: PlanId; features: string[] }> = [
   { id: 'free', features: ['freeBasics', 'freeSync', 'split', 'freeLimits'] },
-  { id: 'plus', features: ['unlimited', 'forecast', 'subscriptions', 'yearReview', 'challenges', 'warranties', 'irs', 'assistantPlan'] },
+  { id: 'plus', features: ['unlimited', 'forecast', 'subscriptions', 'yearReview', 'warranties', 'irs', 'assistantPlan'] },
   { id: 'pro', features: ['shared', 'freelance', 'aiMore', 'early'] },
 ];
 export function PlusPage() {
@@ -325,7 +326,7 @@ export function WarrantiesPage() {
         </div>
         <div className="fx-two">
           <Field label={t('plus.wStore')}><input className="fx-input" value={f.store} onChange={(e) => setF({ ...f, store: e.target.value })} /></Field>
-          <Field label={t('plus.wPrice')}><input className="fx-input" inputMode="decimal" value={f.price} placeholder="0,00" onChange={(e) => setF({ ...f, price: e.target.value })} /></Field>
+          <Field label={t('plus.wPrice')}><input className="fx-input" inputMode="decimal" value={f.price} placeholder="0,00" onChange={(e) => setF({ ...f, price: moneyIn(e.target.value) })} /></Field>
         </div>
       </Sheet>
     </div>

@@ -1,6 +1,10 @@
 import { CountMoney } from '../ui/CountMoney';
+import { moneyIn } from '../ui/formFields';
 import { goalValueCents, splitDesc } from '../core/debtPlan';
 import { L } from '../i18n/phrases';
+import { EmergencyNudge } from './EmergencyFund';
+import { ChallengesRow } from './Challenges';
+import { CHALLENGES_ON } from '../core/challenges';
 import { FormError, useMissing } from '../ui/missing';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -175,7 +179,7 @@ export function Goals() {
                 {splitDesc(g.notes).text && <p className="fx-muted fx-small">{splitDesc(g.notes).text}</p>}
                 {linked ? <p className="fx-small fx-muted">{t('goals.linkedTo', { count: g.accountIds!.length })}</p> : (
                   <div className="fx-inline">
-                    <input className="fx-input" inputMode="decimal" placeholder={t('goals.amount')} value={contrib[g.id] ?? ''} onChange={(e) => setContrib({ ...contrib, [g.id]: e.target.value })} aria-label={t('goals.amount')} />
+                    <input className="fx-input" inputMode="decimal" placeholder={t('goals.amount')} value={contrib[g.id] ?? ''} onChange={(e) => setContrib({ ...contrib, [g.id]: moneyIn(e.target.value) })} aria-label={t('goals.amount')} />
                     <button type="button" className="fx-btn" onClick={() => contribute(g.id)}>{t('goals.contribute')}</button>
                   </div>
                 )}
@@ -184,13 +188,15 @@ export function Goals() {
           })}
         </div>
       )}
+      <div className="pef-slot"><EmergencyNudge where="goals" /></div>
+      {CHALLENGES_ON && <div className="pef-slot"><ChallengesRow /></div>}
 
       <div className="fx-row2" style={{ marginTop: 16 }}>
         <div className="fx-card">
           <div className="fx-card-head"><h2>{t('goals.recurringTitle')}</h2><button type="button" className="fx-btn" onClick={expandNow}><Ic d={ICON.repeat} size={15} />{t('goals.applyRecurring')}</button></div>
           <div className="fx-form-grid">
             <input className="fx-input" placeholder={t('transactions.description')} value={rDesc} onChange={(e) => setRDesc(e.target.value)} aria-label={t('transactions.description')} />
-            <input className="fx-input" inputMode="decimal" placeholder={t('goals.amount')} value={rAmount} onChange={(e) => setRAmount(e.target.value)} aria-label={t('goals.amount')} />
+            <input className="fx-input" inputMode="decimal" placeholder={t('goals.amount')} value={rAmount} onChange={(e) => setRAmount(moneyIn(e.target.value))} aria-label={t('goals.amount')} />
             <CategorySelect cats={cats} kind="expense" value={rCat} onChange={setRCat} ariaLabel={t('transactions.category')} />
             <select className="fx-input" value={rFreq} onChange={(e) => setRFreq(e.target.value as Recurring['frequency'])} aria-label={t('goals.frequency')}>
               {RECURRING_FREQUENCIES.map((f) => <option key={f} value={f}>{t('goals.' + f)}</option>)}
@@ -245,7 +251,7 @@ export function Goals() {
         footer={<><span style={{ flex: 1 }} /><button type="button" className="fx-btn" onClick={closeNew}>{t('common.cancel')}</button><button type="button" className="fx-btn primary" onClick={createGoal}>{t('goals.createGoal')}</button></>}>
         {miss.note ?? (error && <FormError text={error} />)}
         <Field label={t('goals.name')} miss={miss.cls('name')}><input className="fx-input" autoFocus value={gName} placeholder={t('goals.namePlaceholder')} onChange={(e) => setGName(e.target.value)} /></Field>
-        <Field label={`${t('goals.target')} (${settings.currency})`} miss={miss.cls('amount')}><input className="fx-input big" inputMode="decimal" value={gTarget} placeholder="0" onChange={(e) => setGTarget(e.target.value)} /></Field>
+        <Field label={`${t('goals.target')} (${settings.currency})`} miss={miss.cls('amount')}><input className="fx-input big" inputMode="decimal" value={gTarget} placeholder="0" onChange={(e) => setGTarget(moneyIn(e.target.value))} /></Field>
         <div className="fx-two">
           <Field label={t('goals.startDate')}><DatePicker value={gStart} onChange={(v) => setGStart(v)} /></Field>
           <Field label={t('goals.targetDate')}><DatePicker value={gEnd} onChange={(v) => setGEnd(v)} allowEmpty /></Field>
