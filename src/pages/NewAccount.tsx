@@ -174,7 +174,7 @@ export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone,
     try {
       if (edit && plan) await saveEditRecurring();
       if (edit) { await edit.onSave({ kind: debt ? dKind || undefined : undefined, balCents: parseMoneyToCents(bal || '0') ?? 0, name: name.trim(), desc, monthlyCents: m, rate: r, goal, end: endISO || null, target: !debt && hasTarget ? cents(target) : undefined, term: debt ? (useTerm ? { n: termMonths, start: termStart } : null) : undefined, targetCents: goalCents, main: kind === 'spending' && main, inNet }); return; }
-      const p: DebtPlan | null = plan ? { monthlyCents: m, startCents: start, rate: r || undefined, ...(debt && dKind ? { kind: dKind } : emergency ? { kind: 'emergency' } : {}), ...(useTerm ? { term: { n: termMonths, start: termStart } } : {}), ...(endISO ? { end: endISO } : {}), ...(!debt && hasTarget && cents(target) > 0 ? { target: cents(target) } : {}) } : null;
+      const p: DebtPlan | null = plan ? { monthlyCents: m, startCents: start, rate: r || undefined, ...(debt && dKind ? { kind: dKind } : svEmergency ? { kind: 'emergency' } : {}), ...(useTerm ? { term: { n: termMonths, start: termStart } } : {}), ...(endISO ? { end: endISO } : {}), ...(!debt && hasTarget && cents(target) > 0 ? { target: cents(target) } : {}) } : null;
       milestone('account');
       const acc = await createAccount(db, { name: name.trim(), description: joinDesc(desc, p), type: kind, currency: s.currency, initialBalanceCents: start, includeInNetWorth: inNet, isDefault: kind === 'spending' && main, showOnHome: true });
       if (goal && p) { // a meta de sempre, ligada à conta: o valor vem do saldo (na dívida, do que já foi abatido)
@@ -251,14 +251,15 @@ export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone,
   // fundo de emergência: quanto precisas (despesas essenciais × meses de proteção) e em quanto tempo
   const [efEss, setEfEss] = useState<{ essential: number; covered: number; have: number; groups: EfGroup[] } | null>(null), [efM, setEfM] = useState(3), [efIn, setEfIn] = useState(12);
   const [efStep, setEfStep] = useState<'ask' | 'months' | 'time' | 'form'>(efAuto ? 'form' : 'ask'), [efApply, setEfApply] = useState(!!efAuto), [efOpenG, setEfOpenG] = useState(false);
-  const svEmergency = kind === 'savings' && !edit && !preset && name === L('Fundo de emergência'); // poupança escolhida como fundo de emergência usa as perguntas do fundo
-  useEffect(() => { if (emergency || svEmergency) emergencyInfo().then((x) => setEfEss({ essential: x.essential, covered: x.covered, have: x.have, groups: x.groups })).catch(() => {}); }, [emergency, svEmergency]);
+  const [svEf, setSvEf] = useState(false); // tile "Fundo de emergência" escolhido dentro da poupança: usa o fluxo do fundo (ask → months → time → form)
+  const svEmergency = emergency || (kind === 'savings' && !edit && !preset && svEf);
+  useEffect(() => { if (svEmergency) emergencyInfo().then((x) => setEfEss({ essential: x.essential, covered: x.covered, have: x.have, groups: x.groups })).catch(() => {}); }, [svEmergency]);
   useEffect(() => {
-    if (!emergency || !efApply || !efEss || efEss.essential <= 0) return;
+    if (!svEmergency || !efApply || !efEss || efEss.essential <= 0) return;
     const tgt = efEss.essential * efM, have = start, per = Math.max(0, Math.ceil((tgt - have) / efIn / 100) * 100), n = new Date();
     setHasTarget(true); setTarget(num(tgt)); setHasMonthly(per > 0); setMonthly(per > 0 ? num(per) : ''); setHasEnd(true);
     setEnd(new Date(n.getFullYear(), n.getMonth() + efIn, n.getDate()).toLocaleDateString('sv-SE'));
-  }, [emergency, efApply, efEss, efM, efIn, start]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [svEmergency, efApply, efEss, efM, efIn, start]); // eslint-disable-line react-hooks/exhaustive-deps
   const efSec = emergency && sec(L('Quanto precisas'), FI.target, <div className="tx-rows nac-ef">
     <button type="button" className={'tx-row nac-efrow' + (efOpenG ? ' open' : '')} aria-expanded={efOpenG} onClick={() => setEfOpenG(!efOpenG)}><span><Ic d="M3 10l9-6 9 6M5 10v9h14v-9" size={18} /><span className="acc-lbl">{L('Despesas essenciais por mês')}<small>{efOpenG ? L('Toca para esconder') : L('Toca para ver o que conta')}</small></span></span><b>{efEss ? money(efEss.essential) : '…'}</b><Ic d="M6 9l6 6 6-6" size={15} /></button>
     {efOpenG && efEss && <div className="nac-efgroups">{efEss.groups.map((g, i) => <span key={g.label} style={{ '--i': i } as CSSProperties}><em>{g.emoji}</em>{L(g.label)}<b>{money(g.cents)}</b></span>)}<small>{L('Média dos últimos 3 meses')}</small></div>}
@@ -271,7 +272,7 @@ export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone,
   </div>);
   const efTgt = (n: number) => (efEss ? efEss.essential * n : 0), efPer = (n: number, inM: number) => Math.max(0, Math.ceil((efTgt(n) - start) / inM / 100) * 100);
   const efDots = <ol className="efw-dots" aria-hidden="true">{(['ask', 'months', 'time', 'form'] as const).map((x) => <li key={x} className={x === efStep ? 'on' : ''} />)}</ol>;
-  const efWizard = emergency && efStep !== 'form' && <div className="efw" key={efStep}>
+  const efWizard = svEmergency && efStep !== 'form' && <div className="efw" key={efStep}>
     {efDots}
     {efStep === 'ask' && <>
       {!efOpenG && <div className="efw-hero"><span>🛟</span><div><b>{L('Vamos criar o teu fundo de emergência')}</b><small>{L('Dinheiro guardado só para imprevistos: perder o rendimento, uma avaria, uma despesa de saúde.')}</small></div></div>}
@@ -282,6 +283,7 @@ export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone,
         {efEss && efEss.essential > 0 && <button type="button" className="efw-card main" onClick={() => { setEfM(3); setEfIn(12); setEfApply(true); setEfStep('form'); }}><span className="ic">✨</span><span><b>{L('Usar o que a app sugere')}</b><span className="efw-chips"><i><small>{L('Objetivo')}</small><b>{money(efTgt(3))}</b></i><i><small>{L('Por mês')}</small><b>{money(efPer(3, 12))}</b></i><i><small>{L('Durante')}</small><b>12 {L('meses')}</b></i></span><small>{L('3 meses de proteção, o mais comum.')}</small></span><Ic d="M9 6l6 6-6 6" size={16} /></button>}
         {efEss && efEss.essential > 0 && <button type="button" className="efw-card" onClick={() => setEfStep('months')}><span className="ic">🎯</span><span><b>{L('Escolher eu, passo a passo')}</b><small>{L('Dizes quantos meses de proteção queres e em quanto tempo.')}</small></span><Ic d="M9 6l6 6-6 6" size={16} /></button>}
       </div>
+      {svEf && <button type="button" className="efw-back" onClick={() => { setSvEf(false); setName(''); }}><Ic d="M15 18l-6-6 6-6" size={14} />{L('Voltar')}</button>}
     </>}
     {efStep === 'months' && <>
       <p className="efw-q">{L('Para quantos meses de proteção?')}<small>{L('Quanto tempo o fundo te aguenta se deixares de ter rendimento.')}</small></p>
@@ -368,7 +370,7 @@ export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone,
   const [xOpen, setXOpen] = useState(false);
   const goCreate = () => { if (how === 'transfer') setXOpen(true); else create(); };
   const pickHow = (v: 'hand' | 'transfer') => { setHow(v); if (v === 'transfer') setXOpen(true); }; // escolher "Transferir" segue logo para o passo da transferência
-  const efFinal = emergency && efStep === 'form' && !xOpen && <div className="eff">
+  const efFinal = svEmergency && efStep === 'form' && !xOpen && <div className="eff">
     {efDots}
     <div className="eff-sum">
       <div className="eff-top"><span className="ic">🛟</span><b>{L('O teu fundo de emergência')}</b><button type="button" onClick={() => setEfStep('months')}><Ic d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" size={13} />{L('Alterar')}</button></div>
@@ -386,10 +388,10 @@ export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone,
       { id: 'hand', icon: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', title: L('Registar à mão'), text: L('Quando puseres dinheiro de lado no banco, registas aqui quanto juntaste.') },
       { id: 'transfer', icon: 'M7 7h12l-3-3M17 17H5l3 3', title: L('Transferir de outra conta'), text: L('O dinheiro passa de uma conta tua para este fundo, se quiseres todos os meses.') },
     ]} />
-    <button type="button" className="tx-addbtn" disabled={busy} onClick={goCreate}>{how === 'transfer' ? <>{L('Continuar')}<Ic d="M5 12h14M13 6l6 6-6 6" size={16} /></> : <>{L('Criar o meu fundo')} 🛟</>}</button>
+    <button type="button" className="tx-addbtn" disabled={busy} onClick={goCreate}>{how === 'transfer' ? <>{L('Continuar')}<Ic d="M5 12h14M13 6l6 6-6 6" size={16} /></> : svEf ? <>{L('Criar poupança')} 🛟</> : <>{L('Criar o meu fundo')} 🛟</>}</button>
   </div>;
   // ── Nova conta poupança: perguntas passo a passo (para quê → até um valor? → quanto/quando → resumo)
-  const svOn = kind === 'savings' && !edit && !preset; // poupança normal OU fundo de emergência dentro do mesmo fluxo
+  const svOn = kind === 'savings' && !edit && !preset && !svEf; // poupança normal; se "Fundo de emergência" for escolhido, entra no fluxo ef
   const [svStep, setSvStep] = useState<'what' | 'target' | 'when' | 'monthly' | 'form'>('what'), [svOther, setSvOther] = useState(false);
   const SV_KINDS: Array<[string, string]> = [['🏖️', L('Férias')], ['🚗', L('Carro')], ['🏠', L('Casa')], ['🎓', L('Estudos')], ['💰', L('Poupanças')], ['🛟', L('Fundo de emergência')]];
   const svTgt = parseMoneyToCents(target) ?? 0;
@@ -399,7 +401,7 @@ export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone,
     {svDots}
     {svStep === 'what' && <>
       <p className="efw-q">{L('Para que é esta poupança?')}<small>{L('Dá-lhe um nome. Ajuda-te a lembrar porque estás a juntar.')}</small></p>
-      <div className="svw-kinds">{SV_KINDS.map(([e, l], i) => <button key={l} type="button" style={{ '--i': i } as CSSProperties} className={name === l ? 'on' : ''} onClick={() => { setName(l); setSvOther(false); setSvStep('target'); }}><span>{e}</span>{l}</button>)}
+      <div className="svw-kinds">{SV_KINDS.map(([e, l], i) => <button key={l} type="button" style={{ '--i': i } as CSSProperties} className={name === l ? 'on' : ''} onClick={() => { if (l === L('Fundo de emergência')) { setName(l); setSvEf(true); return; } setName(l); setSvOther(false); setSvStep('target'); }}><span>{e}</span>{l}</button>)}
         <button type="button" className={svOther ? 'on' : ''} style={{ '--i': SV_KINDS.length } as CSSProperties} onClick={() => { setSvOther(true); setName(''); }}><span>✏️</span>{L('Outro')}</button></div>
       {svOther && <div className="svw-in"><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={L('Ex.: Telemóvel novo')} aria-label={L('Nome da conta')} /><button type="button" onClick={() => miss.checkOnly(['name']) && setSvStep('target')}>{L('Continuar')}<Ic d="M5 12h14M13 6l6 6-6 6" size={15} /></button></div>}
     </>}
@@ -545,7 +547,7 @@ export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone,
   const hist = useRef<Array<{ e: typeof efStep; s: typeof svStep; a: string; x: boolean }>>([]), popping = useRef(false);
   useEffect(() => { if (popping.current) { popping.current = false; return; } hist.current.push({ e: efStep, s: svStep, a: acStep, x: xOpen }); }, [efStep, svStep, acStep, xOpen]);
   // 1.º passo do percurso: só aqui aparecem os botões do tipo de conta
-  const atFirst = !xOpen && (emergency ? efStep === 'ask' : svOn ? svStep === 'what' : acOn ? acStep === 'start' : true);
+  const atFirst = !xOpen && (svEmergency ? efStep === 'ask' : svOn ? svStep === 'what' : acOn ? acStep === 'start' : true);
   const goBack = () => {
     // no 1.º passo do percurso, "Voltar" fecha a janela e volta à página onde estavas
     const first = atFirst;
@@ -566,10 +568,10 @@ export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone,
     {optSec}
   </>;
   return (
-    <BottomSheet title={edit ? L('Alterar conta') : emergency ? L('Novo fundo de emergência') : L('Nova conta')} onClose={onClose} onBack={edit ? undefined : goBack}>
+    <BottomSheet title={edit ? L('Alterar conta') : svEmergency && !emergency ? L('Nova poupança') : emergency ? L('Novo fundo de emergência') : L('Nova conta')} onClose={onClose} onBack={edit ? undefined : goBack}>
       <div className="acc-form">
         {miss.note}
-        {!edit && !preset && (!emergency || onKind) && atFirst && <div className="tx-seg acc-kind"><Seg value={emergency ? 'emergency' : kind} onChange={(k) => { if ((k === 'emergency' || emergency) && onKind) onKind(k as 'spending' | 'savings' | 'debt' | 'emergency'); else if (k !== 'emergency') pickKind(k as Account['type']); }} label={L('Tipo de conta')} options={[{ id: 'spending', label: L('Gastos') }, { id: 'savings', label: L('Poupança') }, ...(onKind ? [{ id: 'emergency', label: L('Emergência') }] : []), { id: 'debt', label: L('Dívidas') }]} /></div>}
+        {!edit && !preset && atFirst && <div className="tx-seg acc-kind"><Seg value={kind} onChange={(k) => pickKind(k as Account['type'])} label={L('Tipo de conta')} options={[{ id: 'spending', label: L('Gastos') }, { id: 'savings', label: L('Poupança') }, { id: 'debt', label: L('Dívidas') }]} /></div>}
         {efWizard}
         {efFinal}
         {svWizard}

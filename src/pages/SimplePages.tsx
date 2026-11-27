@@ -76,17 +76,17 @@ const useMoney = () => { const s = loadSettings(); return (c: number) => formatM
 
 // ── Contas: total no topo, separadores Gastos / Poupança / Dívidas, um cartão por conta
 // nomes lidos na altura: assim seguem a língua escolhida
-const TYPES = [{ id: 'spending', get label() { return L('Gastos'); } }, { id: 'savings', get label() { return L('Poupança'); } }, { id: 'emergency', get label() { return L('Emergência'); } }, { id: 'debt', get label() { return L('Dívidas'); } }] as const;
+const TYPES = [{ id: 'spending', get label() { return L('Gastos'); } }, { id: 'savings', get label() { return L('Poupança'); } }, { id: 'debt', get label() { return L('Dívidas'); } }] as const;
 /** Conta do fundo de emergência: uma poupança marcada como tal (os cálculos da app tratam-na como poupança). */
 const isEf = isEmergencyAcc;
-const inTab = (a: Account, tab: string) => (tab === 'emergency' ? isEf(a) : tab === 'savings' ? a.type === 'savings' && !isEf(a) : a.type === tab);
+const inTab = (a: Account, tab: string) => a.type === tab; // fundos de emergência ficam na aba Poupança (marcados como poupança)
 const TYPE_IC: Record<string, string> = { spending: ICON.wallet, savings: 'M19 7a3 3 0 0 0-3-2H9a6 6 0 0 0-6 6c0 2 1 3.5 2 4.5V19h3v-2h5v2h3v-3a6 6 0 0 0 2-3h2V9h-2z', debt: 'M3 10l9-6 9 6M5 10v9h14v-9M9 19v-5h6v5', emergency: 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z' };
 
 export function SimpleAccounts() {
   const money = useMoney();
   const s = loadSettings();
   const [d, setD] = useState<Data | null>(null);
-  const [tab, setTab] = useState<'spending' | 'savings' | 'debt' | 'emergency'>(() => { const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tab'); return q === 'debt' || q === 'savings' || q === 'emergency' ? q : 'spending'; });
+  const [tab, setTab] = useState<'spending' | 'savings' | 'debt'>(() => { const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('tab'); return q === 'debt' || q === 'savings' ? q : 'spending'; });
   const [form, setForm] = useState(false);
   const [edit, setEdit] = useState<string | null>(null);
   const [goals, setGoals] = useState<Goal[]>([]);
@@ -154,7 +154,7 @@ export function SimpleAccounts() {
   // vindo da sugestão do fundo de emergência ("Criar"): abre já o formulário, preenchido com o sugerido
   const [efAuto, setEfAuto] = useState(false);
   const loc = useLocation();
-  useEffect(() => { if (/[?&]novo=(sugerido|1)/.test(window.location.hash)) { setTab('emergency'); setEfAuto(false); setForm(true); window.history.replaceState(null, '', window.location.href.replace(/&?novo=(sugerido|1)/, '')); } }, [loc.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (/[?&]novo=(sugerido|1)/.test(window.location.hash)) { setTab('savings'); setEfAuto(false); setForm(true); window.history.replaceState(null, '', window.location.href.replace(/&?novo=(sugerido|1)/, '')); } }, [loc.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = (d?.accounts ?? []).filter((a) => inTab(a, tab)).sort((a, b) => a.order - b.order);
   const endText = (months: number) => planEnd(months, s.language);
   const editing = (d?.accounts ?? []).find((a) => a.id === edit);
@@ -177,13 +177,13 @@ export function SimpleAccounts() {
           return <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} className={'t-' + x.id + (tab === x.id ? ' on' : '')} onClick={() => { markPeriodChange(); setTab(x.id); setForm(false); }}><span className="acc-seg-ic"><Ic d={TYPE_IC[x.id]} size={17} /></span>{x.label}{n > 0 && <em>{n}</em>}</button>;
         })}
       </div>
-      {tab === 'emergency' && list.length === 0 && <EmergencyNudge where="savings" onCreate={() => { setEfAuto(false); setForm(true); }} />}
+      {tab === 'savings' && list.length === 0 && <EmergencyNudge where="savings" onCreate={() => { setEfAuto(false); setForm(true); }} />}
       {(() => {
         const accs = d?.accounts ?? [];
         const sumOf = (k: string) => accs.filter((a) => inTab(a, k)).reduce((x, a) => x + balOf(a), 0);
         const net = accs.filter((a) => a.includeInNetWorth).reduce((x, a) => x + (a.type === 'debt' ? -Math.abs(balOf(a)) : balOf(a)), 0);
         const out = accs.filter((a) => !a.includeInNetWorth).length;
-        const tile = (k: 'spending' | 'savings' | 'debt' | 'emergency', d2: string, label: string, v: number, tone: string, i: number) => (
+        const tile = (k: 'spending' | 'savings' | 'debt', d2: string, label: string, v: number, tone: string, i: number) => (
           <button key={k} type="button" className={'gx-tile acc-tile t-' + k + (tab === k ? ' on' : '')} style={{ ['--i' as string]: i }} onClick={() => { markPeriodChange(); setTab(k); setForm(false); }} aria-pressed={tab === k}>
             <span aria-hidden="true"><Ic d={d2} size={20} /></span><div><small>{label}</small><b className={tone}>{money(v)}</b></div>
           </button>
@@ -192,16 +192,16 @@ export function SimpleAccounts() {
           <div className="gx-tiles even acc-tiles">
             {tile('spending', TYPE_IC.spending, L('Gastos'), sumOf('spending'), sumOf('spending') < 0 ? 'fx-neg' : '', 0)}
             {tile('savings', TYPE_IC.savings, L('Poupança'), sumOf('savings'), sumOf('savings') > 0 ? 'fx-pos' : '', 1)}
-            {tile('emergency', TYPE_IC.emergency, L('Fundo de emergência'), sumOf('emergency'), sumOf('emergency') > 0 ? 'fx-pos' : '', 2)}
-            {tile('debt', TYPE_IC.debt, L('Dívidas'), -Math.abs(sumOf('debt')), sumOf('debt') !== 0 ? 'fx-neg' : '', 3)}
-            <div className="gx-tile acc-tile acc-net" style={{ ['--i' as string]: 4 }} title={L('O que tens nas contas menos o que deves.')}>
+
+            {tile('debt', TYPE_IC.debt, L('Dívidas'), -Math.abs(sumOf('debt')), sumOf('debt') !== 0 ? 'fx-neg' : '', 2)}
+            <div className="gx-tile acc-tile acc-net" style={{ ['--i' as string]: 3 }} title={L('O que tens nas contas menos o que deves.')}>
               <span aria-hidden="true"><Ic d="M3 17l6-6 4 4 8-8M14 7h7v7" size={20} /></span>
               <div><small>{L('Património líquido')}</small><b className={net < 0 ? 'fx-neg' : 'fx-pos'}>{money(net)}</b>{out > 0 && <em>{out === 1 ? L('1 conta fora das contas') : fill(L('{n} contas fora das contas'), { n: String(out) })}</em>}</div>
             </div>
           </div>
         );
       })()}
-      {list.length === 0 && <EmptyState icon="M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2zM16 14.5h.01" title={tab === 'debt' ? L('Sem dívidas registadas') : tab === 'emergency' ? L('Ainda não tens um fundo de emergência') : tab === 'savings' ? L('Sem contas de poupança') : L('Sem contas de gastos')} text={tab === 'debt' ? L('Regista um empréstimo para acompanhares quanto ainda falta pagar.') : tab === 'emergency' ? L('Dinheiro guardado só para imprevistos: perder o emprego, uma avaria, uma despesa de saúde. Calculamos quanto precisas pelas tuas despesas.') : L('Cria uma conta para veres o teu saldo sempre atualizado.')} examples={tab === 'emergency' ? ['🛟 3 meses de despesas', '🔒 Só para imprevistos'] : tab === 'debt' ? ['🏠 Crédito habitação', '🚗 Crédito auto'] : tab === 'savings' ? ['🐷 Poupanças', '🛟 Fundo de emergência'] : ['🏦 Conta do banco', '💶 Dinheiro']} ask={tab === 'debt' ? L('Adicionar dívida') : tab === 'emergency' ? L('Criar fundo de emergência') : tab === 'savings' ? L('Criar conta de poupança') : L('Criar conta')} onAsk={() => { setEfAuto(false); setForm(true); }} />}
+      {list.length === 0 && <EmptyState icon="M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2zM16 14.5h.01" title={tab === 'debt' ? L('Sem dívidas registadas') : tab === 'savings' ? L('Sem contas de poupança') : L('Sem contas de gastos')} text={tab === 'debt' ? L('Regista um empréstimo para acompanhares quanto ainda falta pagar.') : tab === 'emergency' ? L('Dinheiro guardado só para imprevistos: perder o emprego, uma avaria, uma despesa de saúde. Calculamos quanto precisas pelas tuas despesas.') : L('Cria uma conta para veres o teu saldo sempre atualizado.')} examples={tab === 'emergency' ? ['🛟 3 meses de despesas', '🔒 Só para imprevistos'] : tab === 'debt' ? ['🏠 Crédito habitação', '🚗 Crédito auto'] : tab === 'savings' ? ['🐷 Poupanças', '🛟 Fundo de emergência'] : ['🏦 Conta do banco', '💶 Dinheiro']} ask={tab === 'debt' ? L('Adicionar dívida') : tab === 'emergency' ? L('Criar fundo de emergência') : tab === 'savings' ? L('Criar conta de poupança') : L('Criar conta')} onAsk={() => { setEfAuto(false); setForm(true); }} />}
       {list.map((a) => (
         <div key={a.id} className="sh-accwrap">
           <button type="button" className={'acc-card sh-acc t-' + a.type} onClick={() => (a.type === 'spending' ? openEdit(a) : setOpenAcc(openAcc === a.id ? null : a.id))} aria-expanded={a.type === 'spending' ? undefined : openAcc === a.id} aria-label={a.type === 'spending' ? `${L('Alterar conta')}: ${a.name}` : a.name}>
@@ -219,11 +219,11 @@ export function SimpleAccounts() {
           )}
         </div>
       ))}
-      {list.length > 0 && tab !== 'emergency' && <AddTile label={tab === 'debt' ? L('Adicionar dívida') : tab === 'savings' ? L('Criar conta de poupança') : L('Criar conta')} onClick={() => { setEfAuto(false); setForm(true); }} />}
+      {list.length > 0 && <AddTile label={tab === 'debt' ? L('Adicionar dívida') : tab === 'savings' ? L('Criar conta de poupança') : L('Criar conta')} onClick={() => { setEfAuto(false); setForm(true); }} />}
       {tab === 'debt' && list.length > 0 && <p className="acc-tip"><Ic d="M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20zM12 16v-4M12 8h.01" size={15} />{L('Para baixar uma dívida, faz uma transferência de uma conta de gastos ou de poupança para a conta da dívida.')}</p>}
 
       {debtOpen && debtPre && <NewAccount key="debtpre" initial="debt" preset={debtPre} accounts={d?.accounts ?? []} balOf={balOf} money={money} endText={endText} onClose={() => setDebtOpen(false)} onDone={() => { setDebtOpen(false); setTab('debt'); reload(); }} />}
-      {form && <NewAccount key={preset ?? (prefill ? 'pre' : 'new') + tab} initial={preset ? 'savings' : tab === 'emergency' ? 'savings' : tab} emergency={!preset && tab === 'emergency'} onKind={preset || prefill ? undefined : (k) => { setEfAuto(false); setTab(k); }} efAuto={efAuto} preset={preset ? { monthly: preset } : prefill ? { monthly: '', name: prefill.name, bal: prefill.bal } : undefined} accounts={d?.accounts ?? []} balOf={balOf} money={money} endText={endText} onClose={() => { setForm(false); setPreset(null); setPrefill(null); }}
+      {form && <NewAccount key={preset ?? (prefill ? 'pre' : 'new') + tab} initial={preset ? 'savings' : tab === 'debt' ? 'debt' : 'savings'} efAuto={efAuto} preset={preset ? { monthly: preset } : prefill ? { monthly: '', name: prefill.name, bal: prefill.bal } : undefined} accounts={d?.accounts ?? []} balOf={balOf} money={money} endText={endText} onClose={() => { setForm(false); setPreset(null); setPrefill(null); }}
         onDone={(k, next) => { reload(); setPrefill(null); if (next) { setTab('savings'); setPreset(next.saveMonthly); setForm(true); } else { setForm(false); setPreset(null); setTab(k); } }} />}
       {editing && <NewAccount key={editing.id} initial={editing.type} presetMonthly={presetM} accounts={d?.accounts ?? []} balOf={balOf} money={money} endText={endText} onClose={() => { closeEdit(); setPresetM(undefined); }} onDone={() => setPresetM(undefined)}
         edit={{ acc: editing, goal: goals.find((x) => x.id === splitDesc(editing.description).plan?.goalId), onSave: (e) => saveEdit(editing, e), onDelete: editing.isDefault ? undefined : () => delAcc(editing) }} />}
