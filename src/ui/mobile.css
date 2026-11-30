@@ -1525,15 +1525,6 @@ html.pcm .fx-page.sh > .es { flex: 1 1 100% !important; width: 100% !important; 
 .acc-seg button.on .acc-seg-ic { background: var(--tc); color: #0b0f14; transform: scale(1.08) rotate(-6deg); }
 .acc-seg button em { font-style: normal; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: grid; place-items: center; font-size: 12px; background: color-mix(in srgb, var(--muted) 16%, transparent); }
 
-/* Contas: abas ocupam largura igual da barra (só esta página) */
-.acc-seg-eq .acc-seg button { width: 100%; }
-
-/* Contas: 4 cartões de resumo com mesma altura e alinhamento ao topo (só esta página) */
-.gx-tiles-eq { align-items: stretch; }
-.gx-tiles-eq .gx-tile { display: flex; flex-direction: column; height: 100%; align-items: flex-start; }
-.gx-tiles-eq .gx-tile > div { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; }
-.gx-tiles-eq .gx-tile b { white-space: normal; overflow: visible; text-overflow: unset; }
-
 /* Campos de valor/percentagem: símbolo da moeda e % dentro do campo */
 .num-in { display: flex; align-items: center; gap: 6px; }
 .num-sym { font-size: 14px; font-weight: 800; color: var(--muted); flex: none; }

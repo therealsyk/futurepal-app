@@ -274,7 +274,7 @@ export default function App() {
       <TxFormHost key={'tx' + dbName} />
       <ImportHost key={'im' + dbName} />
       <NoteToasts key={'nt' + dbName} />
-      {!PC_MOBILE && <MonthEndPopup key={'me' + dbName} />}
+      <MonthEndPopup key={'me' + dbName} />
       <WelcomeSplash />
       <SavingsTipPopup />
       <AppStatusGate />

@@ -162,8 +162,8 @@ export function PlanningPage() {
   const tabs = (['w', ...(r && r.tone !== 'ok' && r.sugg.length > 0 ? ['s'] : [])] as Array<'w' | 's'>);
   const curTab = tabs.includes(tab) ? tab : 'w';
   // "Só salário | Com extras": em cima, ao lado de "A planear o próximo mês" (muda todos os números do mês)
-  const togEl = (
-<div className={'pl3-tog pl3-tog-head' + (extras ? ' r' : '')} role="tablist" aria-label={L('Rendimento a contar')}>
+  const mkTog = (cls: string) => (
+<div className={'pl3-tog ' + cls + (extras ? ' r' : '')} role="tablist" aria-label={L('Rendimento a contar')}>
                 <span className="pl3-togpill" aria-hidden="true" />
                 <button type="button" role="tab" aria-selected={!extras} className={!extras ? 'on' : ''} onClick={() => setInc(false)}><Ic d="M3 7h18v12H3zM3 11h18M7 15h3" size={16} />{L('Só salário')}</button>
                 <button type="button" role="tab" aria-selected={extras} className={extras ? 'on' : ''} onClick={() => setInc(true)}><Ic d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" size={16} />{L('Com extras')}</button>
@@ -171,7 +171,7 @@ export function PlanningPage() {
   );
   const healthEl = r && (
           <section className={'mv-card pl3-health ' + r.tone}>
-            <div className="pco-mhead"><span className="pco-mic"><Ic d="M3 17l6-6 4 4 8-8M14 7h7v7" size={18} /></span><h3>{L('Para onde vai o teu dinheiro')}</h3></div>
+            <div className="pco-mhead"><span className="pco-mic"><Ic d="M3 17l6-6 4 4 8-8M14 7h7v7" size={18} /></span><h3>{L('Para onde vai o teu dinheiro')}</h3>{view === 'month' && mkTog('pl3-tog-mini')}</div>
             {(() => {
               const parts = ([
                 ['fix', L('Contas fixas'), L('Pagamentos que se repetem: renda, internet, subscrições… e a parte do mês das despesas anuais (IUC, seguros), para não te apanharem desprevenido'), r.fixed],
@@ -255,18 +255,17 @@ export function PlanningPage() {
         <div className="pl3-topcol">
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
             {view === 'month' ? <span className="pl3-month"><span className="pl3-mcal"><Ic d="M5 5h14v15H5zM5 10h14M8 3v4M16 3v4" size={18} /></span><span className="pl3-mtx"><small>{L('A planear o próximo mês')}</small><b>{monthName.charAt(0).toUpperCase() + monthName.slice(1)}</b></span></span> : <span className="pl3-month"><span className="pl3-mcal"><Ic d={view === 'day' ? 'M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z' : 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4M8 14h8'} size={18} /></span><span className="pl3-mtx"><small>{view === 'day' ? L('A planear hoje') : L('A planear esta semana')}</small><b>{planLabel(view)}</b></span></span>}
-            {view === 'month' && (!mob || !(r && r.enough)) && togEl}
           </div>
-          <div className="sh-seg pf-seg pl3-view" role="tablist" aria-label={L('Planeamento')}>
+          {r && r.enough && <div className="sh-seg pf-seg pl3-view" role="tablist" aria-label={L('Planeamento')}>
             {([['month', L('Mês'), 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4'], ['week', L('Semana'), 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4M8 14h8']] as const).map(([k, l, ic]) =>
             <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => setView(k)}><Ic d={ic} size={15} />{l}</button>)}
-          </div>
+          </div>}
         </div>
       </div>
-      {view !== 'month' && <PlanDayWeek view={view} />}
-      {view === 'month' && <>
-
       {r && !r.enough && <NotEnough steps={r.steps} />}
+      {r && r.enough && view !== 'month' && <PlanDayWeek view={view} />}
+      {r && r.enough && view === 'month' && <>
+
       {r && r.enough && mob && <>
         {/* telemóvel: resumo num só cartão, gráfico compacto e o resto em separadores */}
         <section className={'mv-card pl3-hero ' + r.tone}>

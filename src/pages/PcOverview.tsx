@@ -1,6 +1,5 @@
 import { openImport } from '../ui/ImportHost';
 import { CountText } from '../ui/CountText';
-import { MonthReview } from './MonthReview';
 // Resumo do PC: Mensal | Anual | Período, caixas de rendimento/gastos/poupança, gráfico, contas,
 // últimos movimentos do período, categorias e calendário. Os widgets podem ir para qualquer sítio e mudar de tamanho (Personalizar).
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
@@ -63,27 +62,26 @@ export function Metric({ icon, tone, title, value, valueClass, delta, deltaGoodU
   );
 }
 
-type WidgetId = 'chart' | 'bars' | 'metrics' | 'latest' | 'cats' | 'cal' | 'goals' | 'limits' | 'accounts' | 'groups' | 'assistant' | 'plans' | 'review' | 'today' | 'upcoming' | 'emergency' | 'sims';
-const ALL_WIDGETS: WidgetId[] = ['chart', 'bars', 'metrics', 'latest', 'cats', 'cal', 'goals', 'limits', 'accounts', 'groups', 'assistant', 'plans', 'review', 'today', 'upcoming', 'emergency', 'sims'];
+type WidgetId = 'chart' | 'bars' | 'metrics' | 'latest' | 'cats' | 'cal' | 'goals' | 'limits' | 'accounts' | 'groups' | 'assistant' | 'plans' | 'today' | 'upcoming' | 'emergency' | 'sims';
+const ALL_WIDGETS: WidgetId[] = ['chart', 'bars', 'metrics', 'latest', 'cats', 'cal', 'goals', 'limits', 'accounts', 'groups', 'assistant', 'plans', 'today', 'upcoming', 'emergency', 'sims'];
 const DEFAULT_ORDER: WidgetId[] = ['chart', 'metrics', 'latest', 'cats', 'cal'];
 const ORDER_KEY = 'wallet.pcoOrder.v3'; // disposição antiga (só a ordem)
 const LAYOUT_KEY = 'wallet.pcoLayout.v4';
 function loadLayout(): Cell[] {
   try {
-    const v = validLayout(JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null'), ALL_WIDGETS);
-    // a Revisão do mês aparece uma vez sozinha no fim; depois a pessoa move-a ou tira-a como os outros
-    if (v && !v.some((c) => c.id === 'review') && !localStorage.getItem('wallet.pcoReviewAdded')) { localStorage.setItem('wallet.pcoReviewAdded', '1'); return addCell(v, 'review', 24, 16); }
+    // a antiga "Revisão do mês" já não é um widget: tira-a dos layouts guardados (agora é um pop-up no 1.º dia do mês)
+    const raw = JSON.parse(localStorage.getItem(LAYOUT_KEY) || 'null');
+    const v = validLayout(Array.isArray(raw) ? raw.filter((c: { id?: string }) => c?.id !== 'review') : raw, ALL_WIDGETS);
     if (v) return v;
     const old = JSON.parse(localStorage.getItem(ORDER_KEY) || 'null') as WidgetId[] | null;
-    if (Array.isArray(old) && old.length && old.length <= 6 && old.every((x) => ALL_WIDGETS.includes(x)) && new Set(old).size === old.length) return addCell(fromOrder(old), 'review', 24, 16);
+    if (Array.isArray(old) && old.length && old.length <= 6 && old.every((x) => ALL_WIDGETS.includes(x)) && new Set(old).size === old.length) return fromOrder(old);
   } catch { /* sem storage */ }
-  // disposição de origem: a Revisão do mês fica no fim, a toda a largura
-  return addCell(fromOrder(DEFAULT_ORDER), 'review', 24, 16);
+  return fromOrder(DEFAULT_ORDER);
 }
 const SLIDERS = 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M16 4v4M10 10v4M18 16v4';
 const WNAME: Record<WidgetId, string> = {
   chart: 'Gráfico de rendimentos', bars: 'Rendimentos e despesas por mês', metrics: 'Rendimento, gastos e poupança', latest: 'Últimos movimentos', cats: 'Categorias',
-  review: 'Revisão do mês', cal: 'Calendário de gastos', goals: 'Metas', limits: 'Limites do mês', accounts: 'Contas', groups: 'Grupos', assistant: 'Assistente IA', plans: 'Poupanças e dívidas',
+  cal: 'Calendário de gastos', goals: 'Metas', limits: 'Limites do mês', accounts: 'Contas', groups: 'Grupos', assistant: 'Assistente IA', plans: 'Poupanças e dívidas',
   today: 'Hoje podes gastar', upcoming: 'Próximos pagamentos', emergency: 'Fundo de emergência', sims: 'Compras simuladas',
 };
 
@@ -218,18 +216,10 @@ export function PcOverview() {
     upcoming: <UpcomingWidget money={money} />,
     emergency: <EmergencyWidget money={money} />,
     sims: <SimsWidget money={money} />,
-    review: <MonthReview y={em.y} m={em.m} title={yearly ? `${L('Revisão de')} ${per.y}` : multiMonth ? L('Revisão do período') : undefined} months={(() => {
-      // meses do período escolhido (Anual: do ano até hoje; intervalo: do início ao fim)
-      if (!multiMonth) return undefined;
-      const from = yearly ? new Date(per.y, 0, 1) : new Date(range.from + 'T12:00:00'), to0 = yearly ? new Date(per.y, 11, 1) : new Date(range.to + 'T12:00:00'), nowM = new Date();
-      const to = to0 > nowM ? nowM : to0, out: Array<{ y: number; m: number }> = [];
-      for (let d = new Date(from.getFullYear(), from.getMonth(), 1); d <= to; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) out.push({ y: d.getFullYear(), m: d.getMonth() });
-      return out;
-    })()} />,
   };
 
   const save = (next: Cell[]) => { setCells(next); try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(next)); } catch { /* sem storage */ } };
-  const reset = () => { setCells(addCell(fromOrder(DEFAULT_ORDER), 'review', 24, 16)); try { localStorage.removeItem(LAYOUT_KEY); localStorage.removeItem(ORDER_KEY); } catch { /* sem storage */ } };
+  const reset = () => { setCells(fromOrder(DEFAULT_ORDER)); try { localStorage.removeItem(LAYOUT_KEY); localStorage.removeItem(ORDER_KEY); } catch { /* sem storage */ } };
   const has = (id: string) => cells.some((c) => c.id === id);
   const hidden = ALL_WIDGETS.filter((w) => w !== 'plans' && !has(w));
   const planOf = (id: string) => (plans ?? []).find((r) => 'plan:' + r.a.id === id);

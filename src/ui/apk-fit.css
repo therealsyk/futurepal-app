@@ -1,0 +1,129 @@
+/* apk-fit: telemóvel (<=768px) — janelas sem scroll + zonas seguras (barra de navegação / entalhes) */
+:root {
+  /* Capacitor injeta --safe-area-inset-*; se vier vazio/0 cai no env(); nunca negativo */
+  --safe-b: max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px), 0px);
+  --safe-t: max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px), 0px);
+  --apk-vis: calc(100dvh - var(--safe-t) - var(--safe-b) - 12px);
+}
+
+@media (max-width: 768px) {
+  /* ---- janelas (BottomSheet / Sheet / pop-up): cabem no ecrã, sem scroll ---- */
+  .bs-backdrop:not(#\#) { align-items: flex-end; padding: 0; box-sizing: border-box; }
+  .bs-backdrop > .bs-sheet:not(#\#) {
+    overflow: hidden !important; min-height: 0 !important; box-sizing: border-box;
+    max-height: calc(100dvh - var(--safe-t) - 12px) !important;
+    padding-bottom: calc(14px + var(--safe-b)) !important;
+  }
+  .bs-sheet:not(#\#) .bs-body, .acc-form:not(#\#) { min-height: 0; }
+  .fx-backdrop > .fx-sheet:not(#\#), .fx-backdrop > .fx-sheet.wide:not(#\#) {
+    min-height: 0 !important; overflow: hidden !important; box-sizing: border-box;
+    max-height: calc(100dvh - var(--safe-t) - 12px) !important;
+    padding-bottom: var(--safe-b) !important; display: flex; flex-direction: column;
+  }
+  .fx-sheet:not(#\#) .fx-sheet-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+  .fx-sheet:not(#\#) .fx-sheet-body::-webkit-scrollbar, .bs-sheet::-webkit-scrollbar { display: none; }
+  .fx-sheet:not(#\#) .fx-sheet-foot { padding-bottom: 14px; }
+  .spi-back:not(#\#) { align-items: center; padding: max(12px, var(--safe-t)) 12px max(12px, var(--safe-b)); }
+  .spi-card:not(#\#) { max-height: var(--apk-vis); overflow: hidden; box-sizing: border-box; }
+
+  /* listas de conteúdo variável: só elas têm altura própria */
+  .bs-body .sh-accpick:not(#\#), .acc-form .sh-accpick:not(#\#), .bs-body .pco-acc-list:not(#\#) { max-height: 28dvh; overflow-y: auto; scrollbar-width: none; }
+
+  /* ---- barra de separadores, botão +, rodapés ---- */
+  .mb-tabbar:not(#\#) { bottom: calc(10px + var(--safe-b)); }
+  .app-main:not(#\#) { padding-bottom: calc(112px + var(--safe-b)); }
+  .fx-page:not(#\#) { padding-top: calc(14px + var(--safe-t)); }
+  .imx-foot:not(#\#) { padding-bottom: calc(10px + var(--safe-b)); }
+  .tx-addbtn:not(#\#) { margin-bottom: 4px; }
+  .upn:not(#\#), .nt-pop:not(#\#) { bottom: calc(92px + var(--safe-b)); max-width: calc(100vw - 24px); }
+  .calc-btn:not(#\#) { bottom: calc(22px + var(--safe-b)); }
+  .gx-cheer:not(#\#), .lab-undo:not(#\#) { bottom: calc(96px + var(--safe-b)); }
+  .tu-bubble:not(#\#) { max-height: var(--apk-vis); overflow: hidden; }
+  .ntt:not(#\#) { top: calc(var(--safe-t) + 12px); }
+  .sw-layer:not(#\#), .wsp:not(#\#), .demo-gate:not(#\#) { padding-bottom: max(16px, var(--safe-b)); padding-top: max(16px, var(--safe-t)); box-sizing: border-box; }
+  .crr-pop-card:not(#\#) { max-height: var(--apk-vis); padding-bottom: calc(14px + var(--safe-b)); }
+
+  /* ecrã inteiro: dvh em vez de vh */
+  .fx-page.ai-page:not(#\#) { min-height: calc(100dvh - 40px); }
+  .ai-page:not(#\#) { height: calc(100dvh - 96px - var(--safe-b)); }
+  html.pcm .fx-page.ai-page:not(#\#) { height: calc(100dvh - 24px) !important; }
+}
+
+/* ---- ecrãs baixos (<=740px): compactar ---- */
+@media (max-width: 768px) and (max-height: 740px) {
+  .bs-sheet:not(#\#) { padding-top: 4px; padding-left: 14px; padding-right: 14px; }
+  .bs-grab { margin-bottom: 6px; }
+  .bs-head:not(#\#) { margin-bottom: 4px; }
+  .bs-head h2 { font-size: 16px; }
+  .bs-body .bs-amount:not(#\#) { padding: 0 0 6px; }
+  .bs-body .bs-amount .tx-amt:not(#\#) { font-size: 38px; }
+  .bs-body .sh-form > label:not(.bs-amount):not(.sh-toggle):not(#\#) { min-height: 40px; font-size: 14px; }
+  .bs-body .sh-form > .sh-toggle { margin: 6px 0; }
+  .bs-body .sh-form > .sh-accpick { margin-top: 6px; }
+  .bs-body .sh-form > .sh-btn { margin-top: 10px; }
+  .bs-body .tx-rows > .tx-row:not(.tx-stack):not(.tx-swaprow):not(#\#) { min-height: 38px !important; padding-top: 4px; padding-bottom: 4px; }
+  .tx-row { font-size: 14px; }
+  .acc-form .tx-seg { margin: 6px 0 2px !important; }
+  .acc-form .nac-grp > .tx-seg { margin: 6px 0 2px !important; }
+  .acc-form .nac-hint { margin: 4px 0 !important; padding: 6px 8px !important; }
+  .acc-form .tx-addbtn { height: 42px; }
+  .efw-q, .hw-q { font-size: 20px !important; line-height: 1.2; margin: 6px 0 !important; }
+  .dpl-card { padding: 10px 12px !important; gap: 6px !important; }
+  .lim-hero { padding: 10px 12px !important; gap: 6px !important; }
+  .lim-nums { gap: 6px !important; }
+  .eff-sum { padding: 8px 10px !important; gap: 4px !important; }
+  .fx-sheet-head:not(#\#) { padding: 12px 16px 4px; }
+  .fx-sheet-body:not(#\#) { padding: 4px 16px; }
+  .fx-sheet-foot:not(#\#) { padding: 8px 16px 12px; }
+  .spi-card:not(#\#) { padding: 18px 18px 14px; gap: 10px; }
+}
+
+/* ---- ecrãs muito baixos (<=640px): ainda mais compacto ---- */
+@media (max-width: 768px) and (max-height: 640px) {
+  .bs-sheet:not(#\#) { padding-left: 12px; padding-right: 12px; }
+  .bs-body .bs-amount .tx-amt:not(#\#) { font-size: 34px; }
+  .bs-body .sh-form > label:not(.bs-amount):not(.sh-toggle):not(#\#) { min-height: 36px; font-size: 13.5px; }
+  .bs-body .sh-form > .sh-btn { margin-top: 8px; }
+  .bs-body .tx-rows > .tx-row:not(.tx-stack):not(.tx-swaprow):not(#\#) { min-height: 34px !important; padding-top: 2px; padding-bottom: 2px; }
+  .tx-row { font-size: 13.5px; }
+  .efw-q, .hw-q { font-size: 18px !important; margin: 4px 0 !important; }
+  .dpl-card, .lim-hero, .eff-sum { padding: 8px 10px !important; }
+  .mb-tabbar:not(#\#) { height: 64px; }
+  .mb-tab { height: 50px; }
+  .mb-plus:not(#\#) { width: 50px; height: 50px; }
+  .app-main:not(#\#) { padding-bottom: calc(96px + var(--safe-b)); }
+  .spi-card:not(#\#) { padding: 14px 14px 12px; gap: 8px; }
+}
+
+/* ---- largura <=340px: nada sai do ecrã ---- */
+@media (max-width: 340px) {
+  .mb-tabbar:not(#\#) { left: 6px; right: 6px; }
+  .mb-tab { font-size: 12px; }
+  .bs-body .sh-form > label:not(.bs-amount):not(.sh-toggle):not(#\#) { gap: 8px; }
+}
+
+/* Revisão final: telemóvel — leitura, toque e textos que não partem */
+@media (max-width: 768px) {
+  .sh-tx-main small, .gx-tile small, .fx-chip, .gt-chips small, .gt-chips span, .lm-v2 small, .dbx-xtra, .pl3-xsw, .pl3-tog button { font-size: max(12px, 1em) !important; }
+  .gt-chips, .gt-chips > * { min-width: 0; } .gt-chips small, .gt-chips b { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; }
+  .txs-editing .sh-tx-main b, .txs-editing .sh-tx-main { min-width: 0; overflow-wrap: normal; word-break: normal; } .txs-editing .sh-tx-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .txs-del:not(#\#), .txs-editmode:not(#\#) { min-width: 36px; min-height: 36px; }
+  .ob-toggle { position: relative; } .ob-toggle::before { content: ''; position: absolute; inset: -9px -6px; }
+  .pl3-xsw:not(#\#), .pl3-cta, .pdw-simbtn { min-height: 36px; }
+  .wzx .tx-row.tx-acc { flex-wrap: wrap; row-gap: 6px; } .wzx .tx-accval { flex: 1 1 100%; min-width: 0; justify-content: flex-end; }
+  .svw-in input::placeholder, .dpl-in .tx-val::placeholder { text-overflow: ellipsis; }
+}
+
+/* Revisão final (2): totais da importação, rede de segurança de scroll, tutorial */
+@media (max-width: 768px) {
+  .imx-m .imx-stats, .imx-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 400px) {
+  .imx-m .imx-stats, .imx-stats { grid-template-columns: 1fr 1fr !important; } .imx-stat > span, .imx-m .imx-stat > span { display: none !important; }
+  .imx-m .imx-stat b, .imx-stat b { font-size: 14px !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+}
+@media (max-width: 768px) and (max-height: 740px) { .bs-sheet:not(#\#) { overflow-y: auto !important; scrollbar-width: none; } .bs-sheet::-webkit-scrollbar { display: none; } }
+@media (max-width: 768px) {
+  .tu-bubble { overflow-y: auto !important; scrollbar-width: none; }
+  .imx-day small, .imx-m .imx-day small { font-size: 12px !important; } .imx-type, .imx-m .imx-type { font-size: 12px !important; } .imx-nm em, .imx-tags em, .imx-m .imx-nm em { font-size: 12px !important; }
+}

@@ -10,6 +10,7 @@ export interface StatementRow {
   type: 'expense' | 'income';
   category?: string; // nome da categoria, se o ficheiro tiver essa coluna
   signed?: boolean; // o valor veio com sinal (ou de colunas débito/crédito); false = só positivos, tipo incerto
+  balanceCents?: number; // saldo da conta logo depois deste movimento, se o extrato o mostrar
 }
 
 // ---------------------------------------------------------------- números e datas
@@ -94,7 +95,7 @@ export function guessDateOrder(values: unknown[], fallback: DateOrder = 'DMY'): 
 }
 
 // ---------------------------------------------------------------- tabelas (CSV / Excel)
-export interface ColumnMap { date: number; description: number; amount?: number; debit?: number; credit?: number; category?: number }
+export interface ColumnMap { date: number; description: number; amount?: number; debit?: number; credit?: number; category?: number; balance?: number }
 
 const H = {
   date: /^(data|date|fecha|dt)\b|data (mov|lan|oper|valor)|booking|transaction date|posted/i,
@@ -121,8 +122,10 @@ export function detectColumns(rows: unknown[][]): { header: number; map: ColumnM
     const amount = find(H.amount, (i) => i === date || H.balance.test(cells[i]) || H.valueDate.test(cells[i]));
     const cat = find(H.category);
     const category = cat >= 0 && cat !== description ? cat : undefined;
-    if (debit >= 0 || credit >= 0) return { header: r, map: { date, description, category, debit: debit >= 0 ? debit : undefined, credit: credit >= 0 ? credit : undefined, amount: debit < 0 && credit < 0 ? amount : undefined } };
-    if (amount >= 0) return { header: r, map: { date, description, category, amount } };
+    const bal = find(H.balance, (i) => i === date || i === description);
+    const balance = bal >= 0 ? bal : undefined;
+    if (debit >= 0 || credit >= 0) return { header: r, map: { date, description, category, balance, debit: debit >= 0 ? debit : undefined, credit: credit >= 0 ? credit : undefined, amount: debit < 0 && credit < 0 ? amount : undefined } };
+    if (amount >= 0) return { header: r, map: { date, description, category, balance, amount } };
   }
   return null;
 }
@@ -151,7 +154,8 @@ export function rowsFromTable(rows: unknown[][], map: ColumnMap, header: number,
     if (!cents) continue;
     const description = String(r[map.description] ?? '').replace(/\s+/g, ' ').trim();
     const category = map.category !== undefined ? String(r[map.category] ?? '').trim() || undefined : undefined;
-    out.push({ date, description, amountCents: Math.abs(cents), type: cents < 0 ? 'expense' : 'income', ...(category ? { category } : {}), ...(signed ? {} : { signed: false }) });
+    const balanceCents = map.balance !== undefined ? parseSignedAmount(r[map.balance]) : null;
+    out.push({ date, description, amountCents: Math.abs(cents), type: cents < 0 ? 'expense' : 'income', ...(category ? { category } : {}), ...(signed ? {} : { signed: false }), ...(balanceCents !== null ? { balanceCents } : {}) });
   }
   return out;
 }
@@ -189,6 +193,10 @@ export function parseOFX(text: string): StatementRow[] {
     const description = [tag('NAME'), tag('MEMO')].filter(Boolean).join(' · ');
     out.push({ date, description, amountCents: Math.abs(cents), type: cents < 0 ? 'expense' : 'income' });
   }
+  // saldo final do ficheiro (LEDGERBAL): vai para o movimento mais recente
+  const lb = /<LEDGERBAL>[\s\S]*?<BALAMT>([^<\r\n]*)/i.exec(text)?.[1];
+  const lbCents = lb ? parseSignedAmount(lb.trim().replace(',', '.')) : null;
+  if (lbCents !== null && out.length) { let k = 0; out.forEach((r, i) => { if (r.date >= out[k].date) k = i; }); out[k].balanceCents = lbCents; }
   return out;
 }
 
@@ -352,7 +360,7 @@ export function rowsFromText(text: string, order: DateOrder = 'DMY'): StatementR
     else if (ds) type = ds < 0 ? 'expense' : 'income';
     else if (docHasNeg && r.amt > 0) type = 'income';
     else type = guessIncome(r.desc) ? 'income' : 'expense';
-    return { date: r.date, description: r.desc.replace(/\s*(EUR|€)\s*$/i, '').trim(), amountCents: Math.abs(r.amt), type };
+    return { date: r.date, description: r.desc.replace(/\s*(EUR|€)\s*$/i, '').trim(), amountCents: Math.abs(r.amt), type, ...(r.balance !== null ? { balanceCents: r.balance } : {}) };
   }).filter((r) => r.amountCents > 0);
 }
 /** Palavras que indicam salário nos extratos (PT, BR, EN, ES, FR). */
@@ -500,4 +508,46 @@ export function rowsFromAiJson(reply: string): StatementRow[] {
     out.push({ date, description: String(t.description ?? '').trim(), amountCents: Math.abs(cents), type: cents < 0 ? 'expense' : 'income' });
   }
   return out;
+}
+
+// ---------------------------------------------------------------- investimentos
+/** Plataformas de investimento e corretoras: dinheiro que sai para aqui não é uma despesa, é dinheiro que continua teu. */
+const INVEST_RE = /trading ?212|\bt212\b|degiro|etoro|\bxtb\b|interactive brokers|\bibkr\b|freedom ?24|trade republic|bitpanda|binance|coinbase|kraken|crypto\.com|bitstamp|revolut (trading|invest)|robinhood|lightyear|scalable capital/i;
+/** Nome da plataforma/ideia detetada (para mostrar à pessoa). */
+export function investmentName(description: string): string | null {
+  const m = INVEST_RE.exec(description);
+  if (!m) return null;
+  const w = m[0].trim();
+  return /trading ?212|^t212$/i.test(w) ? 'Trading 212' : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+}
+/** Índices dos movimentos que parecem ir para (ou vir de) investimentos. */
+export function detectInvestmentRows(rows: Array<{ description: string }>): Set<number> {
+  const out = new Set<number>();
+  rows.forEach((r, i) => { if (INVEST_RE.test(r.description)) out.add(i); });
+  return out;
+}
+
+// ---------------------------------------------------------------- saldo do extrato
+/**
+ * Compara os saldos que o extrato mostra com os movimentos. Devolve o saldo final do extrato (ou null se não houver)
+ * e quanto dinheiro "falta" nos movimentos (quebras na sequência dos saldos: há movimentos que não vieram no ficheiro).
+ */
+export function reconcileStatement(rows: Array<{ amountCents: number; type: 'expense' | 'income'; balanceCents?: number }>): { final: number | null; missingCents: number; breaks: number } {
+  const withBal = rows.map((r, i) => ({ i, bal: r.balanceCents, sg: r.type === 'income' ? r.amountCents : -r.amountCents })).filter((x) => x.bal !== undefined) as Array<{ i: number; bal: number; sg: number }>;
+  if (withBal.length === 0) return { final: null, missingCents: 0, breaks: 0 };
+  if (withBal.length === 1) return { final: withBal[0].bal, missingCents: 0, breaks: 0 };
+  const near = (a: number, b: number) => Math.abs(a - b) <= 1;
+  let asc = 0, dsc = 0;
+  for (let k = 1; k < withBal.length; k++) {
+    if (near(withBal[k].bal, withBal[k - 1].bal + withBal[k].sg)) asc++;
+    if (near(withBal[k - 1].bal, withBal[k].bal + withBal[k - 1].sg)) dsc++;
+  }
+  const up = asc >= dsc, ok = Math.max(asc, dsc), pairs = withBal.length - 1;
+  let missing = 0;
+  for (let k = 1; k < withBal.length; k++) {
+    const exp = up ? withBal[k - 1].bal + withBal[k].sg : withBal[k].bal + withBal[k - 1].sg;
+    const got = up ? withBal[k].bal : withBal[k - 1].bal;
+    if (!near(exp, got)) missing += Math.abs(got - exp);
+  }
+  return { final: up ? withBal[withBal.length - 1].bal : withBal[0].bal, missingCents: missing, breaks: pairs - ok };
 }

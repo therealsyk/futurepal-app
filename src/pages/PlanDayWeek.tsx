@@ -517,16 +517,18 @@ function WeekView({ d, txs, cats, events, accs }: { d: SpendInfo; txs: Transacti
 
 // ───────────────────────────────────────── entrada
 export function PlanDayWeek({ view }: { view: 'day' | 'week' }) {
-  const [d, setD] = useState<SpendInfo | null>(null), [txs, setTxs] = useState<Transaction[]>([]), [events, setEvents] = useState<PlanEvent[]>([]), [cats, setCats] = useState<Category[]>([]), [accs, setAccs] = useState<Account[]>([]);
+  const [d, setD] = useState<SpendInfo | null>(null), [txs, setTxs] = useState<Transaction[]>([]), [events, setEvents] = useState<PlanEvent[]>([]), [cats, setCats] = useState<Category[]>([]), [accs, setAccs] = useState<Account[]>([]), [steps, setSteps] = useState({ income: false, spend: false, recurring: false, goal: false });
   useEffect(() => {
     const go = () => {
       loadSpend().then(setD).catch(() => {});
-      loadPlanInput(db).then((inp) => { setTxs(inp.txs.filter((x) => x.deletedAt === null)); setAccs(inp.accounts); setEvents(project(inp, inp.today, addDaysISO(inp.today, 8)).events); }).catch(() => {});
+      loadPlanInput(db).then((inp) => { setTxs(inp.txs.filter((x) => x.deletedAt === null)); setAccs(inp.accounts); setSteps({ income: false, spend: inp.txs.some((x) => x.deletedAt === null && x.type === 'expense'), recurring: inp.recurrings.some((x) => x.type === 'expense'), goal: inp.goals.length > 0 }); setEvents(project(inp, inp.today, addDaysISO(inp.today, 8)).events); }).catch(() => {});
       db.categories.toArray().then((c) => setCats(c.filter((x) => x.deletedAt === null))).catch(() => {});
     };
     go(); window.addEventListener('wallet:tx-saved', go); return () => window.removeEventListener('wallet:tx-saved', go);
   }, []);
   if (!d) return <div className="pdw-skel mv-card" />;
+  const enough = d.income > 0 && (d.fixedMonth > 0 || d.usualDay > 0);
+  if (view === 'week' && !enough) return <div className="pdw-view" key={view}><NotEnough steps={{ ...steps, income: d.income > 0 }} /></div>;
   return <div className="pdw-view" key={view}>{view === 'day' ? <DayView d={d} txs={txs} cats={cats} events={events} /> : <WeekView d={d} txs={txs} cats={cats} events={events} accs={accs} />}</div>;
 }
 

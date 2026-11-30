@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { db } from '../db/app-db';
@@ -11,7 +12,7 @@ type Rule = CatRule;
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 
 /** Janela das regras: apagar, mudar a categoria e acrescentar palavras a uma regra que já existe. */
-function RulesPop({ rules, cats, hits, fresh, onSave, onClose }: { rules: Rule[]; cats: Category[]; hits: (w: string) => number; fresh: string | null; onSave: (r: Rule[]) => void; onClose: () => void }) {
+function RulesPopInner({ rules, cats, hits, fresh, onSave, onClose }: { rules: Rule[]; cats: Category[]; hits: (w: string) => number; fresh: string | null; onSave: (r: Rule[]) => void; onClose: () => void }) {
   const { t } = useTranslation();
   const [adding, setAdding] = useState<string | null>(null), [nw, setNw] = useState(''), [editCat, setEditCat] = useState<string | null>(null);
   const upd = (id: string, f: (r: Rule) => Rule) => onSave(rules.map((r) => (r.id === id ? f(r) : r)));
@@ -40,12 +41,13 @@ function RulesPop({ rules, cats, hits, fresh, onSave, onClose }: { rules: Rule[]
     </div>
   );
 }
+function RulesPop(p: Parameters<typeof RulesPopInner>[0]) { return createPortal(<RulesPopInner {...p} />, document.body); } // por cima de tudo, sem ficar preso a janelas com transform
 const key = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 2).join(' ');
 
 export function CatRules({ embedded }: { embedded?: boolean }) {
   const { t } = useTranslation();
   const [txs, setTxs] = useState<Transaction[]>([]), [cats, setCats] = useState<Category[]>([]), [rules, setRules] = useState<Rule[]>(loadRules);
-  const [word, setWord] = useState(''), [cat, setCat] = useState(''), [, setFresh] = useState<string | null>(null);
+  const [word, setWord] = useState(''), [cat, setCat] = useState(''), [, setFresh] = useState<string | null>(null), [mine, setMine] = useState(false);
   useEffect(() => { Promise.all([db.transactions.toArray(), db.categories.toArray()]).then(([x, c]) => { setTxs(x.filter((v) => v.deletedAt === null && !v.transferId)); setCats(c.filter((v) => v.deletedAt === null)); }).catch(() => {}); }, []);
   const save = (r: Rule[]) => { setRules(r); saveRules(r); };
   const add = (w: string, c: string) => { if (!w.trim() || !c) return; const r = addRuleWord(w, c, rules); save(r.rules); setFresh(r.id); setWord(''); setTimeout(() => setFresh(null), 1200); };
@@ -89,7 +91,7 @@ export function CatRules({ embedded }: { embedded?: boolean }) {
       </div>}
 
       <div className="crr-sec">
-        <h4><span>✍️</span>{L('Criar uma regra')}</h4>
+        <h4><span>✍️</span>{L('Criar uma regra')}<button type="button" className="crr-see" onClick={() => setMine(true)} aria-label={L('Ver regras')}><Ic d="M4 6h16M4 12h16M4 18h10" size={13} />{L('Ver regras')}<span className="cnt">{rules.length}</span></button></h4>
         <div className="crr-make">
           <label><small>{L('Quando a descrição tiver')}</small><input value={word} onChange={(e) => setWord(e.target.value)} placeholder={L('ex.: continente')} aria-label={L('Palavra')} /></label>
           <label><small>{L('fica em')}</small><CategorySelect cats={cats} value={cat} onChange={setCat} className="crr-sel" ariaLabel={L('Categoria')} emptyLabel={L('Escolher categoria…')} kind="expense" /></label>
@@ -97,7 +99,7 @@ export function CatRules({ embedded }: { embedded?: boolean }) {
           <button type="button" className="crr-go" disabled={!word.trim() || !cat} onClick={() => add(word, cat)}><Ic d="M12 5v14M5 12h14" size={16} />{L('Criar regra')}</button>
         </div>
       </div>
-
+      {mine && <MyRules onClose={() => setMine(false)} />}
     </section>
   );
 }

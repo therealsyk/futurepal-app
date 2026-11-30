@@ -270,7 +270,8 @@ export function CategorySelect({ cats: all, value, onChange, className = 'fx-inp
 
 /** Painel flutuante preso a um botão (abre para baixo, ou para cima se não houver espaço). Vai para o <body>,
  *  por isso não fica cortado dentro de janelas com scroll. */
-export function Popover({ anchor, open, onClose, children, minWidth = 220, className = '' }: {
+export function Popover({ anchor, open, onClose, children, minWidth = 220, className = '', loose }: {
+  loose?: boolean; // não fica preso à janela onde está (ex.: calendário inteiro, sem scroll)
   anchor: { current: HTMLElement | null }; open: boolean; onClose: () => void; children: ReactNode; minWidth?: number; className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -285,7 +286,7 @@ export function Popover({ anchor, open, onClose, children, minWidth = 220, class
       // telemóvel: abre como uma folha em baixo (por cima da barra), com altura que cabe no ecrã e sem tapar os botões de cima
       if (vw <= 520) {
         // dentro de uma janela (ex.: "Da conta" ao criar uma conta): abre logo junto ao campo, por baixo ou por cima
-        if (anchor.current?.closest('.bs-sheet, .fx-sheet')) {
+        if (!loose && anchor.current?.closest('.bs-sheet, .fx-sheet')) {
           const below = vh - a.bottom - 14, above = a.top - 14;
           if (below >= 170 || above >= 170) {
             if (below >= 170 && (below >= 260 || below >= above)) setPos({ left: 8, top: a.bottom + 6, width: vw - 16, maxH: Math.min(360, below) });
@@ -293,18 +294,18 @@ export function Popover({ anchor, open, onClose, children, minWidth = 220, class
             return;
           }
         }
-        setPos({ left: 8, bottom: 84, width: vw - 16, maxH: Math.max(200, Math.min(Math.round(vh * 0.55), vh - 200)) }); return;
+        setPos({ left: 8, bottom: 84, width: vw - 16, maxH: loose ? Math.max(300, vh - 140) : Math.max(200, Math.min(Math.round(vh * 0.55), vh - 200)) }); return;
       }
       // dentro de uma janela, a lista não sai dela (para os lados, e para cima/baixo se houver espaço)
-      const host = anchor.current?.closest('.fx-sheet, .bs-sheet')?.getBoundingClientRect();
+      const host = loose ? undefined : anchor.current?.closest('.fx-sheet, .bs-sheet')?.getBoundingClientRect();
       const left = Math.max(8, Math.min(a.left, (host ? host.right - 14 : vw - 8) - width));
       let below = vh - a.bottom - 12, above = a.top - 12;
       if (host) {
         const hb = host.bottom - a.bottom - 18, ha = a.top - host.top - 18;
         if (hb >= 260 || ha >= 260) { below = hb; above = ha; }
       }
-      if (below >= 300 || below >= above) setPos({ left, top: a.bottom + 6, width, maxH: Math.min(420, below) });
-      else setPos({ left, bottom: vh - a.top + 6, width, maxH: Math.min(420, above) });
+      if (below >= 300 || below >= above) setPos({ left, top: a.bottom + 6, width, maxH: Math.min(loose ? 560 : 420, below) });
+      else setPos({ left, bottom: vh - a.top + 6, width, maxH: Math.min(loose ? 560 : 420, above) });
     };
     place();
     window.addEventListener('resize', place);

@@ -1,0 +1,12 @@
+/* apk-tx */
+.txs-editmode { display: none; }
+@media (hover: none), (max-width: 768px) {
+  .txs-editmode:not(#\#) { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; padding: 0; border-radius: 999px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); cursor: pointer; transition: background .22s ease, color .22s ease, border-color .22s ease, transform .22s ease; }
+  .txs-editmode.on:not(#\#) { background: var(--accent, var(--mv)); border-color: var(--accent, var(--mv)); color: #fff; }
+  .txs-editmode:not(#\#):active { transform: scale(.92); }
+  /* por omissao escondidos */
+  .txs-line .txs-del:not(#\#), .txs-tr .txs-del:not(#\#), .txs-goal.txs-line .txs-del:not(#\#) { width: 0 !important; margin-left: 0 !important; opacity: 0 !important; overflow: hidden; pointer-events: none; transition: width .22s ease, margin .22s ease, opacity .22s ease !important; }
+  /* modo edicao */
+  .txs-editing .txs-line .txs-del:not(#\#), .txs-editing .txs-tr .txs-del:not(#\#), .txs-editing .txs-goal.txs-line .txs-del:not(#\#) { width: 34px !important; margin-left: 6px !important; opacity: 1 !important; pointer-events: auto; }
+  .txs-editing .txs-tr .txs-del:not(#\#) { margin-left: -6px !important; }
+}

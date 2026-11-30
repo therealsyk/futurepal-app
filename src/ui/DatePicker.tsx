@@ -43,6 +43,7 @@ export function DatePicker({ value, onChange, ariaLabel, allowEmpty, className =
   value: string; onChange: (iso: string) => void; ariaLabel?: string; allowEmpty?: boolean; className?: string; testId?: string;
 }) {
   const { t } = useTranslation();
+  const today = todayISO();
   const settings = loadSettings();
   const lang = settings.language;
   const [open, setOpen] = useState(false);
@@ -63,7 +64,6 @@ export function DatePicker({ value, onChange, ariaLabel, allowEmpty, className =
   const lead = (new Date(cur.y, cur.m, 1).getDay() - first + 7) % 7;
   const wk = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 7 + ((first + i) % 7)).toLocaleDateString(lang, { weekday: 'narrow' }));
   const title = new Date(cur.y, cur.m, 1).toLocaleDateString(lang, { month: 'long', year: 'numeric' });
-  const today = todayISO();
   const total = spend.reduce((a, b) => a + b, 0);
   const move = (n: number) => setCur((c) => { const d = new Date(c.y, c.m + n, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
   const pick = (iso: string) => { onChange(iso); setOpen(false); btnRef.current?.focus(); };
@@ -71,11 +71,11 @@ export function DatePicker({ value, onChange, ariaLabel, allowEmpty, className =
   return (
     <>
       <button ref={btnRef} type="button" className={className + ' fx-selectbtn'} aria-haspopup="dialog" aria-expanded={open}
-        aria-label={ariaLabel ? `${ariaLabel}: ${formatDateShort(value)}` : undefined} onClick={() => setOpen(!open)} data-testid={testId}>
-        <span className={value ? '' : 'fx-muted'}>{value ? formatDateShort(value) : t('datePicker.none')}</span>
+        aria-label={ariaLabel ? `${ariaLabel}: ${value === today ? t('datePicker.today') : formatDateShort(value)}` : undefined} onClick={() => setOpen(!open)} data-testid={testId}>
+        <span className={value ? '' : 'fx-muted'}>{value ? (value === today ? t('datePicker.today') : formatDateShort(value)) : t('datePicker.none')}</span>
         <Ic d={CAL} size={15} />
       </button>
-      <Popover anchor={btnRef} open={open} onClose={() => setOpen(false)} minWidth={320} className="fx-datepop">
+      <Popover anchor={btnRef} open={open} onClose={() => setOpen(false)} minWidth={320} className="fx-datepop" loose>
         <div className="fx-dp-head">
           <button type="button" className="fx-round sm" onClick={() => move(-1)} aria-label={t('panel.prevMonth')}><Ic d={ICON.left} size={14} /></button>
           <div className="fx-dp-title"><b>{title.charAt(0).toUpperCase() + title.slice(1)}</b><small>{total > 0 ? t('datePicker.spent', { value: money(total) }) : t('datePicker.noSpend')}</small></div>

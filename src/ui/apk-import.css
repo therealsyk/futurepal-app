@@ -1,0 +1,82 @@
+/* apk-import: importar extrato (escolher ficheiro, revisão compacta, barra de ferramentas) */
+
+/* ───── Barra de ferramentas (PC e telemóvel): uma fila limpa ───── */
+.im-review.imx .imx-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px; }
+.im-review.imx .imx-tools .imx-search { flex: 1 1 140px; min-width: 0; height: 34px; }
+.im-review.imx .imx-tools .imx-seg { position: relative; flex: none; display: inline-grid; grid-template-columns: repeat(3, 1fr); height: 34px; box-sizing: border-box; padding: 3px; gap: 0; }
+.im-review.imx .imx-tools .imx-seg::before { content: ''; position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 9px; background: color-mix(in srgb, var(--accent, #3b82f6) 22%, var(--card)); transform: translateX(calc(var(--k, 0) * 100%)); transition: transform .28s cubic-bezier(.3, 1.2, .4, 1), background .25s; }
+.im-review.imx .imx-tools .imx-seg[data-k='expense']::before { background: color-mix(in srgb, var(--red, #ff5d6c) 22%, var(--card)); }
+.im-review.imx .imx-tools .imx-seg[data-k='income']::before { background: color-mix(in srgb, var(--pos, #22c55e) 22%, var(--card)); }
+.im-review.imx .imx-tools .imx-seg button, .im-review.imx .imx-tools .imx-seg button.on, .im-review.imx .imx-tools .imx-seg button.on.neg, .im-review.imx .imx-tools .imx-seg button.on.pos { position: relative; z-index: 1; background: transparent; text-align: center; white-space: nowrap; padding: 0 11px; transition: color .2s, transform .15s; }
+.im-review.imx .imx-tools .imx-seg button:hover:not(.on) { color: var(--text); }
+.im-review.imx .imx-tools .imx-state { flex: none; height: 34px; box-sizing: border-box; transition: border-color .2s, background .2s, transform .15s; }
+.im-review.imx .imx-tools .imx-state:hover { border-color: color-mix(in srgb, var(--accent, #3b82f6) 50%, var(--border)); }
+.im-review.imx .imx-tools .imx-state:active { transform: scale(.97); }
+.im-review.imx .imx-tools .imx-catf { flex: none; }
+
+/* ───── Escolher ficheiro (telemóvel) ───── */
+.imp-m { gap: 12px; }
+.imp-m .imp-drop { width: 100%; box-sizing: border-box; min-height: 150px; justify-content: center; padding: 26px 16px; border-radius: 24px; gap: 12px; -webkit-tap-highlight-color: transparent; }
+.imp-m .imp-drop b { font-size: 17px; }
+.imp-m .imp-drop:active:not(:disabled) { transform: scale(.98); }
+.imp-m .imp-src { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.imp-m .imp-src button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px solid var(--border); border-radius: 14px; background: var(--card-2); color: var(--text); font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer; transition: transform .15s, background .2s, border-color .2s; }
+.imp-m .imp-src button:active:not(:disabled) { transform: scale(.96); background: color-mix(in srgb, var(--accent, #3b82f6) 14%, var(--card-2)); border-color: var(--accent, #3b82f6); }
+.imp-m .imp-src button:disabled { opacity: .5; }
+.imp-m .imp-fmts { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; margin: 0; padding: 2px 0; }
+.imp-m .imp-fmts::-webkit-scrollbar { display: none; }
+.imp-m .imp-fmts em { flex: none; }
+.imp-m .imp-priv { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: 12.5px; color: var(--muted); }
+.imp-m .imp-how { align-self: center; display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--accent, #3b82f6); font: inherit; font-size: 13px; font-weight: 750; padding: 8px 14px; border-radius: 99px; cursor: pointer; transition: background .2s, transform .15s; }
+.imp-m .imp-how:active { transform: scale(.95); background: color-mix(in srgb, var(--accent, #3b82f6) 12%, transparent); }
+.imp-m .imp-how svg { transition: transform .3s; } .imp-m .imp-how.open svg { transform: rotate(180deg); }
+.imp-m .imp-tipswrap { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .35s cubic-bezier(.2, .8, .3, 1), opacity .3s; }
+.imp-m .imp-tipswrap.open { grid-template-rows: 1fr; opacity: 1; }
+.imp-m .imp-tipsin { overflow: hidden; min-height: 0; }
+.imp-m .imp-tipsin .im-tips { grid-template-columns: 1fr; padding: 0 !important; }
+.imp-m .imp-tipsin .im-tip { flex-direction: row; align-items: center; }
+.imp-m .imp-tipsin .im-tic { flex: none; }
+
+@media (max-width: 768px) {
+  /* ───── Revisão compacta ───── */
+  .im-review.imx.imx-m { height: calc(100dvh - 160px - env(safe-area-inset-bottom, 0px)); min-height: 320px; gap: 6px; }
+  .imx-m .imx-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .imx-m .imx-stat { flex-direction: row; align-items: center; gap: 5px; padding: 6px 7px; border-radius: 11px; min-width: 0; }
+  .imx-m .imx-stat > span { display: grid; flex: none; width: 20px; height: 20px; margin: 0; border-radius: 7px; }
+  .imx-m .imx-stat small { display: none; }
+  .imx-m .imx-stat b { margin: 0; min-width: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .imx-m .imx-bar { flex-wrap: nowrap; gap: 8px; }
+  .imx-m .imx-file { flex: 1 1 0; min-width: 0; gap: 6px; font-size: 12.5px; }
+  .imx-m .imx-file b { max-width: none; font-size: 12.5px; }
+  .imx-m .imx-acc { flex: 0 1 52%; min-width: 0; margin-left: 0; }
+  .imx-m .imx-bal { padding: 7px 10px; font-size: 12px; gap: 8px; }
+  /* barra de ferramentas: pesquisa em cima, duas pills lado a lado a 100% */
+  .im-review.imx.imx-m .imx-tools { gap: 6px; }
+  .im-review.imx.imx-m .imx-tools .imx-search { flex: 1 1 calc(100% - 40px); }
+  .im-review.imx.imx-m .imx-tools .imx-seg { flex: 1 1 54%; grid-template-columns: repeat(3, 1fr); }
+  .im-review.imx.imx-m .imx-tools .imx-seg button { padding: 0 4px; font-size: 12px; }
+  .im-review.imx.imx-m .imx-tools .imx-state { flex: 1 1 0; min-width: 0; }
+  .imx-m .imx-state select { width: 100%; padding: 0 24px 0 10px; font-size: 12px; text-overflow: ellipsis; }
+  .imx-m .imx-state svg { right: 8px; }
+  /* movimentos: 13px, mais baixos, categoria e tipo na mesma fila */
+  .imx-m .imx-list { gap: 5px; padding-bottom: 10px; }
+  .imx-m .imx-row:not(#\#) { grid-template-columns: 24px 32px minmax(0, 1fr) auto; grid-template-areas: "c d n a" "c d k y"; row-gap: 4px; column-gap: 7px; padding: 6px 8px; border-radius: 12px; contain-intrinsic-size: auto 64px; }
+  .imx-m .imx-row .imx-ck { width: 20px; height: 20px; border-radius: 7px; }
+  .imx-m .imx-day { padding: 2px 0; border-radius: 8px; } .imx-m .imx-day b { font-size: 13px; } .imx-m .imx-day small { font-size: 9px; }
+  .imx-m .imx-desc b { font-size: 13px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .imx-m .imx-amt { font-size: 13px; min-width: 0; }
+  .imx-m .imx-cat .fx-selectbtn, .imx-m .imx-cat .fx-input { padding: 4px 8px; font-size: 12px; border-radius: 9px; }
+  .imx-m .imx-invpill { padding: 4px 9px; font-size: 12px; border-radius: 9px; }
+  .imx-m .imx-type { padding: 3px 9px; font-size: 11px; }
+  .imx-m .imx-nm em, .imx-m .imx-tags em { font-size: 10px; padding: 1px 6px; }
+  /* rodapé compacto, preso em baixo, acima da barra do sistema */
+  .im-review.imx.imx-m > .imx-foot { flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px; margin-top: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px)); border-radius: 16px 16px 0 0; }
+  .imx-m .imx-foot-sum { flex: 1 1 0; min-width: 0; } .imx-m .imx-foot-sum b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .imx-m .imx-cancel { width: auto; padding: 9px 12px; font-size: 13px; border-radius: 12px; }
+  .imx-m .imx-go { width: auto; flex: 0 1 auto; padding: 9px 14px; font-size: 13px; border-radius: 12px; justify-content: center; white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { .imx-seg::before, .imp-m .imp-tipswrap, .imp-m .imp-how svg { transition: none !important; } }
+
+/* formatos: sem scroll, em linha que quebra se faltar espaço */
+.imp-m .imp-fmts { flex-wrap: wrap !important; overflow: visible !important; justify-content: center; gap: 6px; }
+.imp-m .imp-fmts em { padding: 3px 10px; font-size: 12px; }

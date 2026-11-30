@@ -7,7 +7,7 @@ import { ChallengesRow } from './Challenges';
 // Contas e Limites, organizados como no vídeo de referência, no estilo MyFuturePal.
 import { beforePayments, goalValueCents, joinDesc, payoff, planInfo, splitDesc } from '../core/debtPlan';
 import { AccountPlanBox, endText as planEnd, fill } from '../ui/AccountPlan';
-import { NewAccount, type AccountEdit } from './NewAccount';
+import { NewAccount, DplCard, type AccountEdit } from './NewAccount';
 import { addGoal } from '../core/finance';
 import { todayISO } from '../core/dates';
 import { NewGoal } from './NewGoal';
@@ -170,13 +170,12 @@ export function SimpleAccounts() {
         const accs = d?.accounts ?? [], net = accs.filter((a) => a.includeInNetWorth).reduce((x, a) => x + (a.type === 'debt' ? -Math.abs(balOf(a)) : balOf(a)), 0);
         return <section className="mv-card acc-netcard"><span className="acc-netic"><Ic d="M3 17l6-6 4 4 8-8M14 7h7v7" size={20} /></span><div><small>{L('Património líquido')}</small><b className={net < 0 ? 'fx-neg' : 'fx-pos'}><CountMoney cents={net} money={money} /></b><em>{L('O que tens nas contas menos o que deves.')}</em></div></section>;
       })()}
-      <div className="acc-seg-eq"><div className={'acc-seg four t-' + tab} role="tablist" style={{ ['--i' as string]: Math.max(0, TYPES.findIndex((x) => x.id === tab)) }}>
+      <div className={'acc-seg t-' + tab} role="tablist" style={{ ['--i' as string]: Math.max(0, TYPES.findIndex((x) => x.id === tab)) }}>
         <span className="acc-seg-pill" aria-hidden="true" />
         {TYPES.map((x) => {
           const n = (d?.accounts ?? []).filter((a) => inTab(a, x.id)).length;
           return <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} className={'t-' + x.id + (tab === x.id ? ' on' : '')} onClick={() => { markPeriodChange(); setTab(x.id); setForm(false); }}><span className="acc-seg-ic"><Ic d={TYPE_IC[x.id]} size={17} /></span>{x.label}{n > 0 && <em>{n}</em>}</button>;
         })}
-      </div>
       </div>
       {tab === 'savings' && list.length === 0 && <EmergencyNudge where="savings" onCreate={() => { setEfAuto(true); setForm(true); }} />}
       {(() => {
@@ -190,16 +189,14 @@ export function SimpleAccounts() {
           </button>
         );
         return (
-          <div className="gx-tiles-eq"><div className="gx-tiles even acc-tiles">
+          <div className="gx-tiles even acc-tiles">
             {tile('spending', TYPE_IC.spending, L('Gastos'), sumOf('spending'), sumOf('spending') < 0 ? 'fx-neg' : '', 0)}
             {tile('savings', TYPE_IC.savings, L('Poupança'), sumOf('savings'), sumOf('savings') > 0 ? 'fx-pos' : '', 1)}
-
             {tile('debt', TYPE_IC.debt, L('Dívidas'), -Math.abs(sumOf('debt')), sumOf('debt') !== 0 ? 'fx-neg' : '', 2)}
             <div className="gx-tile acc-tile acc-net" style={{ ['--i' as string]: 3 }} title={L('O que tens nas contas menos o que deves.')}>
               <span aria-hidden="true"><Ic d="M3 17l6-6 4 4 8-8M14 7h7v7" size={20} /></span>
               <div><small>{L('Património líquido')}</small><b className={net < 0 ? 'fx-neg' : 'fx-pos'}>{money(net)}</b>{out > 0 && <em>{out === 1 ? L('1 conta fora das contas') : fill(L('{n} contas fora das contas'), { n: String(out) })}</em>}</div>
             </div>
-          </div>
           </div>
         );
       })()}
@@ -375,11 +372,26 @@ export function SimpleLimits() {
         <BottomSheet title={L('Alterar limite')} onClose={() => { setEdit(null); setDelConfirm(false); missEdit.reset(); }}>
           <div className="acc-form">
             {missEdit.note}
-            <div className="lim-editcat"><CatIcon cat={c ?? {}} size={40} /><b>{c ? catLabel(t, c) : '—'}</b></div>
-            <AmountField value={editAmt} onChange={setEditAmt} currency={s.currency} label={L('Máximo por mês')} cls={missEdit.cls('amount')} />
-            <div className="tx-rows">
-              <SwitchRow icon={FI.date} cls={missEdit.cls('end')} label={editHas ? L('Até ao mês') : L('Tem data limite?')} sub={editHas ? undefined : L('Se não ativares, fica só para este mês')} on={editHas} onChange={setEditHas}><DatePicker value={editEnd ? editEnd + '-01' : ''} onChange={(v) => setEditEnd(v.slice(0, 7))} className="fx-input tx-val" /></SwitchRow>
-            </div>
+            {(() => {
+              const spent = spentIn(edit.categoryId), newC = Math.abs(parseMoneyToCents(editAmt) ?? 0), pctU = newC > 0 ? Math.min(100, Math.round((spent / newC) * 100)) : 0, over = newC > 0 && spent > newC;
+              const avg = avg3(edit.categoryId), cur0 = edit.limitCents;
+              const opts: Array<{ v: number; l: string }> = [];
+              const add = (v: number, l: string) => { if (v > 0 && !opts.some((o) => o.v === v)) opts.push({ v, l }); };
+              add(cur0, L('Atual')); add(round5(cur0 * 0.9), '−10%'); add(round5(cur0 * 1.1), '+10%'); if (avg > 0) add(round5(avg), L('Média 3 meses'));
+              return <>
+                <div className={'lim-hero' + (over ? ' over' : '')}>
+                  <div className="lim-hero-top"><CatIcon cat={c ?? {}} size={44} /><span className="lim-t"><small>{L('Limite de')}</small><b>{c ? catLabel(t, c) : '—'}</b></span><em>{over ? L('Ultrapassado') : L('Dentro do limite')}</em></div>
+                  <div className="lim-bar" aria-hidden="true"><i style={{ width: pctU + '%' }} /></div>
+                  <div className="lim-nums"><div className={over ? 'bad' : 'good'}><small>{L('Já gastaste')}</small><b>{money(spent)}</b></div><div className={newC <= 0 ? '' : over ? 'bad' : 'good'}><small>{over ? L('Acima do limite') : L('Ainda podes gastar')}</small><b>{newC > 0 ? money(Math.abs(newC - spent)) : '—'}</b></div></div>
+                </div>
+                <p className="hw-q lim-q">{L('Máximo por mês')}<small>{L('O valor que não queres passar nesta categoria.')}</small></p>
+                <AmountField bare value={editAmt} onChange={setEditAmt} currency={s.currency} cls={missEdit.cls('amount')} autoFocus />
+                {opts.length > 0 && <div className="lim-chips" role="group" aria-label={L('Valores sugeridos')}>{opts.map((o) => <button key={o.v} type="button" className={'lim-chip' + (newC === o.v ? ' on' : '')} onClick={() => setEditAmt((o.v / 100).toFixed(2).replace('.', ','))}><small>{o.l}</small>{money(o.v)}</button>)}</div>}
+              </>;
+            })()}
+            <div className="dpl k-goal"><DplCard i={0} ic={FI.date} title={editHas ? L('Até ao mês') : L('Tem data limite?')} sub={editHas ? L('O limite repete-se até este mês') : L('Se não ativares, fica só para este mês')} on={editHas} onToggle={setEditHas}>
+              <div className={'tx-rows' + missEdit.cls('end')}><div className="tx-row"><span><Ic d={FI.date} size={18} />{L('Último mês')}</span><DatePicker value={editEnd ? editEnd + '-01' : ''} onChange={(v) => setEditEnd(v.slice(0, 7))} className="fx-input tx-val" /></div></div>
+            </DplCard></div>
             <button type="button" className="tx-addbtn" onClick={saveEdit}>{L('Guardar')}</button>
             <button type="button" className="gx-rm lm-del" onClick={async () => {
               // 1.º toque pede confirmação no próprio botão (sem janelas do sistema); 2.º apaga todos os registos deste limite neste mês

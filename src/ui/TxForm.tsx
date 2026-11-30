@@ -8,7 +8,7 @@ import { useAuth } from '../auth/AuthContext';
 import { db } from '../db/app-db';
 import { stampNew } from '../db/database';
 import type { Account, Category, Group, RecurringFrequency } from '../db/database';
-import { accountBalanceCents as balOfAcc, addTransfer, defaultAccountId, ensureDefaultAccount, listAccounts, needsFirstAccount, salariesUntil } from '../core/accounts';
+import { accountBalanceCents as balOfAcc, addTransfer, defaultAccountId, ensureDefaultAccount, listAccounts, needsFirstAccount, salariesUntil, removeTransfer } from '../core/accounts';
 import { activeCategories, addRecurring, addTransaction, listGroups, materializeDueRecurrings, RECURRING_FREQUENCIES } from '../core/finance';
 import { todayISO } from '../core/dates';
 import { milestone } from '../core/onboarding';
@@ -33,7 +33,7 @@ import { RuleAsk } from './RuleAsk';
 
 /** Despesa sem conta (ex.: dinheiro em mão): conta nas estatísticas, mas não muda o saldo de nenhuma conta. */
 export const NO_ACCOUNT = 'none';
-export interface TxFormOptions { type: 'expense' | 'income'; amountCents?: number; accountId?: string; groupId?: string; toAccount?: string; description?: string; recurring?: boolean; currency?: string; language?: string; first?: boolean }
+export interface TxFormOptions { type: 'expense' | 'income'; amountCents?: number; accountId?: string; groupId?: string; toAccount?: string; description?: string; recurring?: boolean; currency?: string; language?: string; first?: boolean; editId?: string; editTransferId?: string; date?: string; categoryId?: string }
 interface FormData { accounts: Account[]; cats: Category[]; groups: Group[]; bals: Record<string, number> }
 
 const OPEN = 'wallet:tx-open', SAVED = 'wallet:tx-saved';
@@ -106,8 +106,8 @@ function TxForm({ o, d, onClose, onKind }: { o: TxFormOptions; d: FormData; onCl
   const [type, setType] = useState(o.type);
   const [amount, setAmount] = useState(o.amountCents ? centsToInput(o.amountCents, loadSettings().language) : '');
   const [description, setDescription] = useState(o.description ?? '');
-  const [date, setDate] = useState(todayISO());
-  const [categoryId, setCategoryIdRaw] = useState(''); // nada escolhido: a pessoa escolhe ("Escolher..."), como no rendimento
+  const [date, setDate] = useState(o.date ?? todayISO());
+  const [categoryId, setCategoryIdRaw] = useState(o.categoryId ?? ''); // nada escolhido: a pessoa escolhe ("Escolher..."), como no rendimento
   const autoCat = useRef(false); // a categoria veio de uma regra (muda se a descrição mudar; a escolha da pessoa nunca é substituída)
   const setCategoryId = (v: string) => { autoCat.current = false; setCategoryIdRaw(v); };
   useEffect(() => { if (categoryId && !autoCat.current) return; const c = ruleCategory(description, loadRules(), new Set(cats.filter((x) => (x.group === 'income') === (type === 'income')).map((x) => x.id))); if (c && c !== categoryId) { autoCat.current = true; setCategoryIdRaw(c); } }, [description]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -165,14 +165,22 @@ function TxForm({ o, d, onClose, onKind }: { o: TxFormOptions; d: FormData; onCl
           if (endDate && endDate < date) { setError(t('transactions.endBeforeStart')); return; }
           await addRecurring(db, { type: 'expense', categoryId: categoryId || '', description: description.trim() || L('Transferência'), amountCents: cents, currency: settings.currency, frequency: freq, nextDate: date, endDate: endDate || null, accountId, toAccountId: toAccount });
           await materializeDueRecurrings(db, todayISO());
+          if (o.editTransferId) await removeTransfer(db, o.editTransferId);
         } else {
           await addTransfer(db, { fromAccountId: accountId, toAccountId: toAccount, amountCents: cents, date, note: description.trim(), categoryId: null });
+          if (o.editTransferId) await removeTransfer(db, o.editTransferId); // editar: só depois de a nova existir, apaga a antiga
         }
         done();
       } catch (e) { setError(String(e)); }
       return;
     }
     try {
+      if (o.editId) { // editar um movimento já registado
+        await db.transactions.update(o.editId, { date, type, categoryId, description: description.trim(), amountCents: cents, accountId: accountId || undefined, groupId: groupId || undefined, updatedAt: new Date().toISOString() });
+        if (type === 'income') await syncSalaryTransactions(db).catch(() => {});
+        done();
+        return;
+      }
       if (recurring) {
         if (endDate && endDate < date) { setError(t('transactions.endBeforeStart')); return; }
         // A recorrente gera a 1.ª ocorrência (se a data já chegou) e as seguintes quando vencerem.
@@ -205,7 +213,7 @@ function TxForm({ o, d, onClose, onKind }: { o: TxFormOptions; d: FormData; onCl
   });
 
   return (
-      <Sheet open onClose={onClose} title={toAccount ? L('Transferência') : t('transactions.addTransaction')}
+      <Sheet open onClose={onClose} title={o.editId ? L('Editar movimento') : o.editTransferId ? L('Editar transferência') : toAccount ? L('Transferência') : t('transactions.addTransaction')}
         footer={SIMPLE_UI && isMobile
           ? <><button type="button" className="tx-addbtn" onClick={submit}>{toAccount ? L('Transferir') : type === 'expense' ? L('Adicionar despesa') : L('Adicionar rendimento')}</button><CalculatorButton value={amount} lang={settings.language} onUse={setAmount} /></>
           : <><span style={{ flex: 1 }} /><button type="button" className="fx-btn" onClick={onClose}>{t('common.cancel')}</button><button type="button" className="fx-btn primary" onClick={submit}>{t('common.add')}</button><CalculatorButton value={amount} lang={settings.language} onUse={setAmount} /></>}>

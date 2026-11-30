@@ -22,6 +22,7 @@ import { db } from '../db/app-db';
 import { exportBackup, importBackup, type BackupData } from '../core/backup';
 import { AiSettings } from './AiSettings';
 import { ImportStatement } from './ImportStatement';
+import { LoginGate } from '../ui/LoginLock';
 import { DangerZone } from './DangerZone';
 import { loadAiConfig, isConfigured, getPreset } from '../core/ai';
 import { todayISO } from '../core/dates';
@@ -326,7 +327,9 @@ export function Settings() {
           <button type="button" className="cur-cancel" onClick={() => setCurAsk(null)}>{fill(L('Ficar com {c}'), { c: settings.currency })}</button>
         </section></div>, document.body)}
       <Sheet open={importOpen} onClose={() => setImportOpen(false)} title={t('importer.title')} wide>
-        <ImportStatement />
+        <LoginGate back={false} icon="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 18v-6M9 15l3 3 3-3" title={L('Entra para importar extratos')} text={L('Ler extratos e documentos usa a tua conta, para os teus movimentos entrarem certos em todos os aparelhos.')} perks={[L('Demora menos de um minuto'), L('Os teus dados ficam como estão')]}>
+          <ImportStatement />
+        </LoginGate>
       </Sheet>
       <Sheet open={aiOpen} onClose={() => { setAiOpen(false); if (params.get('ai')) setParams({}, { replace: true }); }} title={t('ai.rowTitle')} wide>
         <AiSettings onSaved={(c) => { setAi(c); }} />

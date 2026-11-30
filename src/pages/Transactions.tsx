@@ -1,4 +1,7 @@
 import { AddTile } from '../ui/EmptyState';
+import { createPortal } from 'react-dom';
+import { DatePicker } from '../ui/DatePicker';
+import { centsToInput } from '../core/moneyInput';
 import type { Goal } from '../db/database';
 import { openImport } from '../ui/ImportHost';
 import { CountMoney } from '../ui/CountMoney';
@@ -101,11 +104,11 @@ export function Transactions() {
   }, [transfers, range.from, range.to, active, kind, filterCat, filterText, accounts, onlyAcc]);
 
   const byDay = useMemo(() => {
-    const m = new Map<string, { txs: Transaction[]; trs: Transfer[]; gls: Array<{ key: string; name: string; cents: number; acc?: string; note?: string }> }>();
+    const m = new Map<string, { txs: Transaction[]; trs: Transfer[]; gls: Array<{ key: string; name: string; cents: number; acc?: string; note?: string; goalId: string; idx: number; date: string }> }>();
     const get = (d: string) => m.get(d) ?? m.set(d, { txs: [], trs: [], gls: [] }).get(d)!;
     for (const x of visible) get(x.date).txs.push(x);
     for (const tr of visibleTransfers) get(tr.date).trs.push(tr);
-    if (!onlyAcc && !filterCat && kind !== 'income' && !filterText.trim()) for (const g of goalsL) (g.contributions ?? []).forEach((c, i) => { if (c.date >= range.from && c.date <= range.to && (active === ALL_ACCOUNTS || (c.accountId ?? g.accountIds?.[0]) === active)) get(c.date).gls.push({ key: g.id + i, name: g.name, cents: c.cents, acc: c.accountId ?? g.accountIds?.[0], note: c.note }); });
+    if (!onlyAcc && !filterCat && kind !== 'income' && !filterText.trim()) for (const g of goalsL) (g.contributions ?? []).forEach((c, i) => { if (c.date >= range.from && c.date <= range.to && (active === ALL_ACCOUNTS || (c.accountId ?? g.accountIds?.[0]) === active)) get(c.date).gls.push({ key: g.id + i, name: g.name, cents: c.cents, acc: c.accountId ?? g.accountIds?.[0], note: c.note, goalId: g.id, idx: i, date: c.date }); });
     return [...m.entries()].sort((a, b) => b[0].localeCompare(a[0]));
   }, [visible, visibleTransfers, goalsL, range.from, range.to, active, kind, onlyAcc, filterCat, filterText]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -135,7 +138,9 @@ export function Transactions() {
   const remove = async (id: string) => { await softDelete(db, 'transactions', id); await refresh(); };
   const dayLabel = (d: string) => new Intl.DateTimeFormat(settings.language, { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(d + 'T12:00:00'));
 
+  const [cedit, setCedit] = useState<{ goalId: string; idx: number; cents: number; date: string; name: string } | null>(null);
   const [openRow, setOpenRow] = useState<string | null>(null);
+  const [editMode, setEditMode] = useState(false); // telemóvel: mostra lápis/lixo nas linhas
   // Nº de transações do período anterior (mês ou ano), para a comparação em %
   const [prevCount, setPrevCount] = useState<number | null>(null);
   const [ready, setReady] = useState(false); // só mostra a página quando os dados chegam (sem números a 0 que depois saltam)
@@ -152,6 +157,7 @@ export function Transactions() {
 
   return (
     <div className={'fx-page' + (simple ? ' tx-simple' : '') + (shown ? ' pg-ready' : ' pg-wait')}>
+      {cedit && <ContribEdit c={cedit} money={money} onClose={() => setCedit(null)} onSaved={() => { setCedit(null); refresh().catch(() => {}); }} />}
       {simple && (
         <div className="txs-new mv sh">
           {/* Transações (telemóvel): só a lista completa, com filtros simples */}
@@ -221,8 +227,8 @@ export function Transactions() {
               </div>
             </>);
           })()}
-          <section className="mv-card">
-            <div className="mv-card-head"><h2>{t('txs.list')}</h2></div>
+          <section className={'mv-card' + (editMode ? ' txs-editing' : '')}>
+            <div className="mv-card-head"><h2>{t('txs.list')}</h2><button type="button" className={'txs-editmode' + (editMode ? ' on' : '')} aria-pressed={editMode} aria-label={L('Editar movimentos')} onClick={() => setEditMode(!editMode)}><Ic d={editMode ? 'M20 6 9 17l-5-5' : 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4'} size={16} /></button></div>
             {byDay.length === 0 && <EmptyHero icon="M4 7h13l-3-3M20 17H7l3 3" title={t('txs.empty_' + period)} text={t('txs.emptyText')} examples={[t('txs.ex1'), t('txs.ex2'), t('txs.ex3')]} />}
             {onlyAcc && <button type="button" className="txs-daychip txs-accchip" onClick={() => setOnlyAcc(null)}>{L('Só')}: {nameOf(onlyAcc)} ✕</button>}
             {dayOnly && <button type="button" className="txs-daychip" onClick={() => setDayOnly(null)}>{t('txs.onlyDay', { day: new Date(dayOnly).toLocaleDateString(settings.language, { day: 'numeric', month: 'long' }) })}</button>}
@@ -239,23 +245,26 @@ export function Transactions() {
                       <b className={x.type === 'income' ? 'fx-pos' : 'fx-neg'}>{x.type === 'income' ? '+' : '−'}{money(x.amountCents)}</b>
                     </button>
                     {isPendingTx(db, x.id) && <button type="button" className="txs-pconf" onClick={() => { confirmPending(db, x.id); window.dispatchEvent(new Event(NOTES_EVENT)); refresh().catch(() => {}); }}><Ic d="M20 6 9 17l-5-5" size={13} />{L('Já paguei')}</button>}
+                    {!x.transferId && <button type="button" className="gl-x txs-del txs-edit" onClick={() => { if (x.id.startsWith('sal-')) { window.location.hash = '#/salarios'; return; } openTxForm({ type: x.type, editId: x.id, amountCents: x.amountCents, description: x.description, date: x.date, categoryId: x.categoryId, accountId: x.accountId, groupId: x.groupId ?? undefined }); setOpenRow(null); }} aria-label={L('Editar')}><Ic d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" size={16} /></button>}
                     <button type="button" className="gl-x gl-trash txs-del" onClick={async () => { if (await appConfirm(L('Apagar este movimento?'))) { remove(x.id); setOpenRow(null); } }} aria-label={L('Apagar')}><Ic d={ICON.trash2} size={16} /></button>
                   </div>
                 ); })}
                 {g.gls.map((x) => (
-                  <div key={x.key} className="sh-tx txs-goal">
+                  <div key={x.key} className="sh-tx txs-goal txs-line">
                     <span className="txs-tric goal"><Ic d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zM12 13a1 1 0 1 1 0-2 1 1 0 0 1 0 2z" size={17} /></span>
                     <span className="sh-tx-main"><b>{x.note || (x.cents >= 0 ? fill(L('Reservado para a meta {n}'), { n: x.name }) : fill(L('Tirado da meta {n}'), { n: x.name }))}</b><small>{L('Meta')} · {x.name}{x.acc ? ' · ' + nameOf(x.acc) : ''}</small></span>
                     <b className="txs-goalv">{x.cents >= 0 ? '' : '−'}{money(Math.abs(x.cents))}</b>
+                    <button type="button" className="gl-x txs-del txs-edit" onClick={() => setCedit({ goalId: x.goalId, idx: x.idx, cents: x.cents, date: x.date, name: x.name })} aria-label={L('Editar')}><Ic d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" size={16} /></button>
                   </div>
                 ))}
                 {g.trs.map((tr) => (
                   <div key={tr.id} className={'sh-tx txs-tr gl-tx' + (openRow === 'tr' + tr.id ? ' show' : '')}>
                     <button type="button" className="sh-tx-link" onClick={() => setOpenRow(openRow === 'tr' + tr.id ? null : 'tr' + tr.id)}>
                       <span className="txs-tric"><Ic d="M4 7h13l-3-3M20 17H7l3 3" size={17} /></span>
-                      <span className="sh-tx-main"><b>{tr.note || (() => { const to = accounts.find((a) => a.id === tr.toAccountId); return to?.type === 'debt' ? fill(L('Pagamento da dívida {n}'), { n: to.name }) : to?.type === 'savings' ? fill(L('Para a poupança {n}'), { n: to.name }) : L('Transferência'); })()}</b><small>{fill(L('{a} → {b}'), { a: nameOf(tr.fromAccountId), b: nameOf(tr.toAccountId) })}{(() => { const to = accounts.find((a) => a.id === tr.toAccountId); return to?.type === 'debt' ? ' · ' + L('Dívidas') : to?.type === 'savings' ? ' · ' + L('Poupança') : ''; })()}</small></span>
+                      <span className="sh-tx-main"><b className="txs-route">{nameOf(tr.fromAccountId)}<Ic d="M5 12h14M13 6l6 6-6 6" size={14} />{nameOf(tr.toAccountId)}</b><small>{(() => { const to = accounts.find((a) => a.id === tr.toAccountId); return (to?.type === 'debt' ? fill(L('Pagamento da dívida {n}'), { n: to.name }) : to?.type === 'savings' ? fill(L('Transferência para a poupança {n}'), { n: to.name }) : L('Transferência entre contas')) + (tr.note ? ' · ' + tr.note : ''); })()}</small></span>
                     </button>
                     <b className={accounts.find((a) => a.id === tr.toAccountId)?.type === 'debt' ? 'fx-neg' : 'txs-move'}>−{money(tr.amountCents)}</b>
+                    <button type="button" className="gl-x txs-del txs-edit" onClick={() => { openTxForm({ type: 'expense', toAccount: tr.toAccountId, accountId: tr.fromAccountId, amountCents: tr.amountCents, description: tr.note, date: tr.date, editTransferId: tr.id }); setOpenRow(null); }} aria-label={L('Editar')}><Ic d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" size={16} /></button>
                     <button type="button" className="gl-x gl-trash txs-del" onClick={async () => { if (await appConfirm(L('Apagar esta transferência?'))) { removeTr(tr.id); setOpenRow(null); } }} aria-label={L('Apagar')}><Ic d={ICON.trash2} size={16} /></button>
                   </div>
                 ))}
@@ -312,6 +321,7 @@ export function Transactions() {
                         {c ? <CatIcon cat={c} size={36} /> : <div className="fx-avatar" style={{ background: color, color: '#fff' }}>?</div>}
                         <div className="fx-item-main"><b>{x.description || (c ? catLabel(t, c) : '')}</b><span>{c ? catLabel(t, c) : ''}{x.groupId ? ' · ' + (groups.find((g) => g.id === x.groupId)?.name ?? '') : ''}</span></div>
                         <span className={'fx-num ' + (x.type === 'income' ? 'fx-pos' : '')}>{x.type === 'income' ? '+' : '−'}{money(x.amountCents, x.currency)}</span>
+                        {!x.transferId && <button type="button" className="fx-round sm" onClick={() => x.id.startsWith('sal-') ? (window.location.hash = '#/salarios') : openTxForm({ type: x.type, editId: x.id, amountCents: x.amountCents, description: x.description, date: x.date, categoryId: x.categoryId, accountId: x.accountId, groupId: x.groupId ?? undefined })} aria-label={L('Editar')}><Ic d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" size={15} /></button>}
                         <button type="button" className="fx-round sm" onClick={() => remove(x.id)} aria-label={t('common.delete')}><Ic d={ICON.trash} size={15} /></button>
                       </div>
                     );
@@ -339,4 +349,29 @@ export function Transactions() {
 
     </div>
   );
+}
+
+/** Editar uma reserva de dinheiro para uma meta (valor e data). */
+function ContribEdit({ c, money, onClose, onSaved }: { c: { goalId: string; idx: number; cents: number; date: string; name: string }; money: (n: number) => string; onClose: () => void; onSaved: () => void }) {
+  const sign = c.cents < 0 ? -1 : 1;
+  const [val, setVal] = useState(centsToInput(Math.abs(c.cents), loadSettings().language)), [date, setDate] = useState(c.date), [err, setErr] = useState('');
+  const save = async () => {
+    const abs = parseMoneyToCents(val);
+    if (abs === null || abs <= 0) { setErr(L('Escreve um valor maior que zero.')); return; }
+    const g = await db.goals.get(c.goalId), entry = g?.contributions?.[c.idx];
+    if (!g || !entry) { onClose(); return; }
+    const next = (g.contributions ?? []).map((x, i) => (i === c.idx ? { ...x, cents: sign * abs, date } : x));
+    await db.goals.update(g.id, { contributions: next, currentCents: Math.max(0, g.currentCents + (sign * abs - entry.cents)), updatedAt: new Date().toISOString() });
+    onSaved();
+  };
+  return createPortal(<div className="spi-back nsv-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <section className="spi-card nsv-card" role="dialog" aria-modal="true" aria-label={L('Editar reserva')}>
+      <span className="nsv-ic" aria-hidden="true"><Ic d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" size={26} /></span>
+      <h2>{L('Editar reserva da meta')}</h2>
+      <p>{c.name} · {money(Math.abs(c.cents))}</p>
+      <input className="tx-amt" inputMode="decimal" autoFocus value={val} onChange={(e) => setVal(moneyIn(e.target.value))} aria-label={L('Valor')} />
+      <div className="tx-rows"><div className="tx-row"><span>{L('Data')}</span><DatePicker value={date} onChange={setDate} /></div></div>
+      {err && <p className="nsv-sub">{err}</p>}
+      <div className="nsv-acts"><button type="button" className="gl-act" onClick={onClose}>{L('Cancelar')}</button><button type="button" className="gl-act ok" onClick={save}><Ic d="M20 6 9 17l-5-5" size={16} />{L('Guardar')}</button></div>
+    </section></div>, document.body);
 }

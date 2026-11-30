@@ -41,7 +41,7 @@ describe('tables (CSV / Excel)', () => {
     const det = detectColumns(rows)!;
     expect(det.header).toBe(3);
     expect(det.map).toMatchObject({ date: 0, description: 2, debit: 3, credit: 4 });
-    expect(rowsFromTable(rows, det.map, det.header)).toEqual([
+    expect(rowsFromTable(rows, det.map, det.header).map(({ balanceCents: _b, ...r }) => r)).toEqual([
       { date: '2026-11-03', description: 'COMPRA CONTINENTE LISBOA', amountCents: 4520, type: 'expense' },
       { date: '2026-11-05', description: 'TRF SALARIO EMPRESA', amountCents: 125000, type: 'income' },
     ]);
@@ -59,7 +59,7 @@ describe('own spreadsheets (e.g. the Wallet Excel "Registo")', () => {
     const rows = [['REGISTO DE DESPESAS'], ['instruções'], ['DATA', 'CATEGORIA', 'DESCRIÇÃO', 'VALOR (€)'], [new Date(2025, 10, 2), 'Renda', 'Renda', 200], [new Date(2025, 10, 3), 'Carro', 'Via Verde', 1.4]];
     const det = detectColumns(rows)!;
     expect(det.map).toMatchObject({ date: 0, category: 1, description: 2, amount: 3 });
-    expect(rowsFromTable(rows, det.map, det.header)[0]).toEqual({ date: '2025-11-02', description: 'Renda', amountCents: 20000, type: 'income', category: 'Renda', signed: false });
+    expect((({ balanceCents: _b, ...r }) => r)(rowsFromTable(rows, det.map, det.header)[0])).toEqual({ date: '2025-11-02', description: 'Renda', amountCents: 20000, type: 'income', category: 'Renda', signed: false });
   });
 });
 
@@ -85,7 +85,7 @@ describe('PDF text lines', () => {
       '05/11/2026  05/11/2026  TRF SALARIO EMPRESA   1.250,00   2.250,00',
       'Saldo final 2.250,00',
     ].join('\n');
-    expect(rowsFromText(text)).toEqual([
+    expect(rowsFromText(text).map(({ balanceCents: _b, ...r }) => r)).toEqual([
       { date: '2026-11-03', description: 'COMPRA CONTINENTE LISBOA', amountCents: 4520, type: 'expense' },
       { date: '2026-11-05', description: 'TRF SALARIO EMPRESA', amountCents: 125000, type: 'income' },
     ]);
@@ -100,7 +100,7 @@ describe('PDF text lines', () => {
       '06.11  06.11  PAGAMENTO EDP  41,30  985,60',
       'Página 1 de 1   Extrato de Novembro 2026',
     ].join('\n');
-    expect(rowsFromText(text)).toEqual([
+    expect(rowsFromText(text).map(({ balanceCents: _b, ...r }) => r)).toEqual([
       { date: '2026-11-03', description: 'COMPRA PINGO DOCE', amountCents: 2310, type: 'expense' },
       { date: '2026-11-04', description: 'TRF DE JOAO SILVA', amountCents: 5000, type: 'income' },
       { date: '2026-11-06', description: 'PAGAMENTO EDP', amountCents: 4130, type: 'expense' },
@@ -114,7 +114,7 @@ describe('PDF text lines', () => {
       '08 NOV  REEMBOLSO SEGURO  30,00 C  512,99',
       '07 nov  LIDL LISBOA  15,00  482,99',
     ].join('\n');
-    expect(rowsFromText(text)).toEqual([
+    expect(rowsFromText(text).map(({ balanceCents: _b, ...r }) => r)).toEqual([
       { date: '2026-11-10', description: 'NETFLIX.COM', amountCents: 1299, type: 'expense' },
       { date: '2026-11-08', description: 'REEMBOLSO SEGURO', amountCents: 3000, type: 'income' },
       { date: '2026-11-07', description: 'LIDL LISBOA', amountCents: 1500, type: 'expense' },
@@ -129,7 +129,7 @@ describe('PDF text lines', () => {
       '14/11/2026  ORDENADO NOVEMBRO  1.500,00 €',
       'EMPRESA LDA',
     ].join('\n');
-    expect(rowsFromText(text)).toEqual([
+    expect(rowsFromText(text).map(({ balanceCents: _b, ...r }) => r)).toEqual([
       { date: '2026-11-12', description: 'COMPRA CARTAO 1234 CONTINENTE MODELO', amountCents: 1840, type: 'expense' },
       { date: '2026-11-13', description: 'UBER TRIP HELP.UBER.COM', amountCents: 725, type: 'expense' },
       { date: '2026-11-14', description: 'ORDENADO NOVEMBRO EMPRESA LDA', amountCents: 150000, type: 'income' },
@@ -210,5 +210,33 @@ describe('rowsFromText: extrato Revolut (datas "Apr 20, 2026", € à frente)', 
       ['2026-04-21', 'expense', 263, 'Supermercado Exemplo'],
       ['2026-05-02', 'expense', 1000, 'Cafe Exemplo'],
     ]);
+  });
+});
+
+import { detectInvestmentRows, investmentName } from './statementImport';
+describe('investimentos', () => {
+  it('deteta plataformas de investimento', () => {
+    const set = detectInvestmentRows([{ description: 'Transf. Trading 212' }, { description: 'Continente Lisboa' }, { description: 'DEGIRO deposit' }]);
+    expect([...set]).toEqual([0, 2]);
+    expect(investmentName('PAGAMENTO TRADING212 UK')).toBe('Trading 212');
+  });
+});
+
+import { reconcileStatement } from './statementImport';
+describe('saldo do extrato', () => {
+  it('sem quebras: saldo final do último movimento', () => {
+    const r = reconcileStatement([
+      { amountCents: 1000, type: 'expense', balanceCents: 9000 },
+      { amountCents: 500, type: 'income', balanceCents: 9500 },
+    ]);
+    expect(r).toEqual({ final: 9500, missingCents: 0, breaks: 0 });
+  });
+  it('com movimentos em falta: deteta a quebra', () => {
+    const r = reconcileStatement([
+      { amountCents: 1000, type: 'expense', balanceCents: 9000 },
+      { amountCents: 500, type: 'expense', balanceCents: 7000 },
+    ]);
+    expect(r.breaks).toBe(1);
+    expect(r.missingCents).toBe(1500);
   });
 });
