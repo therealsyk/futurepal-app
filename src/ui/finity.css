@@ -255,6 +255,30 @@ body {
 .fx-kpi-value > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx-kpi-sub { font-size: 12px; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx-chip { font-size: 12px; font-weight: 650; padding: 3px 8px; border-radius: 99px; flex: none; background: var(--card-2); color: var(--text); }
+
+/* Contas: barra de abas em 3 colunas iguais a ocupar a largura total (só esta página) */
+.fx-seg-eq .fx-seg { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
+.fx-seg-eq .fx-seg button { flex: none; width: 100%; text-align: center; padding: 10px 0; }
+
+/* Contas: 4 cartões de resumo em 4 colunas uniformes, mesma altura, ocupam 100% da largura (só esta página) */
+.fx-kpis-eq { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.fx-kpis-eq .fx-kpi { display: flex; flex-direction: column; height: 100%; padding: 16px 18px; }
+.fx-kpis-eq .fx-kpi-row { align-items: flex-start; flex-direction: column; gap: 10px; }
+.fx-kpis-eq .fx-kpi-row > div { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; }
+.fx-kpis-eq .fx-kpi-value { flex-direction: column; align-items: flex-start; gap: 2px; }
+.fx-kpis-eq .fx-kpi { align-items: stretch; }
+
+/* Nova poupança > passo transferência: cartões escuros arredondados com borda sutil */
+.xfer-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 16px; background: var(--card-2); border: 1px solid var(--border); }
+.xfer-card .tx-row { border-bottom: 0; padding: 0; min-height: auto; }
+.xfer-card .tx-row > span { font-size: 15px; font-weight: 600; color: var(--text); }
+.xfer-card .tx-row .acc-lbl small { color: var(--muted); }
+/* Valor solto sobre o fundo escuro (sem caixa nem borda): número grande + badge EUR */
+.xfer-amt { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.xfer-amt .tx-val { width: auto; min-width: 0; background: transparent; border: 0; color: var(--text); font-size: 34px; font-weight: 700; letter-spacing: -0.02em; padding: 0; outline: none; }
+.xfer-amt .tx-val::placeholder { color: var(--muted); opacity: .6; }
+.xfer-amt .fx-input { width: auto; min-width: 0; background: transparent; border: 0; color: var(--text); font-size: 34px; font-weight: 700; letter-spacing: -0.02em; padding: 0; outline: none; box-shadow: none; }
+.xfer-amt .fx-input:focus { border-color: transparent; box-shadow: none; }
 .fx-chip.good { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
 .fx-chip.bad { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--red); }
 

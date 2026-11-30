@@ -253,13 +253,15 @@ export function PlanningPage() {
       <header className="mv-head"><h1 className="sh-title">{L('Planeamento')}</h1></header>
       <div className="pl3-top">
         <div className="pl3-topcol">
-        {view === 'month' ? <span className="pl3-month"><span className="pl3-mcal"><Ic d="M5 5h14v15H5zM5 10h14M8 3v4M16 3v4" size={18} /></span><span className="pl3-mtx"><small>{L('A planear o próximo mês')}</small><b>{monthName.charAt(0).toUpperCase() + monthName.slice(1)}</b></span></span> : <span className="pl3-month"><span className="pl3-mcal"><Ic d={view === 'day' ? 'M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z' : 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4M8 14h8'} size={18} /></span><span className="pl3-mtx"><small>{view === 'day' ? L('A planear hoje') : L('A planear esta semana')}</small><b>{planLabel(view)}</b></span></span>}
-        <div className="sh-seg pf-seg pl3-view" role="tablist" aria-label={L('Planeamento')}>
-          {([['month', L('Mês'), 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4'], ['week', L('Semana'), 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4M8 14h8']] as const).map(([k, l, ic]) =>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+            {view === 'month' ? <span className="pl3-month"><span className="pl3-mcal"><Ic d="M5 5h14v15H5zM5 10h14M8 3v4M16 3v4" size={18} /></span><span className="pl3-mtx"><small>{L('A planear o próximo mês')}</small><b>{monthName.charAt(0).toUpperCase() + monthName.slice(1)}</b></span></span> : <span className="pl3-month"><span className="pl3-mcal"><Ic d={view === 'day' ? 'M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z' : 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4M8 14h8'} size={18} /></span><span className="pl3-mtx"><small>{view === 'day' ? L('A planear hoje') : L('A planear esta semana')}</small><b>{planLabel(view)}</b></span></span>}
+            {view === 'month' && (!mob || !(r && r.enough)) && togEl}
+          </div>
+          <div className="sh-seg pf-seg pl3-view" role="tablist" aria-label={L('Planeamento')}>
+            {([['month', L('Mês'), 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4'], ['week', L('Semana'), 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4M8 14h8']] as const).map(([k, l, ic]) =>
             <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => setView(k)}><Ic d={ic} size={15} />{l}</button>)}
+          </div>
         </div>
-        </div>
-        {view === 'month' && (!mob || !(r && r.enough)) && togEl}
       </div>
       {view !== 'month' && <PlanDayWeek view={view} />}
       {view === 'month' && <>
@@ -480,7 +482,7 @@ function CutSheet({ pct, r, cats, money, onClose }: { pct: number; r: { daily: n
 }
 
 /** Ainda sem dados para planear: o que fazer, passo a passo (cada passo leva ao sítio certo). */
-function NotEnough({ steps }: { steps: { income: boolean; spend: boolean; recurring: boolean; goal: boolean } }) {
+export function NotEnough({ steps }: { steps: { income: boolean; spend: boolean; recurring: boolean; goal: boolean } }) {
   const list: Array<[boolean, string, string, string, string]> = [
     [steps.income, 'M3 7h18v12H3zM3 11h18M7 15h3', L('Regista o teu salário'), L('Diz quanto recebes por mês. É a base de todo o plano.'), '/salarios'],
     [steps.spend, 'M12 5v14M5 12l7 7 7-7', L('Adiciona as tuas despesas'), L('Regista o que gastas (ou importa um extrato do banco) durante algumas semanas.'), '/transacoes?nova=1'],

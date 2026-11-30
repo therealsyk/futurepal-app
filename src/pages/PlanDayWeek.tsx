@@ -22,6 +22,7 @@ import { CatIcon, catLabel, Ic } from '../ui/fx';
 import { openTxForm } from '../ui/TxForm';
 import { L } from '../i18n/phrases';
 import { fill } from '../ui/AccountPlan';
+import { NotEnough } from './Planning';
 
 export interface SpendInfo {
   perDay: number; spentToday: number; leftToday: number; free: number; days: number; until: string; byIncome: boolean;

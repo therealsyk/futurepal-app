@@ -365,7 +365,7 @@
 .pef-ef { display: flex; flex-direction: column; gap: 2px; }
 .pef-go:disabled { opacity: .85; cursor: default; }
 .pef-nudge { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 14px; margin: 4px 0 14px; padding: 14px 16px; border-radius: 20px; background: linear-gradient(120deg, color-mix(in srgb, var(--tone) 13%, var(--card)), var(--card) 70%); border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--border)); transition: transform .2s, border-color .2s; animation: dbx-in .4s ease both; --tone: var(--amber, #ffb02e); }
-.pef-nudge.ok { --tone: var(--pos, #5ee0a0); } .pef-nudge.low { --tone: var(--red, #ff5d6c); }
+.pef-nudge.ok { --tone: var(--pos, #5ee0a0); } .pef-nudge.low { --tone: var(--amber, #ffb02e); }
 .pef-nudge:hover { transform: translateY(-2px); border-color: var(--tone); }
 .pef-nudge .emo { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; font-size: 26px; background: color-mix(in srgb, var(--tone) 16%, transparent); animation: dbx-emo .6s cubic-bezier(.3, 1.8, .5, 1) both .2s; }
 .pef-nudge .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; } .pef-nudge .t b { font-size: 14.5px; } .pef-nudge .t small { color: var(--muted); font-size: 12.5px; line-height: 1.45; }

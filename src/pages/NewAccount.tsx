@@ -74,8 +74,7 @@ function DebtKindSelect({ value, onChange }: { value: string; onChange: (id: str
   </>;
 }
 
-export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone, edit, preset, presetMonthly, emergency, efAuto, onKind }: {
-  onKind?: (k: 'spending' | 'savings' | 'debt' | 'emergency') => void; // trocar para/de fundo de emergência (a página volta a abrir a janela no tipo certo)
+export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone, edit, preset, presetMonthly, emergency, efAuto }: {
   efAuto?: boolean; // veio da sugestão: tudo preenchido com o sugerido, salta as perguntas
   emergency?: boolean; // conta de fundo de emergência: poupança com o planeador do fundo (quanto precisas, meses de proteção, em quanto tempo)
   presetMonthly?: string; // cêntimos sugeridos pelo Planeamento ('0' = pausar a poupança automática)
@@ -208,7 +207,13 @@ export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone,
     } finally { setBusy(false); }
   };
 
-  const numIn = (v: string, set: (v: string) => void, hint: string, isMoney = true) => <input className="tx-val" inputMode="decimal" value={v} placeholder={hint} onChange={(x) => set(isMoney ? moneyIn(x.target.value) : digits(x.target.value))} />;
+  const numIn = (v: string, set: (v: string) => void, hint: string, isMoney = true) => (
+    <div className="num-in" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      {isMoney && <span className="num-sym">{cur}</span>}
+      <input className="tx-val" inputMode="decimal" value={v} placeholder={hint} onChange={(x) => set(isMoney ? moneyIn(x.target.value) : digits(x.target.value))} />
+      {!isMoney && <span className="num-sym">%</span>}
+    </div>
+  );
   const src2 = accounts.find((a) => a.id === src);
   const est = !debt && hasMonthly && m > 0 && (hasTarget || !!endISO) && goalCents > start ? (() => {
     const n = Math.ceil((goalCents - start) / m), dt = new Date(now.getFullYear(), now.getMonth() + n, 1);
@@ -280,6 +285,7 @@ export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone,
       {efEss && efEss.essential > 0 && <button type="button" className={'efw-ess' + (efOpenG ? ' open' : '')} onClick={() => setEfOpenG(!efOpenG)} aria-expanded={efOpenG}><span>{L('As tuas despesas essenciais')}<small>{efOpenG ? L('Toca para esconder') : L('Toca para ver o que conta')}</small></span><b>{money(efEss.essential)}<i>/{L('mês')}</i></b><Ic d="M6 9l6 6 6-6" size={15} /></button>}
       {efOpenG && efEss && <div className="nac-efgroups">{efEss.groups.map((g, i) => <span key={g.label} style={{ '--i': i } as CSSProperties}><em>{g.emoji}</em>{L(g.label)}<b>{money(g.cents)}</b></span>)}<small>{L('Média dos últimos 3 meses')}</small></div>}
       <div className="efw-cards">
+        {(!efEss || efEss.essential <= 0) && <button type="button" className="efw-card main" onClick={() => { setEfM(3); setEfIn(12); setEfApply(true); setEfStep('form'); }}><span className="ic">✨</span><span><b>{L('Definir eu o objetivo')}</b><small>{L('Ainda não há despesas suficientes para calcular — escreve tu quanto queres juntar no passo seguinte.')}</small></span><Ic d="M9 6l6 6-6 6" size={16} /></button>}
         {efEss && efEss.essential > 0 && <button type="button" className="efw-card main" onClick={() => { setEfM(3); setEfIn(12); setEfApply(true); setEfStep('form'); }}><span className="ic">✨</span><span><b>{L('Usar o que a app sugere')}</b><span className="efw-chips"><i><small>{L('Objetivo')}</small><b>{money(efTgt(3))}</b></i><i><small>{L('Por mês')}</small><b>{money(efPer(3, 12))}</b></i><i><small>{L('Durante')}</small><b>12 {L('meses')}</b></i></span><small>{L('3 meses de proteção, o mais comum.')}</small></span><Ic d="M9 6l6 6-6 6" size={16} /></button>}
         {efEss && efEss.essential > 0 && <button type="button" className="efw-card" onClick={() => setEfStep('months')}><span className="ic">🎯</span><span><b>{L('Escolher eu, passo a passo')}</b><small>{L('Dizes quantos meses de proteção queres e em quanto tempo.')}</small></span><Ic d="M9 6l6 6-6 6" size={16} /></button>}
       </div>
@@ -391,25 +397,39 @@ export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone,
     <button type="button" className="tx-addbtn" disabled={busy} onClick={goCreate}>{how === 'transfer' ? <>{L('Continuar')}<Ic d="M5 12h14M13 6l6 6-6 6" size={16} /></> : svEf ? <>{L('Criar poupança')} 🛟</> : <>{L('Criar o meu fundo')} 🛟</>}</button>
   </div>;
   // ── Nova conta poupança: perguntas passo a passo (para quê → até um valor? → quanto/quando → resumo)
-  const svOn = kind === 'savings' && !edit && !preset && !svEf; // poupança normal; se "Fundo de emergência" for escolhido, entra no fluxo ef
-  const [svStep, setSvStep] = useState<'what' | 'target' | 'when' | 'monthly' | 'form'>('what'), [svOther, setSvOther] = useState(false);
+  const svOn = kind === 'savings' && !edit && !preset; // poupança: o tile "Fundo de emergência" encaminha para o fluxo do fundo
+  const [svStep, setSvStep] = useState<'what' | 'target' | 'months' | 'when' | 'monthly' | 'form'>('what'), [svOther, setSvOther] = useState(false);
   const SV_KINDS: Array<[string, string]> = [['🏖️', L('Férias')], ['🚗', L('Carro')], ['🏠', L('Casa')], ['🎓', L('Estudos')], ['💰', L('Poupanças')], ['🛟', L('Fundo de emergência')]];
   const svTgt = parseMoneyToCents(target) ?? 0;
   const svSetWhen = (n: number) => { const d0 = new Date(); setHasEnd(true); setEnd(new Date(d0.getFullYear(), d0.getMonth() + n, d0.getDate()).toLocaleDateString('sv-SE')); const per = Math.max(0, Math.ceil((svTgt - start) / n / 100) * 100); setHasMonthly(per > 0); setMonthly(per > 0 ? num(per) : ''); setWantGoal(true); setSvStep('form'); };
-  const svDots = <ol className="efw-dots sv" aria-hidden="true">{(['what', 'target', 'when', 'form'] as const).map((x) => <li key={x} className={x === svStep || (x === 'when' && svStep === 'monthly') ? 'on' : ''} />)}</ol>;
-  const svWizard = svOn && !xOpen && <div className="svw" key={svStep}>
+  const svDots = <ol className="efw-dots sv" aria-hidden="true">{(['what', 'target', 'when', 'monthly', 'form'] as const).map((x) => <li key={x} className={x === svStep ? 'on' : ''} />)}</ol>;
+  const svWizard = svOn && !svEf && !xOpen && <div className="svw" key={svStep}>
     {svDots}
     {svStep === 'what' && <>
       <p className="efw-q">{L('Para que é esta poupança?')}<small>{L('Dá-lhe um nome. Ajuda-te a lembrar porque estás a juntar.')}</small></p>
-      <div className="svw-kinds">{SV_KINDS.map(([e, l], i) => <button key={l} type="button" style={{ '--i': i } as CSSProperties} className={name === l ? 'on' : ''} onClick={() => { if (l === L('Fundo de emergência')) { setName(l); setSvEf(true); return; } setName(l); setSvOther(false); setSvStep('target'); }}><span>{e}</span>{l}</button>)}
+      <div className="svw-kinds">{SV_KINDS.map(([e, l], i) => <button key={l} type="button" style={{ '--i': i } as CSSProperties} className={name === l ? 'on' : ''} onClick={() => { if (l === L('Fundo de emergência')) { setName(l); setSvEf(true); setEfStep('ask'); return; } setName(l); setSvOther(false); setSvStep('target'); }}><span>{e}</span>{l}</button>)}
         <button type="button" className={svOther ? 'on' : ''} style={{ '--i': SV_KINDS.length } as CSSProperties} onClick={() => { setSvOther(true); setName(''); }}><span>✏️</span>{L('Outro')}</button></div>
       {svOther && <div className="svw-in"><input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={L('Ex.: Telemóvel novo')} aria-label={L('Nome da conta')} /><button type="button" onClick={() => miss.checkOnly(['name']) && setSvStep('target')}>{L('Continuar')}<Ic d="M5 12h14M13 6l6 6-6 6" size={15} /></button></div>}
     </>}
     {svStep === 'target' && svEmergency && <>
-      <p className="efw-q">{L('Para quantos meses de proteção?')}<small>{L('Quanto tempo o fundo te aguenta se deixares de ter rendimento. A app calcula o objetivo pelas tuas despesas essenciais.')}</small></p>
-      {efEss && efEss.essential > 0 && <div className="efw-cards">{[1, 3, 6].map((n) => <button key={n} type="button" className={'efw-card pick' + (n === 3 ? ' rec' : '')} onClick={() => { setEfM(n); setTarget(num(efTgt(n))); setHasTarget(true); setSvStep('when'); }}><span className="big">{n}<small>{n === 1 ? L('mês') : L('meses')}</small></span><span><b>{money(efTgt(n))}</b><small>{n === 1 ? L('Para começar') : n === 3 ? L('O mais comum') : L('Mais tranquilo')}</small></span>{n === 3 && <em className="efw-rec">{L('Recomendado')}</em>}<Ic d="M9 6l6 6-6 6" size={16} /></button>)}</div>}
-      <div className="svw-in big"><input autoFocus inputMode="decimal" value={target} onChange={(e) => { setTarget(moneyIn(e.target.value)); setHasTarget(true); }} placeholder={L('Ou escreve o valor')} aria-label={L('Juntar até')} /><em>{cur}</em></div>
-      <button type="button" className="efw-back" onClick={() => setSvStep('what')}><Ic d="M15 18l-6-6 6-6" size={14} />{L('Voltar')}</button>
+      {!efEss ? <p className="efw-q">{L('A app está a calcular as tuas despesas essenciais…')}<small>{L('Fundo de emergência = dinheiro guardado só para imprevistos.')}</small></p> : efEss.essential <= 0 ? <>
+        <p className="efw-q">{L('Ainda não há despesas suficientes para calcular o fundo.')}<small>{L('Escreve o valor que queres juntar e escolhe até quando.')}</small></p>
+        <div className="svw-in big"><input autoFocus inputMode="decimal" value={target} onChange={(e) => { setTarget(moneyIn(e.target.value)); setHasTarget(true); }} placeholder={L('Ex.: 1500')} aria-label={L('Juntar até')} /><em>{cur}</em></div>
+        <button type="button" className="efw-card main" onClick={() => { if (!miss.checkOnly(['svTgt'])) return; setHasTarget(true); setSvStep('when'); }}><span className="ic">🎯</span><span><b>{L('Continuar')}</b><small>{L('A seguir escolhes o ritmo.')}</small></span><Ic d="M9 6l6 6-6 6" size={16} /></button>
+      </> : <>
+        <div className="efw-hero"><span>🛟</span><div><b>{L('Vamos criar o teu fundo de emergência')}</b><small>{L('Dinheiro guardado só para imprevistos: perder o rendimento, uma avaria, uma despesa de saúde.')}<br />{L('Despesas essenciais:')} <b>{money(efEss.essential)}<i>/{L('mês')}</i></b></small></div></div>
+        <p className="efw-q">{L('Como queres definir quanto juntar?')}</p>
+        <div className="efw-cards">
+          <button type="button" className="efw-card main" onClick={() => { setEfM(3); setEfIn(12); setTarget(num(efTgt(3))); setHasTarget(true); setMonthly(num(efPer(3, 12))); setHasMonthly(true); setHasEnd(true); setEnd(new Date(new Date().getFullYear(), new Date().getMonth() + 12, 1).toLocaleDateString('sv-SE')); setWantGoal(true); setSvStep('form'); }}><span className="ic">✨</span><span><b>{L('Usar o que a app sugere')}</b><span className="efw-chips"><i><small>{L('Objetivo')}</small><b>{money(efTgt(3))}</b></i><i><small>{L('Por mês')}</small><b>{money(efPer(3, 12))}</b></i><i><small>{L('Durante')}</small><b>12 {L('meses')}</b></i></span><small>{L('3 meses de proteção, o mais comum.')}</small></span><Ic d="M9 6l6 6-6 6" size={16} /></button>
+          <button type="button" className="efw-card" onClick={() => setSvStep('months')}><span className="ic">🎯</span><span><b>{L('Escolher eu, passo a passo')}</b><small>{L('Dizes quantos meses de proteção queres e em quanto tempo.')}</small></span><Ic d="M9 6l6 6-6 6" size={16} /></button>
+        </div>
+      </>}
+      <button type="button" className="efw-back" onClick={() => { setSvEf(false); setName(''); setSvStep('what'); }}><Ic d="M15 18l-6-6 6-6" size={14} />{L('Voltar')}</button>
+    </>}
+    {svStep === 'months' && svEmergency && <>
+      <p className="efw-q">{L('Para quantos meses de proteção?')}<small>{L('Quanto tempo o fundo te aguenta se deixares de ter rendimento.')}</small></p>
+      <div className="efw-cards">{[1, 3, 6].map((n) => <button key={n} type="button" className={'efw-card pick' + (n === 3 ? ' rec' : '')} onClick={() => { setEfM(n); setTarget(num(efTgt(n))); setHasTarget(true); setSvStep('when'); }}><span className="big">{n}<small>{n === 1 ? L('mês') : L('meses')}</small></span><span><b>{money(efTgt(n))}</b><small>{n === 1 ? L('Para começar') : n === 3 ? L('O mais comum') : L('Mais tranquilo')}</small></span>{n === 3 && <em className="efw-rec">{L('Recomendado')}</em>}<Ic d="M9 6l6 6-6 6" size={16} /></button>)}</div>
+      <button type="button" className="efw-back" onClick={() => setSvStep('target')}><Ic d="M15 18l-6-6 6-6" size={14} />{L('Voltar')}</button>
     </>}
     {svStep === 'target' && !svEmergency && <>
       <p className="efw-q">{L('Queres juntar até um valor?')}<small>{L('Com um objetivo, a app mostra quanto falta e quando lá chegas.')}</small></p>
@@ -461,12 +481,11 @@ export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone,
   // passo da transferência: de que conta, valor já agora, e se repete todos os meses (com a 1.ª data)
   const xferPane = xOpen && how === 'transfer' && <div className="wzx" key="x">
     <p className="efw-q c">{debt ? L('De que conta sai o pagamento?') : L('De que conta vem o dinheiro?')}</p>
-    <div className="tx-rows"><AccountRow label={L('Da conta')} cls={miss.cls('from')} value={src} options={sources.map((a) => ({ id: a.id, name: a.name, sub: accKindLabel(a), right: money(balOf(a)) }))} balance={src2 && money(balOf(src2))} onChange={setFrom} /></div>
+    <div className="xfer-card"><AccountRow label={L('Da conta')} cls={miss.cls('from')} value={src} options={sources.map((a) => ({ id: a.id, name: a.name, sub: accKindLabel(a), right: money(balOf(a)) }))} balance={src2 && money(balOf(src2))} onChange={setFrom} /></div>
     <p className="efw-q c">{recurring ? L('Quanto transferes de cada vez?') : L('Queres já transferir algum valor?')}</p>
-    <div className="tx-rows"><TextRow icon={FI.money} money label={L('Valor a transferir')} value={amt} onChange={setAmount} placeholder="0" cls={miss.cls('amount')} />
-      <DateRow label={recurring ? L('A primeira em') : L('Data')} value={date} onChange={setDate} /></div>
-    <p className="efw-q c">{L('Queres que se repita todos os meses?')}<small>{L('A app regista a transferência sozinha, no mesmo dia de cada mês.')}</small></p>
-    <div className="tx-rows">
+    <div className="xfer-amt"><AmountField bare value={amt ?? ''} onChange={setAmount} currency={cur} cls={miss.cls('amount')} /></div>
+    <div className="xfer-card"><DateRow label={recurring ? L('A primeira em') : L('Data')} value={date} onChange={setDate} /></div>
+    <div className="xfer-card">
       <SwitchRow icon={FI.month} label={recurring ? L('Sim, todos os meses') : L('Transferência automática todos os meses?')} on={recurring} onChange={setRecurring} />
     </div>
     <button type="button" className="tx-addbtn" disabled={busy} onClick={() => create()}>{L('Criar conta')}</button>

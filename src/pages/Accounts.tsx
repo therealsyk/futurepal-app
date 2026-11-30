@@ -165,7 +165,7 @@ export function Accounts() {
         <button type="button" className="fx-btn primary" onClick={openNew}><Ic d={ICON.plus} size={16} />{t('accounts.create')}</button>
       </PageHead>
 
-      <div className="fx-kpis">
+      <div className="fx-kpis fx-kpis-eq">
         <div className="fx-card fx-kpi">
           <div className="fx-kpi-label">{t('accounts.netWorth')}</div>
           <div className="fx-kpi-value"><span className={totals.net < 0 ? 'fx-neg' : ''}>{money(totals.net)}</span></div>
@@ -186,8 +186,8 @@ export function Accounts() {
       </div>
 
       <div className="fx-toolbar">
-        <Seg<AccountType> value={tab} onChange={setTab} label={t('accounts.title')}
-          options={[{ id: 'spending', label: t('accounts.type_spending') }, { id: 'savings', label: t('accounts.type_savings') }, { id: 'debt', label: t('accounts.type_debt') }]} />
+        <div className="fx-seg-eq"><Seg<AccountType> value={tab} onChange={setTab} label={t('accounts.title')}
+          options={[{ id: 'spending', label: t('accounts.type_spending') }, { id: 'savings', label: t('accounts.type_savings') }, { id: 'debt', label: t('accounts.type_debt') }]} /></div>
       </div>
 
       {shown.length === 0 ? (

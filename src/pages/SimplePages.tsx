@@ -170,14 +170,15 @@ export function SimpleAccounts() {
         const accs = d?.accounts ?? [], net = accs.filter((a) => a.includeInNetWorth).reduce((x, a) => x + (a.type === 'debt' ? -Math.abs(balOf(a)) : balOf(a)), 0);
         return <section className="mv-card acc-netcard"><span className="acc-netic"><Ic d="M3 17l6-6 4 4 8-8M14 7h7v7" size={20} /></span><div><small>{L('Património líquido')}</small><b className={net < 0 ? 'fx-neg' : 'fx-pos'}><CountMoney cents={net} money={money} /></b><em>{L('O que tens nas contas menos o que deves.')}</em></div></section>;
       })()}
-      <div className={'acc-seg four t-' + tab} role="tablist" style={{ ['--i' as string]: Math.max(0, TYPES.findIndex((x) => x.id === tab)) }}>
+      <div className="acc-seg-eq"><div className={'acc-seg four t-' + tab} role="tablist" style={{ ['--i' as string]: Math.max(0, TYPES.findIndex((x) => x.id === tab)) }}>
         <span className="acc-seg-pill" aria-hidden="true" />
         {TYPES.map((x) => {
           const n = (d?.accounts ?? []).filter((a) => inTab(a, x.id)).length;
           return <button key={x.id} type="button" role="tab" aria-selected={tab === x.id} className={'t-' + x.id + (tab === x.id ? ' on' : '')} onClick={() => { markPeriodChange(); setTab(x.id); setForm(false); }}><span className="acc-seg-ic"><Ic d={TYPE_IC[x.id]} size={17} /></span>{x.label}{n > 0 && <em>{n}</em>}</button>;
         })}
       </div>
-      {tab === 'savings' && list.length === 0 && <EmergencyNudge where="savings" onCreate={() => { setEfAuto(false); setForm(true); }} />}
+      </div>
+      {tab === 'savings' && list.length === 0 && <EmergencyNudge where="savings" onCreate={() => { setEfAuto(true); setForm(true); }} />}
       {(() => {
         const accs = d?.accounts ?? [];
         const sumOf = (k: string) => accs.filter((a) => inTab(a, k)).reduce((x, a) => x + balOf(a), 0);
@@ -189,7 +190,7 @@ export function SimpleAccounts() {
           </button>
         );
         return (
-          <div className="gx-tiles even acc-tiles">
+          <div className="gx-tiles-eq"><div className="gx-tiles even acc-tiles">
             {tile('spending', TYPE_IC.spending, L('Gastos'), sumOf('spending'), sumOf('spending') < 0 ? 'fx-neg' : '', 0)}
             {tile('savings', TYPE_IC.savings, L('Poupança'), sumOf('savings'), sumOf('savings') > 0 ? 'fx-pos' : '', 1)}
 
@@ -199,9 +200,10 @@ export function SimpleAccounts() {
               <div><small>{L('Património líquido')}</small><b className={net < 0 ? 'fx-neg' : 'fx-pos'}>{money(net)}</b>{out > 0 && <em>{out === 1 ? L('1 conta fora das contas') : fill(L('{n} contas fora das contas'), { n: String(out) })}</em>}</div>
             </div>
           </div>
+          </div>
         );
       })()}
-      {list.length === 0 && <EmptyState icon="M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2zM16 14.5h.01" title={tab === 'debt' ? L('Sem dívidas registadas') : tab === 'savings' ? L('Sem contas de poupança') : L('Sem contas de gastos')} text={tab === 'debt' ? L('Regista um empréstimo para acompanhares quanto ainda falta pagar.') : tab === 'emergency' ? L('Dinheiro guardado só para imprevistos: perder o emprego, uma avaria, uma despesa de saúde. Calculamos quanto precisas pelas tuas despesas.') : L('Cria uma conta para veres o teu saldo sempre atualizado.')} examples={tab === 'emergency' ? ['🛟 3 meses de despesas', '🔒 Só para imprevistos'] : tab === 'debt' ? ['🏠 Crédito habitação', '🚗 Crédito auto'] : tab === 'savings' ? ['🐷 Poupanças', '🛟 Fundo de emergência'] : ['🏦 Conta do banco', '💶 Dinheiro']} ask={tab === 'debt' ? L('Adicionar dívida') : tab === 'emergency' ? L('Criar fundo de emergência') : tab === 'savings' ? L('Criar conta de poupança') : L('Criar conta')} onAsk={() => { setEfAuto(false); setForm(true); }} />}
+      {list.length === 0 && <EmptyState icon="M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2zM16 14.5h.01" title={tab === 'debt' ? L('Sem dívidas registadas') : tab === 'savings' ? L('Sem contas de poupança') : L('Sem contas de gastos')} text={tab === 'debt' ? L('Regista um empréstimo para acompanhares quanto ainda falta pagar.') : L('Cria uma conta para veres o teu saldo sempre atualizado.')} examples={tab === 'debt' ? ['🏠 Crédito habitação', '🚗 Crédito auto'] : tab === 'savings' ? ['🐷 Poupanças', '🛟 Fundo de emergência'] : ['🏦 Conta do banco', '💶 Dinheiro']} ask={tab === 'debt' ? L('Adicionar dívida') : tab === 'savings' ? L('Criar conta de poupança') : L('Criar conta')} onAsk={() => { setEfAuto(false); setForm(true); }} />}
       {list.map((a) => (
         <div key={a.id} className="sh-accwrap">
           <button type="button" className={'acc-card sh-acc t-' + a.type} onClick={() => (a.type === 'spending' ? openEdit(a) : setOpenAcc(openAcc === a.id ? null : a.id))} aria-expanded={a.type === 'spending' ? undefined : openAcc === a.id} aria-label={a.type === 'spending' ? `${L('Alterar conta')}: ${a.name}` : a.name}>
