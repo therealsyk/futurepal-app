@@ -1745,3 +1745,75 @@ input, button, select, textarea { font-family: inherit; letter-spacing: inherit;
   .lm-v2 .gt-chips > span:not(#\#) { box-sizing: border-box; min-width: 0; width: 100%; height: 100%; justify-content: center; align-items: stretch; padding: 6px 10px !important; border: 1px solid transparent; }
   .lm-v2 .gt-chips > span > small, .lm-v2 .gt-chips > span > b { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* Regras criadas: ícone da categoria centrado */
+.crr-rule .cat .fx-caticon { display: grid !important; place-items: center; flex: none; flex-direction: row; line-height: 1; }
+.crr-rule .cat .fx-caticon svg { display: block; margin: 0; }
+
+/* Importar (revisão): barra de ferramentas sem espaços vazios */
+.im-review.imx .imx-tools { display: flex; flex-wrap: nowrap; align-items: stretch; gap: 8px; }
+.im-review.imx .imx-tools .imx-search { flex: 1 1 auto; min-width: 0; }
+.im-review.imx .imx-tools .imx-seg { flex: 0 0 auto; }
+.im-review.imx .imx-tools .imx-catf { flex: 0 0 auto; }
+@media (max-width: 560px) { .im-review.imx .imx-tools { flex-wrap: wrap; } .im-review.imx .imx-tools .imx-search { flex: 1 1 100%; } .im-review.imx .imx-tools .imx-seg { flex: 1 1 100%; width: 100%; } .im-review.imx .imx-tools .imx-seg button { flex: 1; } }
+
+/* Taxa variável (Euribor + spread) */
+.dpl-seg.two { grid-template-columns: repeat(2, 1fr); }
+.dpl-var { display: grid; gap: 10px; }
+.dpl-var .dpl-in { margin-top: 0; }
+.dpl-var-sum { margin: 0; font-size: 13.5px; font-weight: 700; padding: 10px 12px; border-radius: 12px; background: var(--card); animation: dplVarIn .35s ease; }
+@keyframes dplVarIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.rate-info { display: grid; gap: 6px; }
+.rate-info b { font-weight: 800; }
+.rate-info .ri-old { color: var(--amber, #f5a524); font-size: 12.5px; }
+.rate-info .ri-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rate-info .ri-edit { display: flex; gap: 8px; align-items: center; }
+.rate-info .ri-edit .dpl-in { flex: 1; margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { .dpl-var-sum { animation: none; } }
+
+/* Pagamentos feitos / Dinheiro que entrou: valor encostado à direita; o lixo só abre espaço ao passar o rato (como nos movimentos) */
+.gl-tx > b.fx-pos { margin-left: auto; flex: none; }
+.gl-tx > .gl-trash { flex: none; width: 0; margin-left: 0; padding: 0; overflow: hidden; opacity: 0; border-width: 0; pointer-events: none; transition: width .22s ease, margin .22s ease, opacity .18s ease; }
+.gl-tx:hover > .gl-trash, .gl-tx:focus-within > .gl-trash { width: 34px; margin-left: 6px; opacity: 1; pointer-events: auto; }
+@media (hover: none) { .gl-tx > .gl-trash { width: 34px; margin-left: 6px; opacity: .55; pointer-events: auto; } }
+
+/* Valor encostado à direita: um botão escondido (largura 0) não pode deixar o espaço do "gap" */
+.gl-tx > .gl-trash { margin-left: -12px; }
+.gl-tx:hover > .gl-trash, .gl-tx:focus-within > .gl-trash { margin-left: 0; }
+@media (hover: none) { .gl-tx > .gl-trash { margin-left: 0; } }
+.txs-goal.txs-line > .txs-goalv { margin-left: auto; }
+.txs-goal.txs-line > .txs-del { margin-left: -12px; }
+.txs-goal.txs-line:hover > .txs-del, .txs-goal.txs-line:focus-within > .txs-del { margin-left: -6px; }
+
+/* Movimentos: valores de todas as linhas (normal, transferência, meta) com a mesma borda direita, fonte e peso */
+.txs-line > .txs-row > b:last-child, .sh-tx.txs-tr > b, .txs-goal.txs-line > b.txs-goalv { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+@media (hover: hover) { .mv-card:not(.txs-editing) .txs-line.gl-tx:not(:hover):not(:focus-within):not(.show) > .txs-del:not(#\#) { margin-left: 0 !important; } }
+@media (max-width: 768px) { .mv-card:not(.txs-editing) .txs-line.gl-tx > .txs-del:not(#\#) { margin-left: 0 !important; } }
+
+/* Editar reserva de meta */
+.ce-card { gap: 8px; max-height: calc(100dvh - 24px); overflow-y: auto; text-align: left; }
+.ce-card .ce-hero { width: 100%; box-sizing: border-box; padding: 12px; gap: 8px; }
+.ce-card .tx-amt { font-size: 40px; margin: 2px 0 0; }
+.ce-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; width: 100%; }
+.ce-chip { min-height: 36px; border-radius: 12px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; padding: 0 2px; transition: transform .2s, background .2s, border-color .2s; }
+.ce-chip:active { transform: scale(.95); }
+.ce-chip.up { color: var(--pos, #22c55e); } .ce-chip.dn { color: var(--red, #ff5d6c); }
+.ce-prev { width: 100%; margin: 0; text-align: center; color: var(--muted); font-size: 14px; } .ce-prev b { color: var(--text); font-variant-numeric: tabular-nums; }
+.ce-card .tx-row { width: 100%; box-sizing: border-box; }
+.ce-err { color: var(--red, #ff5d6c) !important; margin: 0; }
+.ce-more { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+.ce-more .gl-act { justify-content: center; gap: 6px; min-height: 40px; font-size: 13px; }
+.ce-more .gl-act.danger { color: var(--red, #ff5d6c); }
+@media (max-width: 768px) { .ce-card { padding: 14px 14px 12px !important; gap: 6px; } .ce-card .tx-amt { font-size: 34px; } .ce-card .nsv-acts .gl-act { min-height: 40px; } }
+
+/* Confirmar apagar: entrada suave, ícone do caixote que abana, botões vivos */
+.cf-back { animation: mrp-fade .25s ease both; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.cf-card { animation: mrp-drop .45s cubic-bezier(.2, .9, .25, 1.05) both !important; }
+.cf-card.trash .cf-ic svg { animation: cf-shake .7s ease .35s both; transform-origin: 50% 80%; }
+@keyframes cf-shake { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(5deg); } }
+.cf-btns { display: grid !important; grid-template-columns: 1fr 1fr; gap: 10px !important; }
+.cf-card .spi-btn { min-height: 44px; border-radius: 14px; font-weight: 800; transition: transform .18s cubic-bezier(.3, 1.6, .5, 1), box-shadow .2s, background .2s; }
+.cf-card .spi-btn:hover { transform: translateY(-2px); } .cf-card .spi-btn:active { transform: scale(.95); }
+.cf-card .spi-btn.danger { box-shadow: 0 8px 20px color-mix(in srgb, var(--red, #ff5d6c) 35%, transparent); }
+.cf-card .cf-hl { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .cf-card.trash .cf-ic svg { animation: none; } }

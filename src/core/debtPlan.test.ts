@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Account, Transfer } from '../db/database';
 import { accountBalanceCents } from './accounts';
-import { afterPayments, beforePayments, debtStatus, goalValueCents, joinDesc, payoff, splitDesc } from './debtPlan';
+import { afterPayments, beforePayments, debtStatus, goalValueCents, joinDesc, payoff, splitDesc, variableRate } from './debtPlan';
 
 const now = new Date(2026, 10, 22);
 const acc = (description: string, initialBalanceCents = 6460000) => ({ id: 'd', type: 'debt', description, initialBalanceCents, deletedAt: null } as Account);
@@ -46,5 +46,22 @@ describe('plano da conta', () => {
     expect(debtStatus(acc(''), 6460000, [], now)).toMatchObject({ monthly: 0, months: null, paid: 0 });
     expect(debtStatus(acc(''), 0, [], now)).toMatchObject({ months: 0, ratio: 1 });
     expect(debtStatus(acc(joinDesc('', { monthlyCents: 1, startCents: 100 })), 150, [], now)).toMatchObject({ start: 150, paid: 0, ratio: 0 });
+  });
+
+  it('taxa variável: guarda e lê indexante, spread e Euribor; antigas ficam fixas', () => {
+    const p = { monthlyCents: 60000, startCents: 9000000, rate: 3.65, kind: 'house', rateKind: 'variable' as const, index: 6 as const, spread: 1.2, indexRate: 2.45, indexAt: '2026-11-30' };
+    expect(splitDesc(joinDesc('Casa', p))).toEqual({ text: 'Casa', plan: p });
+    const old = splitDesc(joinDesc('x', { monthlyCents: 1, startCents: 2, rate: 3 })).plan!;
+    expect(old.rateKind).toBeUndefined();
+    expect(old.rate).toBe(3);
+  });
+  it('taxa variável com alvo e prazo continua a ler tudo', () => {
+    const p = { monthlyCents: 5, startCents: 9, rate: 4, end: '2040-01-01', target: 100, rateKind: 'variable' as const, index: 12 as const, spread: 1, indexRate: 3 };
+    expect(splitDesc(joinDesc('', p)).plan).toEqual(p);
+  });
+  it('taxa efectiva = Euribor + spread', () => {
+    expect(variableRate(2.45, 1.2)).toBe(3.65);
+    expect(variableRate(0.1, 0.2)).toBe(0.3);
+    expect(variableRate(-0.3, 1)).toBe(0.7);
   });
 });

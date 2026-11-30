@@ -1,0 +1,25 @@
+/* Cartão da taxa de juro (DebtBoost › Mais informações) */
+.rate-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: 18px; background: linear-gradient(135deg, color-mix(in srgb, var(--amber, #ffb02e) 16%, transparent), color-mix(in srgb, var(--amber, #ffb02e) 4%, transparent)); transition: transform .18s ease, box-shadow .18s ease; }
+.rate-card:hover { box-shadow: 0 6px 18px color-mix(in srgb, var(--amber, #ffb02e) 18%, transparent); }
+.rate-card:active { transform: scale(.985); }
+.rc-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rc-ic { flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: var(--amber, #ffb02e); background: color-mix(in srgb, var(--amber, #ffb02e) 20%, transparent); }
+.rc-main { flex: 1; min-width: 0; display: grid; }
+.rc-main small { opacity: .7; font-size: 12px; }
+.rc-num { font-size: 28px; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.rc-badge { flex: none; font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: color-mix(in srgb, var(--amber, #ffb02e) 14%, transparent); }
+.rc-badge.var { border-color: var(--amber, #ffb02e); }
+.rc-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; gap: 2px; background: var(--border); }
+.rc-bar i, .rc-leg i { display: inline-block; }
+.rc-bar i { min-width: 4px; transform-origin: left; animation: rc-grow .7s cubic-bezier(.2,.8,.2,1) both; }
+.rc-bar .e, .rc-leg .e { background: var(--accent, #8b5cf6); }
+.rc-bar .s, .rc-leg .s { background: var(--amber, #ffb02e); }
+.rc-leg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; }
+.rc-leg span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.rc-leg i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.rc-auto { display: flex; align-items: center; gap: 6px; opacity: .7; font-size: 12px; }
+.rc-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; flex: none; animation: rc-pulse 1.8s ease-out infinite; }
+@keyframes rc-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes rc-pulse { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.55); } 100% { box-shadow: 0 0 0 7px rgba(34,197,94,0); } }
+@media (prefers-reduced-motion: reduce) { .rc-bar i, .rc-dot, .rate-card { animation: none; transition: none; } }
+@media (max-width: 360px) { .rc-num { font-size: 24px; } .rc-head { gap: 8px; } }

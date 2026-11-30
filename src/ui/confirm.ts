@@ -2,14 +2,14 @@
 // Uso: if (!(await appConfirm('Apagar este movimento?'))) return;
 import { L } from '../i18n/phrases';
 
-export function appConfirm(message: string, opts: { ok?: string; danger?: boolean } = {}): Promise<boolean> {
+export function appConfirm(message: string, opts: { ok?: string; danger?: boolean; icon?: 'trash' } = {}): Promise<boolean> {
   return new Promise((resolve) => {
     const back = document.createElement('div');
     back.className = 'spi-back';
     const danger = opts.danger !== false;
-    const ic = danger ? 'M12 8v5M12 16h.01M12 3l9 16H3z' : 'M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5M12 18h.01M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20z';
+    const ic = opts.icon === 'trash' ? 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3' : danger ? 'M12 8v5M12 16h.01M12 3l9 16H3z' : 'M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4.5M12 18h.01M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20z';
     back.className = 'spi-back cf-back';
-    back.innerHTML = `<div class="spi-card cf-card ${danger ? 'danger' : 'ask'}" role="alertdialog" aria-modal="true">
+    back.innerHTML = `<div class="spi-card cf-card ${danger ? 'danger' : 'ask'}${opts.icon === 'trash' ? ' trash' : ''}" role="alertdialog" aria-modal="true">
       <span class="cf-ic"><i></i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ic}"/></svg></span>
       <p class="spi-text cf-text"></p>
       <div class="spi-btns cf-btns"><button type="button" class="spi-btn no"></button><button type="button" class="spi-btn ${danger ? 'danger' : 'yes'}"></button></div>

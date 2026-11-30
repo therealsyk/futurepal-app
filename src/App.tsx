@@ -44,6 +44,7 @@ import { useIsMobile } from './ui/useIsMobile';
 import SetupWizard, { ONBOARDED_FLAG } from './pages/SetupWizard';
 import { db, activateDatabaseFor, guestDataCount, moveGuestDataIntoCurrent, DB_CHANGED_EVENT, currentDbName, userDbName } from './db/app-db';
 import { Ic, ICON } from './ui/fx';
+import { refreshVariableDebts } from './core/euribor';
 import { ensureDefaultCategories, addMissingCatalogCategories, materializeGoalAuto } from './core/finance';
 import { todayISO } from './core/dates';
 import { adoptGoalCategory } from './core/goalCategory';
@@ -117,6 +118,7 @@ export default function App() {
       await materializeGoalAuto(db, todayISO()).catch(() => 0); // metas que juntam sozinhas todos os meses
       await migrateTransferExpenses(db).catch(() => {});
       await refreshDebtTerms(db).catch(() => 0);
+      void refreshVariableDebts(db, todayISO()); // Euribor das dívidas variáveis: sozinha, em segundo plano
       await sweepPending(db, todayISO()).catch(() => 0); // uma semana sem confirmação: entra como pendente // empréstimos com prazo: data final segue os atrasos // transferências antigas → regras atuais (dívida = despesa, poupança = transferência)
       if (IS_DEMO) await seedDemo(db, t('accounts.mainName')).catch(() => {});
       const cur = loadSettings();

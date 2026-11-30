@@ -15,6 +15,7 @@ import { useIsAdmin } from '../pages/Admin';
 import { ADMIN_LOGIN_EVENT, isUnlocked } from '../pages/AdminPhase1';
 import { usePlan } from '../pages/Premium';
 import { Ic } from './fx';
+import { NoteExpand } from './NoteExpand';
 import { buildAlerts, dismissNote, loadAlertPrefs, loadNoteState, markRead, NOTES_EVENT, snoozeNote, visibleNote, type PlanAlert } from '../core/planningAlerts';
 import { loadPlanInput } from '../core/planningData';
 import { boostTips, goalTips } from '../core/debtBoost';
@@ -218,7 +219,7 @@ export function NotificationBell() {
       {open && (
         <div className="ab-pop ab-pop-bell" role="dialog" aria-label={t('acct.notifications')}>
           <header className="nt-head"><span className="nt-bell"><Ic d={BELL} size={18} /></span><h4>{t('acct.notifications')}</h4>{unread > 0 && <em>{unread}</em>}
-            <span className="nt-acts">{unread > 0 && <button type="button" className="nt-readall" onClick={() => markRead(notes.map((n) => n.id))}><Ic d="M2 12l5 5L18 6M12 17l1 1L22 9" size={14} />{L('Marcar todas como lidas')}</button>}</span></header>
+            <span className="nt-acts">{unread > 0 && <button type="button" className="nt-readall" onClick={() => markRead(notes.map((n) => n.id))}><Ic d="M2 12l5 5L18 6M12 17l1 1L22 9" size={14} /><span className="nt-ra-l">{L('Marcar todas como lidas')}</span><span className="nt-ra-s">{L('Marcar lidas')}</span></button>}</span></header>
           {noteErr && <p className="fx-error">{noteErr}</p>}
           {notes.length === 0 ? <div className="nt-empty"><span><Ic d={BELL} size={26} /></span><p>{t('acct.noNotes')}</p></div> : <div className="nt-list">{notes.map((n) => n.invite ? (
             <InviteCard key={n.id} inv={n.invite} busy={busy === n.invite.id} onAnswer={(a) => answer(n.invite!.id, a)} />
@@ -248,33 +249,39 @@ function AskCard({ n, onDone, toast }: { n: Note; onDone?: () => void; toast?: b
   const [busy, setBusy] = useState(false), navigate = useNavigate();
   if (n.boost) { // sugestão para pagar/juntar mais: ver, não quero (não volta a perguntar para esta conta/meta) ou mais tarde (7 dias)
     const b = n.boost, fin = (fn: () => void) => { fn(); REFRESH(); onDone?.(); };
+    const icon = b.icon ? <span className="nt-ask-emo">{b.icon}</span> : <Ic d="M13 2 4 14h7l-1 8 9-12h-7z" size={18} />;
+    const body = (<>
+      <span className="nt-ask-meta"><em className="nt-ask-amt">{n.amount}</em>{n.when && <em className="nt-ask-when"><Ic d={b.icon ? 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z' : 'M13 2 4 14h7l-1 8 9-12h-7z'} size={12} />{n.when}</em>}</span>
+      {n.sub && <small>{n.sub}</small>}
+      <div className="nt-ask-btns nt-boost-btns">
+        <button type="button" className="yes" onClick={() => fin(() => { dismissNote(n.id); navigate(n.to); })}><Ic d="M5 12h14M13 6l6 6-6 6" size={15} />{b.yes ?? (b.goal ? L('Ver a meta') : L('Ver sugestões'))}</button>
+        <button type="button" className="no" onClick={() => fin(() => { dismissNote(n.id); dismissNote(b.no); })}>{b.noLabel ?? (b.goal ? L('Não quero juntar mais') : L('Não quero aumentar'))}</button>
+      </div>
+      <button type="button" className="nt-boost-later" onClick={() => fin(() => snoozeNote(n.id, 7))}>{L('Talvez mais tarde')}</button>
+    </>);
+    if (!toast) return <NoteExpand className="nt-boost" icon={icon} title={n.text} chip={n.when ?? n.amount}><div className="nt-ask-body">{body}</div></NoteExpand>;
     return (
-      <div className={'nt-ask nt-boost' + (toast ? ' in-toast' : '')}>
-        <span className="nt-ask-ic">{b.icon ? <span className="nt-ask-emo">{b.icon}</span> : <Ic d="M13 2 4 14h7l-1 8 9-12h-7z" size={18} />}</span>
-        <div className="nt-ask-body"><b>{n.text}</b>
-          <span className="nt-ask-meta"><em className="nt-ask-amt">{n.amount}</em>{n.when && <em className="nt-ask-when"><Ic d={b.icon ? 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z' : 'M13 2 4 14h7l-1 8 9-12h-7z'} size={12} />{n.when}</em>}</span>
-          {n.sub && <small>{n.sub}</small>}
-          <div className="nt-ask-btns nt-boost-btns">
-            <button type="button" className="yes" onClick={() => fin(() => { dismissNote(n.id); navigate(n.to); })}><Ic d="M5 12h14M13 6l6 6-6 6" size={15} />{b.yes ?? (b.goal ? L('Ver a meta') : L('Ver sugestões'))}</button>
-            <button type="button" className="no" onClick={() => fin(() => { dismissNote(n.id); dismissNote(b.no); })}>{b.noLabel ?? (b.goal ? L('Não quero juntar mais') : L('Não quero aumentar'))}</button>
-          </div>
-          <button type="button" className="nt-boost-later" onClick={() => fin(() => snoozeNote(n.id, 7))}>{L('Talvez mais tarde')}</button>
-        </div>
+      <div className="nt-ask nt-boost in-toast">
+        <span className="nt-ask-ic">{icon}</span>
+        <div className="nt-ask-body"><b>{n.text}</b>{body}</div>
       </div>
     );
   }
   const go = async (yes: boolean) => { setBusy(true); try { await answer(n, yes); onDone?.(); } finally { setBusy(false); } };
+  const icon = <Ic d={n.pend ? 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 7v5l3 2' : NOTE_IC.ask} size={18} />;
+  const body = (<>
+    {(n.amount || n.when) && <span className="nt-ask-meta">{n.amount && <em className="nt-ask-amt">{n.amount}</em>}{n.when && <em className="nt-ask-when"><Ic d="M5 5h14v15H5zM5 10h14M8 3v4M16 3v4" size={12} />{n.when}</em>}</span>}
+    {n.sub && <small>{n.sub}</small>}
+    <div className="nt-ask-btns">
+      <button type="button" className="yes" disabled={busy} onClick={() => { go(true).catch(() => {}); }}><Ic d="M20 6 9 17l-5-5" size={15} />{n.pend ? L('Já paguei') : L('Sim, já foi')}</button>
+      <button type="button" className="no" disabled={busy} onClick={() => { go(false).catch(() => {}); }}>{n.pend ? L('Lembrar amanhã') : L('Ainda não')}</button>
+    </div>
+  </>);
+  if (!toast) return <NoteExpand className={n.pend ? 'pend' : ''} icon={icon} title={n.text} chip={n.amount}><div className="nt-ask-body">{body}</div></NoteExpand>;
   return (
-    <div className={'nt-ask' + (toast ? ' in-toast' : '') + (n.pend ? ' pend' : '')}>
-      <span className="nt-ask-ic"><Ic d={n.pend ? 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 7v5l3 2' : NOTE_IC.ask} size={18} /></span>
-      <div className="nt-ask-body"><b>{n.text}</b>
-        {(n.amount || n.when) && <span className="nt-ask-meta">{n.amount && <em className="nt-ask-amt">{n.amount}</em>}{n.when && <em className="nt-ask-when"><Ic d="M5 5h14v15H5zM5 10h14M8 3v4M16 3v4" size={12} />{n.when}</em>}</span>}
-        {n.sub && <small>{n.sub}</small>}
-        <div className="nt-ask-btns">
-          <button type="button" className="yes" disabled={busy} onClick={() => { go(true).catch(() => {}); }}><Ic d="M20 6 9 17l-5-5" size={15} />{n.pend ? L('Já paguei') : L('Sim, já foi')}</button>
-          <button type="button" className="no" disabled={busy} onClick={() => { go(false).catch(() => {}); }}>{n.pend ? L('Lembrar amanhã') : L('Ainda não')}</button>
-        </div>
-      </div>
+    <div className={'nt-ask in-toast' + (n.pend ? ' pend' : '')}>
+      <span className="nt-ask-ic">{icon}</span>
+      <div className="nt-ask-body"><b>{n.text}</b>{body}</div>
     </div>
   );
 }

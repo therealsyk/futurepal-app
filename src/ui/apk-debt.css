@@ -1,0 +1,39 @@
+/* apk-debt: sugestões e simulador da dívida, versão compacta */
+@keyframes dbc-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+.dbc-list { display: flex; flex-direction: column; gap: 10px; }
+.dbc-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 20px; border: 1px solid var(--border); background: linear-gradient(160deg, color-mix(in srgb, var(--mv) 10%, var(--card-2)), var(--card-2)); animation: dbc-in .45s cubic-bezier(.2, 1.2, .4, 1) both; animation-delay: calc(var(--i, 0) * 80ms); transition: border-color .2s, box-shadow .2s; }
+.dbc-card.open { border-color: color-mix(in srgb, var(--mv) 50%, var(--border)); }
+.dbc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.dbc-title { font-size: 18px; font-weight: 850; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.dbc-tag { font-size: 12.5px; font-weight: 700; padding: 3px 10px; border-radius: 99px; color: var(--mv); background: color-mix(in srgb, var(--mv) 14%, transparent); }
+.dbc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.dbc-chips span { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 8px 13px; border-radius: 14px; font-size: 14.5px; font-weight: 800; line-height: 1.25; color: var(--text); background: var(--card); border: 1px solid var(--border); animation: dbx-pop .35s ease both .15s; }
+.dbc-chips span svg { flex: none; color: var(--muted); }
+.dbc-chips span.good { color: var(--pos, #5ee0a0); border-color: color-mix(in srgb, var(--pos, #5ee0a0) 35%, var(--border)); background: color-mix(in srgb, var(--pos, #5ee0a0) 11%, transparent); } .dbc-chips span.good svg { color: var(--pos, #5ee0a0); }
+.dbc-chips span.gold { color: var(--gold, #f2c14e); border-color: color-mix(in srgb, var(--gold, #f2c14e) 35%, var(--border)); background: color-mix(in srgb, var(--gold, #f2c14e) 10%, transparent); } .dbc-chips span.gold svg { color: var(--gold, #f2c14e); }
+.dbc-res { margin: 4px 0; }
+.dbc-btns { display: flex; gap: 8px; }
+.dbc-go, .dbc-why { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 16px; border-radius: 14px; font-size: 14.5px; font-weight: 800; transition: transform .15s, filter .2s, background .2s; -webkit-tap-highlight-color: transparent; }
+.dbc-go { flex: 1.3; color: var(--mv-ink, #032a2d); background: linear-gradient(135deg, var(--mv), color-mix(in srgb, var(--mv) 60%, #fff)); }
+.dbc-why { flex: 1; color: var(--text); border: 1px solid var(--border); background: var(--card); }
+.dbc-why svg:last-child { transition: transform .3s cubic-bezier(.3, 1.3, .5, 1); }
+.dbc-why[aria-expanded="true"] svg:last-child, .dbc-why.open svg:last-child { transform: rotate(180deg); }
+.dbc-go:active, .dbc-why:active { transform: scale(.96); }
+.dbc-go:focus-visible, .dbc-why:focus-visible { outline: 2px solid var(--mv); outline-offset: 2px; }
+.dbc-month { width: 100%; justify-content: space-between; min-height: 44px; }
+.dbc-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .35s cubic-bezier(.3, .9, .3, 1); }
+.dbc-fold.open { grid-template-rows: 1fr; }
+.dbc-fold > div { overflow: hidden; min-height: 0; }
+.dbc-more { display: flex; flex-direction: column; gap: 6px; padding-top: 2px; }
+.dbc-more p { margin: 0; font-size: 13px; color: var(--muted); } .dbc-more strong { color: var(--text); }
+@media (max-width: 768px) {
+  .dbx-head small { font-size: 12.5px; }
+  .dbx-ctl .dp-step button { min-width: 44px; min-height: 44px; font-size: 20px; }
+  .dbx-ctl .dp-step b { font-size: 20px; }
+  .dbx-ctl .dp-row span { font-size: 14px; font-weight: 750; }
+  .dbx-lumpval input { font-size: 18px; min-height: 40px; }
+  .dbx-acts { flex-direction: row !important; flex-wrap: wrap; } .dbx-acts .gl-act { flex: 1 1 140px; min-height: 44px; justify-content: center; } .dbx-acts .dp-reset { flex: 1 1 100%; min-height: 40px; margin: 0 !important; }
+  .dbx-lump-go { min-height: 44px; }
+  .dbx-verdict small, .dbx-leftbox small { font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .dbc-card, .dbc-fold, .dbc-chips span { animation: none; transition: none; } }

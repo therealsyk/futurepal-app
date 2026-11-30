@@ -107,7 +107,9 @@
   .sh-tx-main small, .gx-tile small, .fx-chip, .gt-chips small, .gt-chips span, .lm-v2 small, .dbx-xtra, .pl3-xsw, .pl3-tog button { font-size: max(12px, 1em) !important; }
   .gt-chips, .gt-chips > * { min-width: 0; } .gt-chips small, .gt-chips b { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; }
   .txs-editing .sh-tx-main b, .txs-editing .sh-tx-main { min-width: 0; overflow-wrap: normal; word-break: normal; } .txs-editing .sh-tx-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .txs-del:not(#\#), .txs-editmode:not(#\#) { min-width: 36px; min-height: 36px; }
+  .txs-editmode:not(#\#) { min-width: 36px; min-height: 36px; }
+  .txs-line .txs-del:not(#\#), .txs-tr .txs-del:not(#\#), .txs-goal.txs-line .txs-del:not(#\#) { min-width: 0; min-height: 0; padding: 0; border-width: 0; }
+  .txs-editing .txs-line .txs-del:not(#\#), .txs-editing .txs-tr .txs-del:not(#\#), .txs-editing .txs-goal.txs-line .txs-del:not(#\#) { min-width: 36px; min-height: 36px; }
   .ob-toggle { position: relative; } .ob-toggle::before { content: ''; position: absolute; inset: -9px -6px; }
   .pl3-xsw:not(#\#), .pl3-cta, .pdw-simbtn { min-height: 36px; }
   .wzx .tx-row.tx-acc { flex-wrap: wrap; row-gap: 6px; } .wzx .tx-accval { flex: 1 1 100%; min-width: 0; justify-content: flex-end; }
@@ -126,4 +128,45 @@
 @media (max-width: 768px) {
   .tu-bubble { overflow-y: auto !important; scrollbar-width: none; }
   .imx-day small, .imx-m .imx-day small { font-size: 12px !important; } .imx-type, .imx-m .imx-type { font-size: 12px !important; } .imx-nm em, .imx-tags em, .imx-m .imx-nm em { font-size: 12px !important; }
+}
+
+/* Sem "…" nem frases partidas: ver useFitSheet.ts (fitText) */
+@media (max-width: 768px) {
+  .bs-sheet *, .spi-card *, .fx-sheet * { text-overflow: clip !important; }
+  .fit1 { white-space: nowrap !important; overflow: hidden !important; min-width: 0; text-overflow: clip !important; }
+  .fit1-wrap { white-space: normal !important; overflow: visible !important; overflow-wrap: anywhere; }
+}
+
+/* Menus de escolha junto ao campo: animação curta */
+@media (max-width: 768px) {
+  .fx-pop.fx-pick-pop { animation: fx-pop .14s ease both; }
+}
+
+/* Achados 320x568: alvos de toque >=40px (pseudo-elemento, sem mudar o aspeto), toast abaixo do cabeçalho, janela do limite com folga */
+@media (max-width: 768px) {
+  .tx-addbtn.rst-pop-ok:not(#\#), .gl-x:not(#\#), .gl-name .pen:not(#\#), .bs-back:not(#\#), .fx-input.fx-selectbtn:not(#\#), .fx-btn:not(#\#) { position: relative; }
+  .tx-addbtn.rst-pop-ok::before, .gl-x::before, .gl-name .pen::before, .bs-back::before, .fx-input.fx-selectbtn::before, .fx-btn::before { content: ''; position: absolute; inset: -8px -6px; min-height: 40px; }
+  .ntt-x:not(#\#) { width: 40px; height: 40px; top: 4px; right: 4px; }
+  .ntt:not(#\#) { top: calc(var(--safe-t, 0px) + 72px); }
+  .ntt .ntt-main, .ntt .nt-ask { padding-top: 8px; padding-bottom: 8px; }
+  .bs-sheet:has(.lim-sg):not(#\#) { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 400px) {
+  .dbx-legend:not(#\#) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dbx-legend button:not(#\#) { min-height: 44px; }
+  .dbx-legend small:not(#\#) { white-space: normal; overflow: visible; line-height: 1.15; }
+}
+@media (max-width: 768px) and (max-height: 700px) {
+  .bs-sheet:has(.lim-hero.goal) .lim-hero { padding: 6px 9px !important; gap: 3px !important; }
+  .bs-sheet:has(.lim-hero.goal) .lim-hero-top > :first-child { zoom: .55; } .bs-sheet:has(.lim-hero.goal) .lim-hero-top { min-height: 0 !important; gap: 8px; }
+  .bs-sheet:has(.lim-hero.goal) .lim-q small, .bs-sheet:has(.lim-hero.goal) .dpl-card small { display: none; }
+  .bs-sheet:has(.lim-hero.goal) .dpl-card { padding: 6px 10px !important; }
+  .bs-sheet:has(.lim-hero.goal) .tx-amt { font-size: 28px !important; height: 36px; min-height: 0; padding: 0; }
+  .bs-sheet:has(.lim-hero.goal) .acc-form { gap: 3px; }
+  .bs-sheet:has(.lim-hero.goal) .lim-hero-top > .lim-t { flex-direction: row; align-items: baseline; gap: 6px; white-space: nowrap; overflow: hidden; }
+  .bs-sheet:has(.lim-hero.goal) .tx-cur { display: none; }
+  .bs-sheet:has(.lim-hero.goal) .lim-hero-top em, .bs-sheet:has(.lim-hero.goal) .lim-nums small { display: none; }
+  .bs-sheet:has(.lim-hero.goal) .lim-nums > div { padding: 3px 9px; gap: 0; } .bs-sheet:has(.lim-hero.goal) .lim-nums b { font-size: 14px; }
+  .bs-sheet:has(.lim-hero.goal) .dpl-card, .bs-sheet:has(.lim-hero.goal) .dpl > * { min-height: 0 !important; }
+  .bs-sheet:has(.lim-hero.goal) .tx-addbtn { height: 36px; min-height: 0; }
 }

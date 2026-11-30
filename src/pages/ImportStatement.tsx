@@ -41,7 +41,7 @@ export function ImportStatement({ onDone }: { onDone?: () => void }) {
   const money = (c: number) => formatMoney(c, settings.currency, settings.language);
   const fileRef = useRef<HTMLInputElement>(null);
   const camRef = useRef<HTMLInputElement>(null);
-  const isMobile = useIsMobile();
+  const isMobile = useIsMobile(), apkPick = isMobile && TOUCH; // a caixa de escolher ficheiro do telemóvel só no APK (toque); o PC fica como estava
   const [howOpen, setHowOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>('pick');
   const [drag, setDrag] = useState(false);
@@ -314,13 +314,13 @@ export function ImportStatement({ onDone }: { onDone?: () => void }) {
     ].map(([d, txt], i) => <div key={i} className="im-tip" style={{ '--i': i } as CSSProperties}><span className="im-tic"><Ic d={d} size={17} /></span><p>{txt}</p></div>);
     const inputs = <>
       <input ref={fileRef} hidden type="file" accept={ACCEPT} data-testid="import-file" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />
-      {isMobile && <input ref={camRef} hidden type="file" accept="image/*" capture="environment" data-testid="import-camera" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />}
+      {apkPick && <input ref={camRef} hidden type="file" accept="image/*" capture="environment" data-testid="import-camera" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />}
     </>;
     const msg = <>
       {message && <p className="im-msg" role="status"><Ic d="M12 8v5M12 16h.01M12 3l9 16H3z" size={16} />{message}</p>}
       {aiSource && aiReady && <button type="button" className="fx-btn primary" onClick={() => runAi(aiSource)}>{t('importer.useAi')}</button>}
     </>;
-    if (isMobile) {
+    if (apkPick) {
       return (
         <div className="im-pick imp-m">
           <button type="button" className={'im-drop imp-drop' + (reading ? ' busy' : '')} onClick={() => fileRef.current?.click()} disabled={reading} data-testid="import-drop">
@@ -360,7 +360,7 @@ export function ImportStatement({ onDone }: { onDone?: () => void }) {
   const needsReview = (l: Line) => !!l.invest || !l.categoryId || l.categoryId === unknownId;
   const qn = nz(q);
   const shown = lines.filter((l) => (filter === 'all' ? true : filter === 'dup' ? l.dup : needsReview(l)) && (typeF === 'all' || l.type === typeF) && (!catF || l.categoryId === catF) && (!qn || nz(l.description).includes(qn)));
-  const nReview = lines.filter(needsReview).length, nDup = lines.filter((l) => l.dup).length;
+  const nDup = lines.filter((l) => l.dup).length;
   const box = ruleBox ?? autoBox;
   const ruleMatches = box ? matchesOf(box.words, box.type) : [];
   const ruleN = ruleMatches.length, ruleCat = box ? catOf(box.cat) : undefined;
@@ -377,7 +377,7 @@ export function ImportStatement({ onDone }: { onDone?: () => void }) {
         {stat(0, 'M4 6h16M4 12h16M4 18h10', L('Movimentos'), String(lines.length))}
         {stat(1, 'M12 5v14M5 12l7 7 7-7', L('Saídas'), money(totals.out), 'neg')}
         {stat(2, 'M12 19V5M5 12l7-7 7 7', L('Entradas'), money(totals.in), 'pos')}
-        {stat(3, 'M8 7h10v12H8zM6 17V5h10', L('Repetidos'), String(nDup), nDup ? 'warn' : '')}
+        <button type="button" className={'imx-stat-btn' + (filter === 'dup' ? ' on' : '')} disabled={nDup === 0} onClick={() => { setFilter(filter === 'dup' ? 'all' : 'dup'); setLimit(40); }} aria-pressed={filter === 'dup'} title={L('Repetidos')}>{stat(3, 'M8 7h10v12H8zM6 17V5h10', L('Repetidos'), String(nDup), nDup ? 'warn' : '')}</button>
       </div>
       <div className="imx-bar">
         <span className="imx-file"><Ic d="M6 3h8l4 4v14H6zM14 3v4h4" size={15} /><b title={fileName}>{fileName}</b></span>
@@ -429,8 +429,6 @@ export function ImportStatement({ onDone }: { onDone?: () => void }) {
         <div className="imx-seg" role="tablist" aria-label={L('Tipo')} data-k={typeF} style={{ '--k': typeF === 'all' ? 0 : typeF === 'expense' ? 1 : 2 } as CSSProperties}>
           {([['all', L('Tudo'), ''], ['expense', L('Saídas'), 'neg'], ['income', L('Entradas'), 'pos']] as const).map(([k, l, tone]) => <button key={k} type="button" role="tab" aria-selected={typeF === k} className={(typeF === k ? 'on ' : '') + tone} onClick={() => { setTypeF(k); setLimit(40); }}>{l}</button>)}
         </div>
-        <label className="imx-state"><select value={filter} onChange={(e) => { setFilter(e.target.value as 'all' | 'review' | 'dup'); setLimit(40); }} aria-label={L('Mostrar')}>
-          <option value="all">{L('Todos')} ({lines.length})</option><option value="review">{L('A rever')} ({nReview})</option><option value="dup">{L('Repetidos')} ({nDup})</option></select><Ic d="M6 9l6 6 6-6" size={13} /></label>
         {catF && catOf(catF) && <button type="button" className="imx-catf" onClick={() => setCatF('')}><CatIcon cat={catOf(catF)!} size={18} />{catLabel(t, catOf(catF)!)}<Ic d="M6 6l12 12M18 6 6 18" size={11} /></button>}
       </div>
       <div className="imx-list" role="list" aria-label={t('importer.preview')}>

@@ -1,0 +1,23 @@
+/* Alterar conta: layout compacto, cabe no ecrã sem scroll da janela */
+.apk-edit { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.apk-edit .lim-hero { gap: 8px; padding: 12px; }
+.apk-edit .lim-nums b { font-size: 18px; }
+.apk-edit .lim-q { margin: 2px 0 0; }
+.apk-edit .tx-addbtn { margin-top: 2px; }
+.apk-edit-opts { max-height: min(46vh, 400px); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding-right: 2px; }
+.apk-edit.open .apk-edit-opts { max-height: min(54vh, 460px); }
+.apk-edit .dpl-card .dpl-h { padding-top: 8px; padding-bottom: 8px; }
+.apk-edit .dpl-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; display: block; }
+
+/* Alterar conta: sem barra visível; resumos longos do plano não tapam o valor */
+.apk-edit-opts { scrollbar-width: none; overscroll-behavior: contain; } .apk-edit-opts::-webkit-scrollbar { display: none; }
+.apk-edit-opts .debt-sum, .apk-edit-opts .nac-est, .apk-edit-opts .debt-prev { font-size: 12.5px; line-height: 1.35; }
+.bs-sheet:has(.apk-edit-opts) .acc-form > .debt-prev, .bs-sheet:has(.apk-edit-opts) .acc-form > p.debt-prev { display: none; }
+
+/* Abrir "Alterar conta": sem barra de scroll a piscar e conteúdo mais rápido */
+.bs-sheet:has(.apk-edit), .bs-sheet:has(.apk-edit) > .bs-body { scrollbar-width: none; overflow-x: hidden; }
+.bs-sheet:has(.apk-edit)::-webkit-scrollbar, .bs-sheet:has(.apk-edit) > .bs-body::-webkit-scrollbar { display: none; }
+.bs-sheet:has(.apk-edit) { animation-duration: .2s !important; }
+.apk-edit .dpl-card, .apk-edit .lim-hero, .apk-edit .lim-mini { animation-duration: .16s !important; animation-delay: 0s !important; }
+
+.apk-edit .dpl-t small { white-space: normal; text-overflow: clip; overflow: visible; }

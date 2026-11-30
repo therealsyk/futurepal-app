@@ -12,9 +12,12 @@ import { debtRoom, type DebtRoom } from '../core/monthFree';
 import { loadPlanInput } from '../core/planningData';
 import type { PlanInput } from '../core/planning';
 import { joinDesc, payoff, splitDesc } from '../core/debtPlan';
+import { refreshVariableDebts } from '../core/euribor';
+import { todayISO } from '../core/dates';
 import { duration, endDate, fill } from '../ui/AccountPlan';
 import { appConfirm } from '../ui/confirm';
 import { CountMoney } from '../ui/CountMoney';
+import { CountText } from '../ui/CountText';
 import { SwitchRow } from '../ui/formFields';
 import { CatIcon, catLabel, Ic, ICON } from '../ui/fx';
 import { openTxForm } from '../ui/TxForm';
@@ -88,6 +91,30 @@ export function PaySection({ title, a, transfers, txs, accounts, money, lang, sh
     <PaymentList a={a} transfers={transfers} txs={txs} accounts={accounts} money={money} lang={lang} short={short} onDelete={onDelete} />
   </>;
   return inner ? <div className="db-inbox">{body}</div> : <section className="mv-card gl-sec">{body}</section>;
+}
+
+/** Ícone próprio das metas (alvo). */
+export const GOAL_TX_IC = 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zM12 12h.01';
+
+/** Caixa "Dinheiro reservado" de uma meta: mesmo formato dos pagamentos/entradas, a partir de `goal.contributions`. */
+export function ReserveSection({ goal, accounts, money, lang, short = 4, onAdd, onDelete }: { goal: Goal; accounts: Account[]; money: (c: number) => string; lang: string; short?: number; onAdd: () => void; onDelete: (idx: number, cents: number) => Promise<void> }) {
+  const list = (goal.contributions ?? []).map((c, idx) => ({ ...c, idx, id: String(idx) })).sort((x, y) => y.date.localeCompare(x.date) || y.idx - x.idx), n = list.length;
+  return <section className="mv-card gl-sec">
+    <SecHead title={L('Dinheiro reservado')} more={n > 0 && <Link className="gl-seemore" to="/transacoes">{L('Ver mais')}{n > short ? ` (${n})` : ''}<Ic d="M9 6l6 6-6 6" size={15} /></Link>} />
+    {!n ? <div className="pay-empty">
+      <span className="pay-empty-ic" aria-hidden="true"><i /><i /><i /><Ic d={GOAL_TX_IC} size={22} /></span>
+      <span className="pay-empty-t"><b>{L('Ainda não reservaste nada para esta meta')}</b><small>{L('Queres reservar já algum dinheiro?')}</small></span>
+      <button type="button" className="pay-empty-go" onClick={onAdd}><Ic d="M12 5v14M5 12h14" size={15} />{L('Reservar dinheiro')}</button>
+    </div> : <DayRows rows={list.slice(0, short)} lang={lang} render={(c) => {
+      const out = c.cents < 0, accName = c.accountId ? accounts.find((x) => x.id === c.accountId)?.name : '';
+      return <div key={c.id} className="sh-tx gl-tx">
+        <span className={'gl-txic goal' + (out ? ' out' : '')}><Ic d={out ? ICON.takeOut : GOAL_TX_IC} size={17} /></span>
+        <span className="sh-tx-main"><b>{c.note || (out ? L('Tirado da meta') : L('Reservado para a meta'))}</b><small>{out ? `${goal.name} → ${accName || L('Conta')}` : `${accName || L('Conta')} → ${goal.name}`}</small></span>
+        <b className={out ? 'fx-neg' : 'fx-pos'}>{out ? '−' : '+'}{money(Math.abs(c.cents))}</b>
+        <button type="button" className="gl-x gl-trash" onClick={() => onDelete(c.idx, c.cents)} aria-label={L('Apagar')}><Ic d={ICON.trash2} size={16} /></button>
+      </div>;
+    }} />}
+  </section>;
 }
 
 type Part = 'spend' | 'debt' | 'save' | 'free';
@@ -171,6 +198,29 @@ function MathBox({ b, extra, cap, money }: { b: Budget; extra: number; cap: numb
   );
 }
 
+/** Taxa da dívida em "Mais informações": cartão com a taxa (fixa ou Euribor + spread); a Euribor atualiza-se sozinha (core/euribor.ts). */
+function RateInfo({ a, reload }: { a: Account; reload: () => void }) {
+  const { plan } = splitDesc(a.description), variable = plan?.rateKind === 'variable';
+  useEffect(() => { if (variable) void refreshVariableDebts(db, todayISO()).then((n) => { if (n > 0) reload(); }); }, [a.id, variable]); // eslint-disable-line react-hooks/exhaustive-deps
+  const isVar = variable && plan?.spread !== undefined && plan.indexRate !== undefined;
+  if (!plan || (!isVar && !(plan.rate && plan.rate > 0))) return null; // sem juros: nada
+  const pct = (n: number) => n.toLocaleString(lang0() || 'pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 3 }), rate = plan.rate ?? 0;
+  const eu = Math.max(0, plan.indexRate ?? 0), sp = Math.max(0, plan.spread ?? 0), tot = eu + sp || 1, at = plan.indexAt;
+  return <section className="mv-card rate-card" aria-label={L('Taxa de juro')}>
+    <div className="rc-head">
+      <span className="rc-ic" aria-hidden="true"><Ic d="M19 5L5 19M7 7h.01M17 17h.01" size={18} /></span>
+      <div className="rc-main"><small>{L('Taxa de juro')}</small><b className="rc-num"><CountText text={`${pct(rate)}%`} /></b></div>
+      <span className={'rc-badge' + (isVar ? ' var' : '')}>{isVar ? L('Variável') : L('Fixa')}</span>
+    </div>
+    {isVar && <>
+      <div className="rc-bar" role="img" aria-label={`Euribor ${plan.index ?? 6}M ${pct(eu)}% + ${L('Spread')} ${pct(sp)}%`}><i className="e" style={{ flexGrow: eu / tot }} /><i className="s" style={{ flexGrow: sp / tot }} /></div>
+      <div className="rc-leg"><span><i className="e" />{`Euribor ${plan.index ?? 6}M ${pct(eu)}%`}</span><span><i className="s" />{`${L('Spread')} ${pct(sp)}%`}</span></div>
+      {at && <small className="rc-auto"><i className="rc-dot" />{fill(L('Média mensal do BCE, atualizada sozinha a {d}'), { d: new Date(at + 'T12:00:00').toLocaleDateString(lang0(), { day: 'numeric', month: 'short', year: 'numeric' }) })}</small>}
+    </>}
+  </section>;
+}
+const lang0 = () => document.documentElement.lang || undefined;
+
 export function DebtBoost({ a, left, txs, accounts, transfers, balOf, money, lang, reload, goals = [] }: {
   a: Account; left: number; txs: Transaction[]; accounts: Account[]; transfers: Transfer[]; balOf: (a: Account) => number; money: (c: number) => string; lang: string; reload: () => void; goals?: Goal[];
 }) {
@@ -229,6 +279,9 @@ export function DebtBoost({ a, left, txs, accounts, transfers, balOf, money, lan
   const noReserve = now > 0 && !noFunds && (restMonths !== null ? restMonths < 1 : rest === 0); // sobra, mas não chega para 1 mês de despesas
   const lumpTight = now > 0 && !noFunds && !noReserve && restMonths !== null && restMonths < 3; // fica com menos de 3 meses de reserva
   const restCls = rest < 0 ? 'neg' : rest === 0 ? 'zero' : noReserve ? 'neg' : lumpTight ? 'tight' : 'pos';
+  // a partir de 80% do que sobra já é vermelho; meses recentes no vermelho tornam tudo mais apertado (a mesma cautela das sugestões)
+  const fit2: Fit = (room.capPct === 0 && extraNow > 0) || extraNow > b.freeCents * 0.8 ? 'tight' : extraNow > b.extraCents && fit === 'ok' ? 'meh' : fit;
+  const verdict: Fit = noFunds || noReserve ? 'tight' : lumpTight && fit2 === 'ok' ? 'meh' : fit2;
   const lumpFrom = (() => {
     let need = now; const out: Array<[string, number]> = [];
     const list = accounts.filter((x) => x.type !== 'debt').map((x) => ({ x, free: Math.max(0, balOf(x) - (resv.get(x.id) ?? 0)) }))
@@ -236,9 +289,6 @@ export function DebtBoost({ a, left, txs, accounts, transfers, balOf, money, lan
     for (const { x, free } of list) { if (need <= 0) break; const take = Math.min(free, need); if (take > 0) { out.push([x.name, take]); need -= take; } }
     return { out, short: Math.max(0, need) };
   })();
-  // a partir de 80% do que sobra já é vermelho; meses recentes no vermelho tornam tudo mais apertado (a mesma cautela das sugestões)
-  const fit2: Fit = (room.capPct === 0 && extraNow > 0) || extraNow > b.freeCents * 0.8 ? 'tight' : extraNow > b.extraCents && fit === 'ok' ? 'meh' : fit;
-  const verdict: Fit = noFunds || noReserve ? 'tight' : lumpTight && fit2 === 'ok' ? 'meh' : fit2;
   const diff = nowEnd && sim ? nowEnd.months - sim.months : 0, longest = Math.max(1, nowEnd?.months ?? 0, sim?.months ?? 0);
   const interestNow = nowEnd ? Math.max(0, nowEnd.totalCents - left) : 0;
   const keepFree = Math.max(0, b.freeCents - extraNow);
@@ -254,6 +304,7 @@ export function DebtBoost({ a, left, txs, accounts, transfers, balOf, money, lan
 
   return (
     <>
+      <RateInfo a={a} reload={reload} />
       {(!mob || dtab === 'tips') && <section className="mv-card gl-sec dbx dbx-tips">
         {dseg}
         <header className="dbx-head"><span className="dbx-hic"><Ic d={BOLT} size={20} /></span><div><h2>{L('Acabar mais depressa')}</h2><small>{b.months >= 2 ? fill(L('Sugestões feitas com os teus últimos {n} meses'), { n: String(b.months) }) : L('Sugestões feitas com os teus gastos')}</small></div></header>

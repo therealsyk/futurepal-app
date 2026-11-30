@@ -1,9 +1,9 @@
 import { CountMoney } from '../ui/CountMoney';
 // Metas: cartão da lista (anel com a percentagem) e página de uma meta, com tudo o que se pode fazer nela.
 import { accKindLabel, isEmergencyAcc } from '../core/accKind';
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { db } from '../db/app-db';
 import type { Account, Goal } from '../db/database';
 import { advanceDate, contributeToGoal, removeGoalEntry, withdrawFromGoal } from '../core/finance';
@@ -24,7 +24,7 @@ import { L } from '../i18n/phrases';
 import { activeLinks } from '../core/challenges';
 import { BottomSheet } from './SimplePages';
 import { CALENDAR, GTile } from './Split';
-import { DayRows, SecHead } from './DebtBoost';
+import { ReserveSection } from './DebtBoost';
 
 const I = {
   add: 'M12 5v14M5 12h14', take: 'M5 12h14', edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', swap: 'M7 7h12l-3-3M17 17H5l3 3',
@@ -58,6 +58,7 @@ export function GoalCard({ g, acc, icon, info, money, onOpen, i }: { g: Goal; ac
 }
 
 const WALLET_IC = 'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2zM16 14.5h.01';
+const BOLT = 'M13 2 4 14h7l-1 8 9-12h-7z';
 const TARGET_IC = 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zM12 12h.01';
 
 /** Dica (não insistente) para quem junta à mão: tirar o dinheiro de uma conta, para ficar separado do que é para gastar. */
@@ -181,16 +182,62 @@ export function DeleteGoalModal({ name, account, onCancel, onConfirm }: { name: 
     </section></div>, document.body);
 }
 
+const durTxt = (n: number) => (n >= 12 && n % 12 === 0 ? (n === 12 ? L('1 ano') : fill(L('{n} anos'), { n: String(n / 12) })) : n >= 12 ? fill(L('{a} anos e {m} meses'), { a: String(Math.floor(n / 12)), m: String(n % 12) }) : n === 1 ? L('1 mês') : fill(L('{n} meses'), { n: String(n) }));
+const planTag = (n: number) => (n === 1 ? L('Em 1 mês') : n === 12 ? L('Em 1 ano') : n === 24 ? L('Em 2 anos') : fill(L('Em {d} meses'), { d: String(n) }));
+
+/** Confirmação animada ao escolher uma sugestão: antes → depois, com o prazo a encurtar. */
+function PlanConfirm({ m, n, base, nowM, eta, money, onNo, onYes }: { m: number; n: number; base: number; nowM: number; eta: string; money: (c: number) => string; onNo: () => void; onYes: () => void }) {
+  const [go, setGo] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setGo(true), 350);
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onNo(); };
+    document.addEventListener('keydown', k);
+    return () => { clearTimeout(t); document.removeEventListener('keydown', k); };
+  }, [onNo]);
+  const end = new Date(); end.setMonth(end.getMonth() + n);
+  const lang = loadSettings().language, newD = end.toLocaleDateString(lang, { month: 'long', year: 'numeric' });
+  const oldD = nowM > 0 ? (() => { const d = new Date(); d.setMonth(d.getMonth() + nowM); return d.toLocaleDateString(lang, { month: 'long', year: 'numeric' }); })() : eta;
+  const early = nowM - n, span = Math.max(nowM, n, 1);
+  return createPortal(<div className="spi-back pcf-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onNo(); }}>
+    <section className="spi-card pcf-card" role="alertdialog" aria-modal="true" aria-label={fill(L('Juntar {m} por mês?'), { m: money(m) })}>
+      <span className="pcf-ic"><i /><i /><Ic d={BOLT} size={34} /></span>
+      <h2>{fill(L('Juntar {m} por mês?'), { m: money(m) })}</h2>
+      <div className="pcf-rows">
+        <div className="pcf-row" style={{ '--i': 0 } as CSSProperties}><small>{L('Por mês')}</small>
+          <span className="pcf-ba"><span className="pcf-b">{base > 0 ? money(base) : '—'}</span><Ic d={ICON.right} size={16} /><b className="pcf-a"><CountMoney cents={m} money={money} /></b></span></div>
+        <div className="pcf-row" style={{ '--i': 1 } as CSSProperties}><small>{L('Chegas a')}</small>
+          <span className="pcf-ba"><span className="pcf-b">{oldD || '—'}</span><Ic d={ICON.right} size={16} /><b className="pcf-a">{newD}</b></span></div>
+        <div className="pcf-row good" style={{ '--i': 2 } as CSSProperties}><small>{L('Tempo ganho')}</small>
+          <span className="pcf-ba"><b className="pcf-a">{early > 0 ? fill(L('{t} mais cedo'), { t: durTxt(early) }) : nowM > 0 ? L('Sem diferença') : durTxt(n)}</b></span></div>
+      </div>
+      <div className="pcf-bars" aria-hidden="true">
+        {nowM > 0 && <div><small>{L('Agora')}</small><span><i className="old" style={{ width: `${(nowM / span) * 100}%` }} /></span></div>}
+        <div><small>{L('Novo prazo')}</small><span><i className="new" style={{ width: go ? `${(n / span) * 100}%` : nowM > 0 ? `${(nowM / span) * 100}%` : '0%' }} /></span></div>
+      </div>
+      <div className="pcf-acts"><button type="button" className="pcf-yes" onClick={onYes} autoFocus><Ic d="M20 6 9 17l-5-5" size={18} />{L('Sim, passar a juntar')}</button><button type="button" className="pcf-no" onClick={onNo}>{L('Agora não')}</button></div>
+    </section></div>, document.body);
+}
+
 export function GoalView({ g, acc, info, extra, accounts, valueOf, money, date, onBack, onEdit, reload, onNew }: {
   onNew?: () => void; extra?: ReactNode; g: Goal; acc?: Account; info: GoalInfo; accounts: Account[]; valueOf: (a: Account) => number; money: (c: number) => string; date: (iso: string) => string; onBack: () => void; onEdit: () => void; reload: () => void;
 }) {
-  const [move, setMove] = useState<'' | 'add' | 'take'>(''), [all, setAll] = useState(false);
+  const [move, setMove] = useState<'' | 'add' | 'take'>(''), nav = useNavigate();
+  const optsRef = useRef<HTMLDivElement>(null), [optIdx, setOptIdx] = useState(0);
   const debt = acc?.type === 'debt', linked = accounts.filter((a) => g.accountIds?.includes(a.id)), hand = !acc; // metas próprias: junta-se sempre aqui (a conta escolhida é só de onde sai o dinheiro)
   const left = Math.max(0, g.targetCents - info.cur), note = splitDesc(g.notes), monthly = note.plan?.monthlyCents ?? 0;
-  const log = (g.contributions ?? []).map((c, idx) => ({ ...c, idx })).reverse();
-  const plans = [3, 6, 12, 24].map((n) => ({ n, m: Math.ceil(left / n / 100) * 100 }));
-  const setPlan = async (m: number) => {
-    if (!(await appConfirm(fill(L('Passar a juntar {m} por mês nesta meta?'), { m: money(m) }), { ok: L('Sim') }))) return;
+  const base = monthly > 0 ? monthly : Math.max(0, info.per), nowM = base > 0 ? Math.ceil(left / base) : 0;
+  // 3 a 4 sugestões sempre distintas e crescentes, em valores redondos: ritmos +10/25/50/100% ou prazos 24/12/6/3 meses
+  const plans = (() => {
+    const cap = Math.max(100, Math.ceil(left / 100) * 100), r100 = (x: number) => Math.min(cap, Math.max(100, Math.ceil(x / 100) * 100));
+    const raw = (base > 0 ? [1.1, 1.25, 1.5, 2].map((r) => base * r) : [24, 12, 6, 3].map((n) => left / n)).map(r100);
+    const ms = [...new Set(raw.filter((x) => x > base))].sort((a, b) => a - b);
+    for (let x = (ms[ms.length - 1] ?? Math.max(base, 0)) + 100; ms.length < 3; x += 100) ms.push(x); // completa com passos intermédios
+    return ms.slice(0, 4).map((x) => ({ n: Math.max(1, Math.ceil(left / x)), m: x }));
+  })();
+  const [ask, setAsk] = useState<{ m: number; n: number } | null>(null);
+  const setPlan = (m: number, n: number) => setAsk({ m, n });
+  const savePlan = async (m: number) => {
+    setAsk(null);
     await db.goals.update(g.id, { notes: joinDesc(note.text, { ...(note.plan ?? {}), monthlyCents: m, startCents: 0 }), updatedAt: new Date().toISOString() });
     reload();
   };
@@ -253,37 +300,34 @@ export function GoalView({ g, acc, info, extra, accounts, valueOf, money, date, 
         {info.when && !info.when.ok && <p className="gfc-warn"><Ic d="M12 8v5M12 16h.01M12 3l9 16H3z" size={14} /><span><Hl text={info.when.long} /></span></p>}
       </section>)}
       {extra}
-      {!acc && left > 0 && <section className="mv-card gl-sec">
-        <h2>{L('Quando queres lá chegar?')}</h2>
-        <p className="gl-sub">{L('Carrega numa opção para juntares esse valor todos os meses.')}</p>
-        <div className="gl-plans gp">{plans.map((p, i) => {
-          const on = monthly === p.m;
-          const end = new Date(); end.setMonth(end.getMonth() + p.n);
+      {!acc && left > 0 && <section className="mv-card gl-sec dbx dbx-tips gsg">
+        <header className="dbx-head"><span className="dbx-hic"><Ic d={BOLT} size={20} /></span><div><h2>{L('Chegar mais cedo')}</h2><small>{g.targetDate ? fill(L('Meta para {d}'), { d: date(g.targetDate) }) : L('Sugestões feitas para esta meta')}</small></div></header>
+        <div className="dbx-pick">
+          <span className="dbx-pick-ic" aria-hidden="true"><Ic d="M12 19V5M5 12l7-7 7 7" size={16} /></span>
+          <div><b>{L('Escolhe quanto queres juntar a mais por mês')}</b>
+            <small><Ic d="M9 11V6a2 2 0 1 1 4 0v5M13 10V8a2 2 0 1 1 4 0v4M17 11a2 2 0 1 1 4 0v3a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3l-2.5-4a1.8 1.8 0 0 1 3-2L9 14" size={12} />{L('Toca numa opção para ver o que muda')}</small></div>
+          <span className="dbx-swipe" aria-hidden="true">{L('Desliza')}<Ic d="M5 12h14M13 6l6 6-6 6" size={13} /></span>
+        </div>
+        <div className="dbx-opts" ref={optsRef} onScroll={(e) => { const el = e.currentTarget, w = (el.firstElementChild as HTMLElement | null)?.offsetWidth ?? 1; setOptIdx(Math.round(el.scrollLeft / (w + 10))); }}>{plans.map((p, i) => {
+          const on = monthly === p.m, end = new Date(); end.setMonth(end.getMonth() + p.n);
+          const early = nowM - p.n, extraC = Math.max(0, p.m - base), span = Math.max(24, nowM);
           return (
-            <button key={p.n} type="button" className={'gp-opt' + (on ? ' on' : '')} style={{ ['--i' as string]: i, ['--speed' as string]: 1 - i * 0.22 }} onClick={() => setPlan(p.m)} aria-pressed={on}>
-              <span className="gp-top"><span className="gp-ic"><Ic d={['M13 2 4 14h7l-1 8 9-12h-7z', 'M12 6v6l4 2M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20z', 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4', 'M3 17l6-6 4 4 8-8M14 7h7v7'][i] ?? 'M12 6v6l4 2'} size={16} /></span>
-                <small>{p.n === 12 ? L('Em 1 ano') : p.n === 24 ? L('Em 2 anos') : fill(L('Em {d} meses'), { d: String(p.n) })}</small>
-                {on && <span className="gp-check"><Ic d="M20 6 9 17l-5-5" size={13} /></span>}</span>
-              <b className="gp-val">{money(p.m)}<em>/{L('mês')}</em></b>
-              <span className="gp-track"><i /></span>
-              <small className="gp-end">{L('Chegas lá em')} {end.toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</small>
+            <button key={p.m} type="button" className={on ? 'on' : ''} style={{ '--i': i } as CSSProperties} onClick={() => setPlan(p.m, p.n)} aria-pressed={on}>
+              <span className="dbx-otag">{planTag(p.n)}</span>
+              <b className="dbx-oplus">{base > 0 && extraC > 0 ? '+' : ''}{money(base > 0 ? extraC : p.m)}<i>/{L('mês')}</i></b>
+              <small>{fill(L('Passas a juntar {m}/mês'), { m: money(p.m) })}</small>
+              <span className="dbx-otime" aria-hidden="true"><i style={{ width: `${(p.n / span) * 100}%` }} /></span>
+              <span className="dbx-oend">{L('Chegas a')} <strong>{end.toLocaleDateString(loadSettings().language, { month: 'long', year: 'numeric' })}</strong></span>
+              {base > 0 && early > 0 && <em>{fill(L('{t} mais cedo'), { t: durTxt(early) })}</em>}
             </button>
           );
         })}</div>
+        <div className="dbx-dots" role="tablist" aria-label={L('Sugestões')}>{plans.map((p, i) => <button key={p.m} type="button" role="tab" aria-selected={optIdx === i} aria-label={planTag(p.n)} className={optIdx === i ? 'on' : ''} onClick={() => { const el = optsRef.current, c = el?.children[i] as HTMLElement | undefined; if (el && c) el.scrollTo({ left: c.offsetLeft - el.offsetLeft, behavior: 'smooth' }); }} />)}</div>
       </section>}
-      {hand && log.length > 0 && <section className="mv-card gl-sec">
-        <SecHead title={L('O que já juntaste')} more={log.length > 5 && <button type="button" className="gl-seemore" onClick={() => setAll(!all)}>{all ? L('Ver menos') : `${L('Ver mais')} (${log.length})`}<Ic d={all ? 'M6 15l6-6 6 6' : 'M9 6l6 6-6 6'} size={15} /></button>} />
-        <DayRows rows={(all ? log : log.slice(0, 5)).map((c) => ({ ...c, id: String(c.idx) }))} lang={loadSettings().language} render={(c) => (
-          <div key={c.id} className="sh-tx gl-tx">
-            <span className={'gl-txic ' + (c.cents < 0 ? 'out' : 'in')}><Ic d={c.cents < 0 ? ICON.takeOut : ICON.coins} size={17} /></span>
-            <span className="sh-tx-main"><b>{c.cents < 0 ? L('Tirar dinheiro') : L('Juntar dinheiro')}</b><small>{g.name}</small></span>
-            <b className={c.cents < 0 ? 'fx-neg' : 'fx-pos'}>{c.cents > 0 ? '+' : ''}{money(c.cents)}</b>
-            <button type="button" className="gl-x gl-trash" onClick={() => delEntry(c.idx, c.cents)} aria-label={L('Apagar')}><Ic d={ICON.trash2} size={16} /></button>
-          </div>
-        )} />
-      </section>}
+      {!debt && <ReserveSection goal={g} accounts={accounts} money={money} lang={loadSettings().language} short={4} onAdd={() => (hand ? setMove('add') : nav(`/transacoes?nova=1&para=${linked[0]?.id ?? ''}&desc=${encodeURIComponent(fill(L('Para a meta {n}'), { n: g.name }))}`))} onDelete={delEntry} />}
       {<div className="gx-end gl-end"><button type="button" className="gx-rm" onClick={() => setAskDel(true)}><Ic d={ICON.trash} size={18} />{L('Apagar meta')}</button></div>}
       {move && <MoveSheet g={g} take={move === 'take'} money={money} accounts={accounts} defAcc={linked[0]} balOf={valueOf} onClose={() => setMove('')} onDone={() => { setMove(''); reload(); }} />}
+      {ask && <PlanConfirm m={ask.m} n={ask.n} base={base} nowM={nowM} eta={info.eta} money={money} onNo={() => setAsk(null)} onYes={() => { savePlan(ask.m).catch(() => {}); }} />}
       {askDel && <DeleteGoalModal name={g.name} account={acc?.name} onCancel={() => setAskDel(false)} onConfirm={() => { setAskDel(false); del(); }} />}
     </div>
   );

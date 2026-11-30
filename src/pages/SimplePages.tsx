@@ -120,7 +120,7 @@ export function SimpleAccounts() {
   const saveEdit = async (a: Account, e: AccountEdit) => {
     const before = balOf(a), old = splitDesc(a.description).plan, v = e.balCents;
     // dívida: o que devia no início não muda quando a pessoa corrige quanto deve agora (a não ser que deva mais)
-    const plan = a.type === 'spending' ? null : { monthlyCents: e.monthlyCents, startCents: a.type === 'debt' ? Math.max(v, old?.startCents ?? Math.max(a.initialBalanceCents, before)) : old?.startCents ?? 0, rate: (a.type === 'debt' && e.rate) || undefined, goalId: old?.goalId, ...(a.type === 'debt' && (e.kind ?? old?.kind) ? { kind: e.kind ?? old?.kind } : {}), ...(a.type === 'debt' && (e.term === undefined ? old?.term : e.term) ? { term: (e.term === undefined ? old?.term : e.term)! } : {}), ...(e.end ? { end: e.end } : {}), ...(a.type !== 'debt' && e.target ? { target: e.target } : {}) };
+    const plan = a.type === 'spending' ? null : { monthlyCents: e.monthlyCents, startCents: a.type === 'debt' ? Math.max(v, old?.startCents ?? Math.max(a.initialBalanceCents, before)) : old?.startCents ?? 0, rate: (a.type === 'debt' && e.rate) || undefined, goalId: old?.goalId, ...(a.type === 'debt' && (e.kind ?? old?.kind) ? { kind: e.kind ?? old?.kind } : {}), ...(a.type === 'debt' && (e.term === undefined ? old?.term : e.term) ? { term: (e.term === undefined ? old?.term : e.term)! } : {}), ...(a.type === 'debt' && old?.rateKind === 'variable' ? { rateKind: old.rateKind, index: old.index, spread: old.spread, indexRate: old.indexRate, indexAt: old.indexAt } : {}), ...(e.end ? { end: e.end } : {}), ...(a.type !== 'debt' && e.target ? { target: e.target } : {}) };
     // acompanhamento (meta ligada à conta): data limite e quanto juntar
     if (plan && e.goal) {
       const total = a.type === 'debt' ? plan.startCents : e.targetCents, g = goals.find((x) => x.id === old?.goalId);
@@ -144,8 +144,10 @@ export function SimpleAccounts() {
     closeEdit(); reload();
   };
   const delAcc = async (a: Account) => {
+    if ((d?.accounts ?? []).filter((x) => x.type === a.type).length <= 1 && a.type === 'spending') return; // tem de existir sempre uma conta de gastos
     const gid = splitDesc(a.description).plan?.goalId;
-    if (!(await appConfirm(`${L('Apagar conta')} "${a.name}"?` + (gid ? ' ' + L('O acompanhamento desta conta também é apagado.') : '')))) return;
+    if (a.isDefault && !(await appConfirm(`"${a.name}" ${L('é a tua conta principal. Se a apagares, outra conta passa a ser a principal.')} ${L('Queres mesmo apagar?')}`, { ok: L('Sim, apagar'), danger: true }))) return;
+    if (!(await appConfirm(`${L('Apagar conta')} "${a.name}"?` + (gid ? ' ' + L('O acompanhamento desta conta também é apagado.') : ''), { danger: true }))) return;
     const t2 = new Date().toISOString();
     if (gid) await db.goals.update(gid, { deletedAt: t2, updatedAt: t2 });
     for (const x of await db.recurrings.toArray()) if (x.toAccountId === a.id && x.deletedAt === null) await db.recurrings.update(x.id, { deletedAt: t2, updatedAt: t2 }); // sem transferências para uma conta que já não existe
@@ -225,7 +227,7 @@ export function SimpleAccounts() {
       {form && <NewAccount key={preset ?? (prefill ? 'pre' : 'new') + tab} initial={preset ? 'savings' : tab === 'debt' ? 'debt' : 'savings'} efAuto={efAuto} preset={preset ? { monthly: preset } : prefill ? { monthly: '', name: prefill.name, bal: prefill.bal } : undefined} accounts={d?.accounts ?? []} balOf={balOf} money={money} endText={endText} onClose={() => { setForm(false); setPreset(null); setPrefill(null); }}
         onDone={(k, next) => { reload(); setPrefill(null); if (next) { setTab('savings'); setPreset(next.saveMonthly); setForm(true); } else { setForm(false); setPreset(null); setTab(k); } }} />}
       {editing && <NewAccount key={editing.id} initial={editing.type} presetMonthly={presetM} accounts={d?.accounts ?? []} balOf={balOf} money={money} endText={endText} onClose={() => { closeEdit(); setPresetM(undefined); }} onDone={() => setPresetM(undefined)}
-        edit={{ acc: editing, goal: goals.find((x) => x.id === splitDesc(editing.description).plan?.goalId), onSave: (e) => saveEdit(editing, e), onDelete: editing.isDefault ? undefined : () => delAcc(editing) }} />}
+        edit={{ acc: editing, goal: goals.find((x) => x.id === splitDesc(editing.description).plan?.goalId), onSave: (e) => saveEdit(editing, e), onDelete: (d?.accounts ?? []).filter((x) => x.type === 'spending').length <= 1 && editing.type === 'spending' ? undefined : () => delAcc(editing) }} />}
     </div>
   );
 }
@@ -375,9 +377,10 @@ export function SimpleLimits() {
             {(() => {
               const spent = spentIn(edit.categoryId), newC = Math.abs(parseMoneyToCents(editAmt) ?? 0), pctU = newC > 0 ? Math.min(100, Math.round((spent / newC) * 100)) : 0, over = newC > 0 && spent > newC;
               const avg = avg3(edit.categoryId), cur0 = edit.limitCents;
-              const opts: Array<{ v: number; l: string }> = [];
-              const add = (v: number, l: string) => { if (v > 0 && !opts.some((o) => o.v === v)) opts.push({ v, l }); };
-              add(cur0, L('Atual')); add(round5(cur0 * 0.9), '−10%'); add(round5(cur0 * 1.1), '+10%'); if (avg > 0) add(round5(avg), L('Média 3 meses'));
+              const opts: Array<{ v: number; l: string; ic: string; k: string }> = [];
+              const add = (v: number, l: string, ic: string, k: string) => { if (v > 0 && !opts.some((o) => o.v === v)) opts.push({ v, l, ic, k }); };
+              add(cur0, L('Atual'), '📍', 'cur'); add(round5(cur0 * 0.9), L('Poupar'), '⬇', 'less'); add(round5(cur0 * 1.1), L('Mais margem'), '⬆', 'more'); if (avg > 0) add(round5(avg), L('Média 3 meses'), '📊', 'avg');
+              const recV = opts.length ? (avg > 0 ? opts.reduce((m, o) => (Math.abs(o.v - avg) < Math.abs(m.v - avg) ? o : m)).v : (opts.find((o) => o.k === (spent > cur0 ? 'more' : 'less')) ?? opts[0]).v) : 0;
               return <>
                 <div className={'lim-hero' + (over ? ' over' : '')}>
                   <div className="lim-hero-top"><CatIcon cat={c ?? {}} size={44} /><span className="lim-t"><small>{L('Limite de')}</small><b>{c ? catLabel(t, c) : '—'}</b></span><em>{over ? L('Ultrapassado') : L('Dentro do limite')}</em></div>
@@ -386,7 +389,7 @@ export function SimpleLimits() {
                 </div>
                 <p className="hw-q lim-q">{L('Máximo por mês')}<small>{L('O valor que não queres passar nesta categoria.')}</small></p>
                 <AmountField bare value={editAmt} onChange={setEditAmt} currency={s.currency} cls={missEdit.cls('amount')} autoFocus />
-                {opts.length > 0 && <div className="lim-chips" role="group" aria-label={L('Valores sugeridos')}>{opts.map((o) => <button key={o.v} type="button" className={'lim-chip' + (newC === o.v ? ' on' : '')} onClick={() => setEditAmt((o.v / 100).toFixed(2).replace('.', ','))}><small>{o.l}</small>{money(o.v)}</button>)}</div>}
+                {opts.length > 0 && <div className="lim-sg"><p className="lim-sg-h"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" /></svg><b>{L('Sugestões')}</b></p><div className="lim-chips" role="group" aria-label={L('Valores sugeridos')}>{opts.map((o, i) => { const pc = Math.min(100, Math.round((spent / o.v) * 100)); return <button key={o.v} type="button" className={'lim-chip k-' + o.k + (newC === o.v ? ' on' : '')} style={{ '--i': i } as CSSProperties} aria-pressed={newC === o.v} onClick={() => setEditAmt((o.v / 100).toFixed(2).replace('.', ','))}>{o.v === recV && <em className="lim-rec">{L('Recomendado')}</em>}<span className="lim-top"><i className="lim-ic" aria-hidden="true">{o.ic}</i><small>{o.l}</small></span><span className="lim-v">{money(o.v)}</span><span className="lim-bar2" aria-hidden="true"><b style={{ width: pc + '%' }} /></span><span className="lim-pc">{L('Já gastaste')} {pc}%</span><u aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg></u></button>; })}</div></div>}
               </>;
             })()}
             <div className="dpl k-goal"><DplCard i={0} ic={FI.date} title={editHas ? L('Até ao mês') : L('Tem data limite?')} sub={editHas ? L('O limite repete-se até este mês') : L('Se não ativares, fica só para este mês')} on={editHas} onToggle={setEditHas}>

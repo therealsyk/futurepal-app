@@ -3,7 +3,7 @@
 import type { Account, Goal, Transfer } from '../db/database';
 
 /** rate = juro por ano, em %; kind = de que é a dívida (habitação, carro...); auto = juntar sozinho todos os meses (metas). */
-export interface DebtPlan { monthlyCents: number; startCents: number; rate?: number; goalId?: string; kind?: string; auto?: GoalAuto; term?: DebtTerm; end?: string; target?: number } // end/target: data limite e objetivo, mesmo sem meta ligada
+export interface DebtPlan { monthlyCents: number; startCents: number; rate?: number; goalId?: string; kind?: string; auto?: GoalAuto; term?: DebtTerm; end?: string; target?: number; rateKind?: 'fixed' | 'variable'; index?: 3 | 6 | 12; spread?: number; indexRate?: number; indexAt?: string } // rateKind...indexAt: taxa variável (Euribor + spread); rate = indexRate + spread. end/target: data limite e objetivo, mesmo sem meta ligada
 /** Empréstimo com prazo conhecido (nº de prestações mensais) e data em que começou: a data final calcula-se daqui. */
 export interface DebtTerm { n: number; start: string }
 /** Juntar a uma meta todos os meses: próxima data (AAAA-MM-DD), conta onde fica reservado e dia do mês. */
@@ -19,18 +19,23 @@ export function splitDesc(desc: string | undefined): { text: string; plan: DebtP
   const au = (p[5] || '').split('|'), auto = /^\d{4}-\d{2}-\d{2}$/.test(au[0]) ? { next: au[0], acc: au[1] || '', day: Number(au[2]) || Number(au[0].slice(8)) } : null;
   const pe = /^\d{4}-\d{2}-\d{2}$/.test(p[7] || '') ? p[7] : '', pt = /^\d+$/.test(p[8] || '') ? Number(p[8]) : 0;
   const tm = (p[6] || '').split('|'), term = /^\d+$/.test(tm[0]) && /^\d{4}-\d{2}-\d{2}$/.test(tm[1] || '') ? { n: Number(tm[0]), start: tm[1] } : null;
-  return { text, plan: { monthlyCents: Number(p[0]), startCents: Number(p[1]), ...(rate > 0 ? { rate } : {}), ...(p[3] ? { goalId: p[3] } : {}), ...(p[4] ? { kind: p[4] } : {}), ...(auto ? { auto } : {}), ...(term ? { term } : {}), ...(pe ? { end: pe } : {}), ...(pt > 0 ? { target: pt } : {}) } };
+  const vr = (p[9] || '').split('|'), ix = Number(vr[1]);
+  const variable = vr[0] === 'v' && (ix === 3 || ix === 6 || ix === 12) && vr[2] !== '' && vr[3] !== '' && Number.isFinite(Number(vr[2])) && Number.isFinite(Number(vr[3]));
+  return { text, plan: { monthlyCents: Number(p[0]), startCents: Number(p[1]), ...(rate > 0 ? { rate } : {}), ...(p[3] ? { goalId: p[3] } : {}), ...(p[4] ? { kind: p[4] } : {}), ...(auto ? { auto } : {}), ...(term ? { term } : {}), ...(pe ? { end: pe } : {}), ...(pt > 0 ? { target: pt } : {}), ...(variable ? { rateKind: 'variable' as const, index: ix as 3 | 6 | 12, spread: Number(vr[2]), indexRate: Number(vr[3]), ...(/^\d{4}-\d{2}-\d{2}$/.test(vr[4] || '') ? { indexAt: vr[4] } : {}) } : {}) } };
 }
 
 export function joinDesc(text: string, plan: DebtPlan | null): string {
   const clean = text.replace(/⁣.*$/s, '').trim();
   if (!plan) return clean;
   // campos opcionais sempre no fim e pela mesma ordem: tipo, automático, prazo, data limite, objetivo (vazios no fim saem)
-  const extra = [plan.kind ?? '', plan.auto ? `${plan.auto.next}|${plan.auto.acc}|${plan.auto.day}` : '', plan.term ? `${plan.term.n}|${plan.term.start}` : '', plan.end ?? '', plan.target ? String(plan.target) : ''];
+  const extra = [plan.kind ?? '', plan.auto ? `${plan.auto.next}|${plan.auto.acc}|${plan.auto.day}` : '', plan.term ? `${plan.term.n}|${plan.term.start}` : '', plan.end ?? '', plan.target ? String(plan.target) : '', plan.rateKind === 'variable' && plan.index && plan.spread !== undefined && plan.indexRate !== undefined ? `v|${plan.index}|${plan.spread}|${plan.indexRate}|${plan.indexAt ?? ''}` : ''];
   while (extra.length && !extra[extra.length - 1]) extra.pop();
   const tail = extra.length ? ':' + extra.join(':') : '';
   return `${clean}${SEP}${plan.monthlyCents}:${plan.startCents}:${plan.rate ?? ''}:${plan.goalId ?? ''}${tail}`;
 }
+
+/** Taxa total de um crédito de taxa variável: Euribor atual + spread (arredondada a 3 casas). */
+export const variableRate = (indexRate: number, spread: number) => Math.round((indexRate + spread) * 1000) / 1000;
 
 const i = (p: DebtPlan | null) => (p?.rate && p.monthlyCents > 0 ? p.rate / 1200 : 0); // juro do mês
 

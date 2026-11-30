@@ -157,6 +157,8 @@ html[data-theme="light"] .spi-back.dbx-back { background: rgba(240, 242, 248, .7
 .gl-txic.in { --c: var(--pos, #5ee0a0); color: #05301a; background: linear-gradient(140deg, color-mix(in srgb, var(--c) 85%, #fff), color-mix(in srgb, var(--c) 70%, #000)); }
 .gl-txic.out { --c: var(--amber, #ffb02e); color: #2a1a00; background: linear-gradient(140deg, color-mix(in srgb, var(--c) 85%, #fff), color-mix(in srgb, var(--c) 70%, #000)); }
 .gl-txic.debt { --c: var(--mv); color: var(--mv-ink, #032a2d); background: linear-gradient(140deg, color-mix(in srgb, var(--c) 85%, #fff), color-mix(in srgb, var(--c) 65%, #000)); }
+.gl-txic.goal { --c: var(--mv); color: var(--mv-ink, #032a2d); background: linear-gradient(140deg, color-mix(in srgb, var(--c) 85%, #fff), color-mix(in srgb, var(--c) 65%, #000)); }
+.gl-txic.goal.out { --c: var(--amber, #ffb02e); color: #2a1a00; }
 .gl-tx:hover .gl-txic { transform: scale(1.06) rotate(-4deg); }
 .gl-tx { border-radius: 14px; transition: background .2s; }
 .gl-tx:hover { background: color-mix(in srgb, var(--text) 3%, transparent); }

@@ -5,8 +5,20 @@
   .txs-editmode.on:not(#\#) { background: var(--accent, var(--mv)); border-color: var(--accent, var(--mv)); color: #fff; }
   .txs-editmode:not(#\#):active { transform: scale(.92); }
   /* por omissao escondidos */
-  .txs-line .txs-del:not(#\#), .txs-tr .txs-del:not(#\#), .txs-goal.txs-line .txs-del:not(#\#) { width: 0 !important; margin-left: 0 !important; opacity: 0 !important; overflow: hidden; pointer-events: none; transition: width .22s ease, margin .22s ease, opacity .22s ease !important; }
+  .txs-line .txs-del:not(#\#), .txs-tr .txs-del:not(#\#), .txs-goal.txs-line .txs-del:not(#\#) { width: 0 !important; margin-left: -12px !important; opacity: 0 !important; overflow: hidden; pointer-events: none; transition: width .22s ease, margin .22s ease, opacity .22s ease !important; }
   /* modo edicao */
   .txs-editing .txs-line .txs-del:not(#\#), .txs-editing .txs-tr .txs-del:not(#\#), .txs-editing .txs-goal.txs-line .txs-del:not(#\#) { width: 34px !important; margin-left: 6px !important; opacity: 1 !important; pointer-events: auto; }
   .txs-editing .txs-tr .txs-del:not(#\#) { margin-left: -6px !important; }
+}
+/* apk-tx: dinheiro sempre visivel, sem scroll horizontal (<=768px) */
+@media (max-width: 768px) {
+  .txs-new:not(#\#), .txs-new .mv-card, .txs-new .sh-day, .txs-line, .txs-tr, .txs-goal { min-width: 0; max-width: 100%; box-sizing: border-box; }
+  .txs-line > .txs-row, .txs-tr > .sh-tx-link, .txs-row .sh-tx-main, .txs-tr .sh-tx-main { min-width: 0; }
+  .txs-row .sh-tx-main, .txs-tr .sh-tx-main { flex: 1 1 0; overflow-wrap: anywhere; }
+  .txs-line > .txs-row > b:last-child, .txs-tr > b, .txs-goalv, .txs-goal > b, .txs-stats b { flex: none !important; white-space: nowrap !important; overflow: visible !important; text-overflow: clip !important; margin-left: auto; text-align: right; max-width: none; }
+}
+@media (max-width: 340px) {
+  html.pcm .txs-new > .pf:not(#\#) { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; width: 100% !important; max-width: 100% !important; min-width: 0; gap: 10px; }
+  html.pcm .txs-new > .pf:not(#\#) .pf-seg { width: 100% !important; min-width: 0 !important; grid-column: 1 / -1; }
+  html.pcm .txs-new > .pf:not(#\#) .pf-nav { width: 100% !important; min-width: 0 !important; }
 }

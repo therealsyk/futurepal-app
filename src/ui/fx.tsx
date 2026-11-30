@@ -294,7 +294,17 @@ export function Popover({ anchor, open, onClose, children, minWidth = 220, class
             return;
           }
         }
-        setPos({ left: 8, bottom: 84, width: vw - 16, maxH: loose ? Math.max(300, vh - 140) : Math.max(200, Math.min(Math.round(vh * 0.55), vh - 200)) }); return;
+        // fora de janelas: cola ao campo (por baixo se couber, senão por cima), acima da barra de separadores
+        if (!loose) {
+          const tab = document.querySelector('.mb-tabbar')?.getBoundingClientRect();
+          const bottomLimit = tab && tab.height > 0 && tab.top > vh / 2 ? tab.top : vh - 8;
+          const below = bottomLimit - a.bottom - 10, above = a.top - 12;
+          const w = Math.min(Math.max(a.width, 220), vw - 16), l = Math.max(8, Math.min(a.left, vw - 8 - w));
+          if (below >= 160 || below >= above) setPos({ left: l, top: a.bottom + 6, width: w, maxH: Math.max(120, Math.min(360, below)) });
+          else setPos({ left: l, bottom: vh - a.top + 6, width: w, maxH: Math.max(120, Math.min(360, above)) });
+          return;
+        }
+        setPos({ left: 8, bottom: 84, width: vw - 16, maxH: Math.max(300, vh - 140) }); return;
       }
       // dentro de uma janela, a lista não sai dela (para os lados, e para cima/baixo se houver espaço)
       const host = loose ? undefined : anchor.current?.closest('.fx-sheet, .bs-sheet')?.getBoundingClientRect();

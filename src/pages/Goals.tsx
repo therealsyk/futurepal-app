@@ -19,6 +19,9 @@ import { PageHead, Sheet, Field, Toggle, EmptyState, Ic, ICON, useAccounts, Cate
 import { DatePicker } from '../ui/DatePicker';
 import { todayISO } from '../core/dates';
 import { FREE_LIMITS, withinFreeLimit } from '../core/plan';
+import { observeFit } from '../ui/useFitLine';
+// APK: ajusta o texto das caixas de Metas (também as da vista simples) para caber numa linha
+if (typeof document !== 'undefined') { if (document.body) observeFit(document.body); else addEventListener('DOMContentLoaded', () => observeFit(document.body)); }
 
 function Ring({ pct, size = 92 }: { pct: number; size?: number }) {
   const r = size / 2 - 7, c = 2 * Math.PI * r;
