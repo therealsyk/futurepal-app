@@ -21,6 +21,7 @@ import { AddTile, EmptyState } from '../ui/EmptyState';
 import '../ui/recurring-teaser.css';
 import { AmountField, CategoryRow, DateRow, FI, Row, SwitchRow, TextRow } from '../ui/formFields';
 import { CatIcon, catLabel, Ic, ICON, PickMenu } from '../ui/fx';
+import { suggestCategory } from '../core/statementImport';
 import { GoalRing } from '../ui/GoalRing';
 import { useMissing } from '../ui/missing';
 import { initialPeriod, PeriodFilter, periodRange, type Period } from '../ui/PeriodFilter';
@@ -74,6 +75,11 @@ export function RecurringPage() {
   const [rm, setRm] = useState(false), [rmBusy, setRmBusy] = useState(false);
   useEffect(() => { if (!cutIds.length || !d) return; const o: Record<string, boolean> = {}; for (const p of [...added, ...found]) o[p.key] = !!p.recId && cutIds.includes(p.recId); setOff(o); setTimeout(() => document.querySelector('.rc-save')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350); window.history.replaceState(null, '', window.location.href.split('?')[0]); }, [d]); // eslint-disable-line react-hooks/exhaustive-deps
   const catOf = (id: string) => d?.cats.find((c) => c.id === id);
+  // ícone pelo nome do pagamento (Netflix → Subscrições, Renda → Renda…); se o nome não disser nada, fica o da categoria escolhida
+  const picOf = (p: { name: string; categoryId: string }) => {
+    const g = p.name && d ? suggestCategory(p.name, 'expense', d.cats, []) : undefined, c = g ? catOf(g) : undefined;
+    return c && c.nameKey !== 'catOther' && c.nameKey !== 'catUnknown' ? c : catOf(p.categoryId);
+  };
   const all = [...added, ...found], range = periodRange(per);
   const sums = all.map((p) => inPeriod(p, range.from, range.to)), paid = sums.reduce((a, x) => a + x.paid, 0), due = sums.reduce((a, x) => a + x.due, 0);
   const spent = (d?.txs ?? []).filter((x) => x.type === 'expense' && x.date >= range.from && x.date <= range.to).reduce((a, x) => a + x.amountCents, 0);
@@ -85,7 +91,7 @@ export function RecurringPage() {
   const title = (p: Payment) => p.name || (catOf(p.categoryId) ? catLabel(t, catOf(p.categoryId)!) : L('Pagamento'));
   const card = (p: Payment, i: number) => (
     <button type="button" key={p.recId ?? p.key} className="mv-card gl-card rc-card" style={{ '--i': i } as CSSProperties} onClick={() => setEdit(p)}>
-      <span className="rc-ic"><CatIcon cat={catOf(p.categoryId) ?? {}} size={54} /></span>
+      <span className="rc-ic"><CatIcon cat={picOf(p) ?? {}} size={54} /></span>
       <span className="gl-main"><b className="gl-name">{title(p)}</b><span className="gl-money">{kindOf(p)} · {t('goals.' + p.frequency)}</span><span className="gl-chips"><em className={p.daysUntil <= 3 ? 'due' : ''}><Ic d={CALENDAR} size={13} />{when(p.daysUntil)}</em></span></span>
       <span className="rc-val"><b className="fx-neg">−{money(p.cents)}</b><small>{money(p.monthlyCents * 12)}/{L('ano')}</small></span>
     </button>
@@ -122,7 +128,7 @@ export function RecurringPage() {
         <h2><span className="pco-mic"><Ic d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" size={18} /></span>{L('Encontrámos estes')}</h2>
         <div className="gl-grid">{found.map((p, i) => (
           <div key={p.key} className="mv-card rc-found" style={{ '--i': i } as CSSProperties}>
-            <span className="rc-ic"><CatIcon cat={catOf(p.categoryId) ?? {}} size={50} /></span>
+            <span className="rc-ic"><CatIcon cat={picOf(p) ?? {}} size={50} /></span>
             <span className="gl-main"><b className="gl-name">{title(p)}</b><span className="gl-money">{money(p.cents)} · {t('goals.' + p.frequency)}</span></span>
             <span className="rc-btns"><button type="button" className="rc-no" onClick={() => ignore(p.key)} aria-label={`${L('Não é recorrente')}: ${title(p)}`} title={L('Não é recorrente')}><Ic d={ICON.close} size={18} /></button><button type="button" className="rc-yes" onClick={() => { adopt(p).catch(() => {}); }}><Ic d={ICON.plus} size={17} />{L('Adicionar')}</button></span>
           </div>

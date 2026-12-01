@@ -37,6 +37,7 @@ import './ui/tour.css';
 import './ui/no-account.css';
 import './ui/forecast-empty.css';
 import './ui/pc-fixes.css';
+import './ui/cat-rules-ui.css';
 import './ui/apk-sizes.css'; // visita guiada em missões
 import './ui/empty-states.css';
 import './ui/import-nudge.css'; // estados vazios animados

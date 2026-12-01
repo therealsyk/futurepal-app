@@ -105,7 +105,7 @@ export const Salaries = () => {
   const isCurrentYear = year === today.getFullYear();
   const months = isCurrentYear ? today.getMonth() + 1 : 12;
   const start = isCurrentYear && summary !== null && income === 0; // ainda sem rendimentos: primeiro pergunta-se quanto recebe
-  const avg = (v: number) => t('pco.avgMonth', { v: fmt(Math.round(v / months)) });
+  const avg = (v: number) => (v === 0 ? undefined : t('pco.avgMonth', { v: fmt(Math.round(v / months)) }));
 
   return (
     <div className={'fx-page sal-page' + (shown ? ' pg-ready' : ' pg-wait')}>
@@ -132,8 +132,8 @@ export const Salaries = () => {
           <small className="sal-hsub">{t('salaries.plusExtras', { value: fmt(extrasTotal) })}</small>
           <span className="sal-hbar" aria-hidden="true"><i className="exp" style={{ width: `${income > 0 ? Math.min(100, (expense / income) * 100) : 0}%` }} /><i className="sav" style={{ width: `${income > 0 ? Math.max(0, Math.min(100, (saved / income) * 100)) : 0}%` }} /></span>
           <div className="sal-hstats">
-            <span className="exp"><small>{L('Despesas')}</small><b><CountText text={fmt(expense)} /></b><em>{fmt(Math.round(expense / months))}/{L('mês')}</em></span>
-            <span className={saved < 0 ? 'exp' : 'sav'}><small>{L('Poupança')}</small><b><CountText text={fmt(saved)} /></b><em>{fmt(Math.round(saved / months))}/{L('mês')}</em></span>
+            <span className="exp"><small>{L('Despesas')}</small><b><CountText text={fmt(expense)} /></b>{expense !== 0 && <em>{fmt(Math.round(expense / months))}/{L('mês')}</em>}</span>
+            <span className={saved < 0 ? 'exp' : 'sav'}><small>{L('Poupança')}</small><b><CountText text={fmt(saved)} /></b>{saved !== 0 && <em>{fmt(Math.round(saved / months))}/{L('mês')}</em>}</span>
             <span className="rate"><small>{L('Taxa de poupança')}</small><b><CountText text={income > 0 ? `${Math.round(rate * 100)}%` : '—'} /></b></span>
           </div>
         </section>;

@@ -56,7 +56,7 @@ export function DupButton() {
 function DupReview() {
   const { t: tt } = useTranslation();
   const pairs = usePairs(), [accs, setAccs] = useState<Account[]>([]), [done, setDone] = useState<Record<string, { c: Choice; undo: () => Promise<void> }>>({});
-  const [list, setList] = useState<Pair[] | null>(null), [cats, setCats] = useState<Category[]>([]), [open, setOpen] = useState<Record<string, boolean>>({}); // as duas caixas abrem de forma independente, para as poderes comparar
+  const [at, setAt] = useState(0), [list, setList] = useState<Pair[] | null>(null), [cats, setCats] = useState<Category[]>([]), [open, setOpen] = useState<Record<string, boolean>>({}); // as duas caixas abrem de forma independente, para as poderes comparar
   useEffect(() => { db.accounts.toArray().then(setAccs).catch(() => {}); db.categories.toArray().then(setCats).catch(() => {}); }, []);
   useEffect(() => { if (pairs && !list) setList(pairs); }, [pairs, list]);
   if (!list) return <div className="dup-skel" />;
@@ -94,13 +94,19 @@ function DupReview() {
       </dl></div></div>
     </button>;
   };
-  const pending = list.filter((p) => !done[p.id]), cur = pending[0], total = list.length, decided = total - pending.length;
+  const pending = list.filter((p) => !done[p.id]), pos = Math.min(at, Math.max(0, pending.length - 1)), cur = pending[pos], total = list.length, decided = total - pending.length;
+  const go = (d: number) => setAt(Math.max(0, Math.min(pending.length - 1, pos + d)));
   const same = (p: Pair) => [L('Mesmo valor'), L('Mesma descrição'), p.a.date === p.b.date ? L('Mesmo dia') : L('Datas próximas')];
   const undo = async (id: string) => { await done[id].undo(); const n = { ...done }; delete n[id]; setDone(n); window.dispatchEvent(new Event('wallet:tx-saved')); };
 
   return (
     <div className="dup">
       <div className="dup-prog" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={decided}><i><em style={{ width: `${(decided / Math.max(1, total)) * 100}%` }} /><span>{pending.length ? fill(L('{a} de {b} por rever'), { a: String(decided + 1), b: String(total) }) : L('Tudo revisto')}</span></i></div>
+      {cur && pending.length > 1 && <div className="dup-nav" role="group" aria-label={L('Navegar entre repetidos')}>
+        <button type="button" onClick={() => go(-1)} disabled={pos === 0} aria-label={L('Anterior')}><Ic d="M15 18l-6-6 6-6" size={18} /></button>
+        <span><b>{pos + 1}</b> / {pending.length}<small>{L('Possíveis repetidos')}</small></span>
+        <button type="button" onClick={() => go(1)} disabled={pos >= pending.length - 1} aria-label={L('Seguinte')}><Ic d="M9 18l6-6-6-6" size={18} /></button>
+      </div>}
       {cur ? <article className="dup-focus" key={cur.id}>
         <p className="dup-q">{L('Estes dois movimentos são o mesmo?')}</p>
         <div className="dup-two">{card(cur.a, 'a')}<span className="dup-vs">=</span>{card(cur.b, 'b')}</div>

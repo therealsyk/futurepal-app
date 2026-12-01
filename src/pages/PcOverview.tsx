@@ -174,7 +174,7 @@ export function PcOverview() {
   const upTo = chartY < now.getFullYear() ? 11 : chartY === now.getFullYear() ? now.getMonth() : 0;
   const ratio = (x: number) => (a.inc > 0 ? x / a.inc : 0);
   const long = yearly || ranged;
-  const avg = (v: number) => (long ? t('pco.avgMonth', { v: money(Math.round(v / months)) }) : t('pco.avgDay', { v: money(Math.round(v / days)) }));
+  const avg = (v: number) => (v === 0 ? undefined : long ? t('pco.avgMonth', { v: money(Math.round(v / months)) }) : t('pco.avgDay', { v: money(Math.round(v / days)) }));
   const vm = yearly ? 'year' : ranged ? 'range' : 'month';
   const em = { y: ranged ? endY : per.y, m: ranged ? endM : per.m };
   const multiMonth = yearly || (ranged && range.from.slice(0, 7) !== range.to.slice(0, 7));

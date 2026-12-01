@@ -213,6 +213,17 @@ function texts(money: (c: number) => string, cat: (id?: string) => string) {
 // ───────────────────────── o pop-up
 type View = 'home' | 'evo' | 'goals' | 'limits' | 'save' | 'debt' | 'cats' | 'ins' | 'win';
 const FULL: Array<[Exclude<View, 'home'>, string, () => string]> = [['evo', '📈', () => L('Evolução')], ['goals', '🎯', () => L('Metas')], ['limits', '🚦', () => L('Limites')], ['save', '🐷', () => L('Poupanças')], ['debt', '💳', () => L('Dívidas')], ['cats', '🛒', () => L('Categorias')], ['ins', '💡', () => L('Insights')], ['win', '🏅', () => L('Conquistas')]];
+/** Só aparecem os separadores que têm algo a mostrar (sem dívidas, limites, metas… não há páginas vazias). Sugestões: só se gastou mais do que poupou. */
+function showTab(r: MonthReport, id: string): boolean {
+  switch (id) {
+    case 'goals': return r.goals.length > 0;
+    case 'limits': return r.plans.limits.length > 0;
+    case 'save': return r.plans.saves.length > 0 || r.core.saved > 0;
+    case 'debt': return r.plans.debts.length > 0;
+    case 'ins': return r.net < 0 || (r.core.rate !== null && r.core.rate < 0.1);
+    default: return true;
+  }
+}
 
 export function MonthReportDialog({ y, m, onClose }: { y: number; m: number; onClose: () => void }) {
   const { t } = useTranslation();
@@ -244,11 +255,12 @@ export function MonthReportDialog({ y, m, onClose }: { y: number; m: number; onC
   const heading = !r || r.empty ? `${L('Como correu')} ${cap(mName(y, m))}` : tone === 'perfect' ? f(L('{m}: um mês perfeito!'), { m: cap(mName(y, m)) }) : tone === 'good' ? title : tone === 'mid' ? f(L('{m} correu assim-assim'), { m: cap(mName(y, m)) }) : f(L('{m} foi um mês desafiante'), { m: cap(mName(y, m)) });
   const quote = r ? quotes(tone)[(y * 12 + m) % 3] : '';
   const tx = texts(money, catName);
-  const fIdx = FULL.findIndex((x) => x[0] === view), nextFull = view !== 'home' && fIdx >= 0 && fIdx < FULL.length - 1 ? FULL[fIdx + 1] : null;
+  const full = FULL.filter(([id]) => !r || showTab(r, id));
+  const fIdx = full.findIndex((x) => x[0] === view), nextFull = view !== 'home' && fIdx >= 0 && fIdx < full.length - 1 ? full[fIdx + 1] : null;
   const goView = (v: View) => { setView(v); setSel(null); poke(); };
   const onTabKey = (e: RKeyboardEvent) => {
-    const i = FULL.findIndex((x) => x[0] === view), d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-    if (d && i >= 0) { e.preventDefault(); goView(FULL[(i + d + FULL.length) % FULL.length][0]); }
+    const i = full.findIndex((x) => x[0] === view), d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (d && i >= 0) { e.preventDefault(); goView(full[(i + d + full.length) % full.length][0]); }
   };
 
   const handlers = {
@@ -269,7 +281,7 @@ export function MonthReportDialog({ y, m, onClose }: { y: number; m: number; onC
         </header>
         {view !== 'home' && <nav ref={tabsRef} className="mrx-tabs" role="tablist" aria-label={L('Temas da revisão')} onKeyDown={onTabKey}>
           <button type="button" className="mrx-home" onClick={() => goView('home')} aria-label={L('Voltar ao resumo')}><Ic d="M15 18l-6-6 6-6" size={15} /><b>{L('Resumo')}</b></button>
-          {FULL.map(([id, emo, lb]) => <button key={id} type="button" role="tab" id={'mrx-t-' + id} aria-selected={view === id} aria-controls="mrx-panel" tabIndex={view === id ? 0 : -1} className={view === id ? 'on' : ''} onClick={() => goView(id)}><span aria-hidden="true">{emo}</span><b>{lb()}</b></button>)}
+          {full.map(([id, emo, lb]) => <button key={id} type="button" role="tab" id={'mrx-t-' + id} aria-selected={view === id} aria-controls="mrx-panel" tabIndex={view === id ? 0 : -1} className={view === id ? 'on' : ''} onClick={() => goView(id)}><span aria-hidden="true">{emo}</span><b>{lb()}</b></button>)}
         </nav>}
         <div className="mrx-view" id="mrx-panel" role={view === 'home' ? undefined : 'tabpanel'} key={view + (r ? 'r' : 'l')}>
           {!vp || !r ? <div className="mrx-load" aria-busy="true"><i /><i /><i /></div>
@@ -328,7 +340,7 @@ function Spark({ vals, go, tone }: { vals: number[]; go: boolean; tone: string }
 }
 
 // ───────────────────────── ecrã inicial: o resumo do mês
-function Home({ r, tx, money, go, catName, catOf, keyName, to, setView }: ViewProps) {
+function Home({ r, tx, money, go, catName, catOf, keyName, setView }: ViewProps) {
   const c = r.core, pv = r.prev, prevName = pv ? keyName(pv.key) : '', pct = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
   const pl = r.plans, comp = pl.total ? pl.met / pl.total : null, up = r.net >= 0;
   const incPct = pv ? pct(c.income, pv.income) : null, spPct = pv ? pct(c.spent, pv.spent) : null;
@@ -339,6 +351,12 @@ function Home({ r, tx, money, go, catName, catOf, keyName, to, setView }: ViewPr
   })[x.kind];
   for (const x of r.cheers) good.push({ e: x.kind === 'debtDone' ? '🎊' : x.kind === 'goalDone' ? '🎉' : x.kind === 'record' ? '🥇' : '🏆', t: cheerText(x), k: 'c' + x.kind + (x.name ?? '') });
   if (!good.length) for (const x of r.wins.slice(0, 3)) good.push({ e: '✅', t: winText(x, tx, money), k: 'w' + x.kind });
+  const det: Array<{ k: string; ok: boolean; g: string; n: string; v: string }> = [
+    ...r.goals.filter((x) => x.metPlan !== null).map((x) => ({ k: 'g' + x.id, ok: !!x.metPlan, g: '🎯 ' + L('Meta'), n: x.name, v: f(L('{a} de {b}'), { a: money(x.added), b: money(x.planned) }) })),
+    ...pl.limits.map((x) => ({ k: 'l' + x.catId, ok: x.status !== 'over', g: '🚦 ' + L('Limite'), n: catName(x.catId), v: f(L('{a} de {b}'), { a: money(x.spent), b: money(x.limit) }) })),
+    ...pl.saves.filter((x) => x.met !== null).map((x) => ({ k: 's' + x.id, ok: !!x.met, g: '🐷 ' + L('Poupança'), n: x.name, v: f(L('{a} de {b}'), { a: money(x.added), b: money(x.planned) }) })),
+    ...pl.debts.filter((x) => x.met !== null).map((x) => ({ k: 'd' + x.id, ok: !!x.met, g: '💳 ' + L('Dívida'), n: x.name, v: f(L('{a} de {b}'), { a: money(x.paid), b: money(x.planned) }) })),
+  ];
   const misses = pl.misses.slice(0, 3), why = r.focus.filter((x) => x.kind === 'deficit' || x.kind === 'spendHigh' || x.kind === 'oneoff').slice(0, misses.length >= 3 ? 1 : 2);
   const missText = (x: Miss) => x.kind === 'limit' ? f(L('Limite de {c} ultrapassado em {v} (+{p}%)'), { c: catName(x.catId), v: money(x.cents), p: x.pct ?? 0 })
     : x.kind === 'goal' ? (x.cents > 0 ? f(L('Meta «{n}»: faltaram {v} este mês'), { n: x.name ?? '', v: money(x.cents) }) : f(L('Meta «{n}»: está a atrasar-se'), { n: x.name ?? '' }))
@@ -352,10 +370,12 @@ function Home({ r, tx, money, go, catName, catOf, keyName, to, setView }: ViewPr
         <Spark vals={r.trend.map((t) => t.net)} go={go} tone={up ? 'up' : 'down'} />
       </W>
       <W i={1} span={5} cls="mrx-comp" title={L('Cumpriste o que tinhas previsto?')} what={L('Metas, limites, poupanças e prestações que definiste.')}>
-        {comp === null ? <><p className="mrx-note">{L('Ainda não definiste metas, limites nem planos mensais para acompanhar aqui.')}</p><div className="mrx-acts"><button type="button" onClick={() => to('/metas')}>{L('Criar uma meta')}<Ic d="M5 12h14M13 6l6 6-6 6" size={13} /></button></div></>
-          : <div className="mrx-comp-b"><GoalRing r={go ? comp : 0} size={104} tone={ringTone(comp)}><b>{pl.met}/{pl.total}</b><small>{L('cumpridos')}</small></GoalRing>
+        {comp === null ? <div className="mrx-comp-b ok"><span className="mrx-comp-ok" aria-hidden="true">🏆</span><div><b className="lv pos">{L('Tudo o que foi previsto foi cumprido! 🎉')}</b><p><Em>{L('Não ficou nada por cumprir este mês.')}</Em></p></div></div>
+          : <div className="mrx-comp-b"><GoalRing r={go ? comp : 0} size={96} tone={ringTone(comp)}><b>{pl.met}/{pl.total}</b><small>{L('cumpridos')}</small></GoalRing>
             <div><b className={'lv ' + (comp >= 1 ? 'pos' : comp >= 0.5 ? 'mid' : 'bad')}>{comp >= 1 ? L('Tudo cumprido! 🎉') : comp >= 0.5 ? L('Quase lá') : L('Ficou por cumprir')}</b>
               <p><Em>{comp >= 1 ? L('Estás a cumprir tudo o que definiste. Excelente!') : f(L('{n} por cumprir este mês. Vê abaixo o que aconteceu.'), { n: pl.total - pl.met })}</Em></p></div></div>}
+        {det.length > 0 && <ul className="mrx-cdet">{det.slice(0, 6).map((x, i) => <li key={x.k} className={x.ok ? 'ok' : 'bad'} style={{ '--i': i } as CSSProperties}><i aria-hidden="true">{x.ok ? '✓' : '✗'}</i><span className="n"><small>{x.g}</small><b>{x.n}</b></span><em>{x.v}</em></li>)}</ul>}
+        {det.length > 6 && <small className="mrx-cmore">+{det.length - 6} {L('mais')}</small>}
       </W>
       <W i={2} span={2} cls="mrx-k" title={<><span aria-hidden="true">💰</span> {L('Recebido')}</>}><b className="mrx-kv pos"><CountMoney cents={c.income} money={money} /></b><Delta pct={incPct} good={(incPct ?? 0) >= 0} money={money} /></W>
       <W i={3} span={2} cls="mrx-k" title={<><span aria-hidden="true">🛍️</span> {L('Gasto')}</>}><b className="mrx-kv"><CountMoney cents={c.spent} money={money} /></b><Delta pct={spPct} good={(spPct ?? 0) <= 0} money={money} /></W>
@@ -374,7 +394,7 @@ function Home({ r, tx, money, go, catName, catOf, keyName, to, setView }: ViewPr
         {misses.length || why.length ? <ul className="mrx-lines">{misses.map((x, i) => <li key={'m' + i} style={{ '--i': i } as CSSProperties}><i aria-hidden="true">{x.kind === 'limit' ? '🚦' : x.kind === 'debt' ? '💳' : x.kind === 'save' ? '🐷' : '🎯'}</i><span><Em>{missText(x)}</Em></span></li>)}
           {why.map((x, i) => <li key={'f' + i} style={{ '--i': i + misses.length } as CSSProperties}><i aria-hidden="true">⚠️</i><span><Em>{focusText(x, tx, money, catName)}</Em></span></li>)}</ul>
           : <p className="mrx-note">{L('Não há nada a corrigir: não falhaste nenhum compromisso.')}</p>}
-        {(misses.length > 0 || why.length > 0) && <button type="button" className="mrx-link" onClick={() => setView('ins')}>{L('Ver como melhorar')}<Ic d="M5 12h14M13 6l6 6-6 6" size={13} /></button>}
+        {(misses.length > 0 || why.length > 0) && showTab(r, 'ins') && <button type="button" className="mrx-link" onClick={() => setView('ins')}>{L('Ver como melhorar')}<Ic d="M5 12h14M13 6l6 6-6 6" size={13} /></button>}
       </W>
     </div>
   );

@@ -45,3 +45,24 @@
 .mrx-above { grid-column: 3 / -1; justify-self: start; font-size: .72em; font-weight: 900; letter-spacing: .05em; text-transform: uppercase; padding: .2em .7em; border-radius: 99px; color: var(--red, #ff5d6c); background: color-mix(in srgb, var(--red, #ff5d6c) 16%, var(--card)); }
 .mrx-rank .dd { font-weight: 850; font-size: .86em !important; } .mrx-rank .dd.ok { color: var(--pos, #22c55e) !important; } .mrx-rank .dd.bad { color: var(--red, #ff5d6c) !important; } .mrx-rank .dd.ok .hl { --hlc: var(--pos, #22c55e); } .mrx-rank .dd.bad .hl { --hlc: var(--red, #ff5d6c); }
 .mrx-rank li.over .n small .hl { --hlc: var(--red, #ff5d6c); }
+
+/* Revisão: caixa "cumpriste o que tinhas previsto" com o detalhe de cada meta, limite, poupança e dívida */
+.mrx-comp { display: flex; flex-direction: column; }
+.mrx-comp-b.ok { display: flex; align-items: center; gap: .9em; } .mrx-comp-ok { display: grid; place-items: center; flex: none; width: 3.4em; height: 3.4em; border-radius: 1.1em; font-size: 1.3em; background: color-mix(in srgb, var(--pos, #5ee0a0) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--pos, #5ee0a0) 35%, transparent); animation: mrx-cok 2.6s ease-in-out infinite; }
+@keyframes mrx-cok { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-4deg); } }
+.mrx-cdet { list-style: none; margin: .8em 0 0; padding: 0; display: flex; flex-direction: column; gap: .4em; }
+.mrx-cdet li { display: flex; align-items: center; gap: .6em; padding: .45em .6em; border-radius: .9em; background: color-mix(in srgb, var(--muted) 8%, var(--card)); border: 1px solid var(--border); animation: mrx-rise .4s ease calc(.1s + var(--i) * .06s) both; }
+.mrx-cdet li.ok { border-color: color-mix(in srgb, var(--pos, #5ee0a0) 30%, transparent); } .mrx-cdet li.bad { border-color: color-mix(in srgb, var(--red, #ff5d6c) 35%, transparent); background: color-mix(in srgb, var(--red, #ff5d6c) 7%, var(--card)); }
+.mrx-cdet i { flex: none; display: grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; font-style: normal; font-weight: 900; font-size: .8em; color: var(--go-ink, #032a2d); background: var(--pos, #5ee0a0); } .mrx-cdet li.bad i { background: var(--red, #ff5d6c); color: #fff; }
+.mrx-cdet .n { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; } .mrx-cdet .n small { font-size: .74em; color: var(--muted); font-weight: 750; } .mrx-cdet .n b { font-size: .92em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mrx-cdet em { flex: none; font-style: normal; font-size: .82em; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted); }
+.mrx-cmore { display: block; margin-top: .4em; text-align: center; color: var(--muted); }
+@keyframes mrx-rise { from { opacity: 0; transform: translateY(6px); } }
+/* sem barra de rolagem nos separadores (a regra global das barras finas ganhava a esta) */
+.mrx-tabs:not(#\#):not(#\#) { scrollbar-width: none !important; -ms-overflow-style: none; }
+.mrx-tabs:not(#\#):not(#\#)::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; background: transparent !important; }
+/* caixa verde/amarela/vermelha no fundo do widget (sem espaço vazio por baixo) */
+.mrx-wgrid > .mrx-w:not(#\#) { display: flex; flex-direction: column; }
+.mrx-wgrid > .mrx-w:not(#\#) > .mrx-room { margin-top: auto; }
+.mrx-wgrid > .mrx-w:not(#\#) > .mrx-room + .mrx-room { margin-top: .6em; }
+.mrx-wgrid > .mrx-w:not(#\#) > ul + .mrx-room, .mrx-wgrid > .mrx-w:not(#\#) > p + .mrx-room { margin-top: auto; padding-top: .55em; }
+@media (prefers-reduced-motion: reduce) { .mrx-comp-ok, .mrx-cdet li { animation: none !important; } }

@@ -36,3 +36,9 @@ html.pcm .pl3-top:not(#\#) .pl3-topcol .pl3-view button { flex: none; padding-le
 .pl3-kpis .pl3-metric:not(#\#) .pco-mhead { align-items: flex-start; }
 .pl3-kpis .pl3-metric:not(#\#) .pco-mhead .pco-delta { margin-top: 3px; flex: none; white-space: nowrap; max-width: none; }
 .pl3-kpis .pl3-metric:not(#\#) > .pco-value { margin-top: auto; }
+
+/* "Últimas semanas": a média passa a legenda por cima do gráfico (já não fica a atravessar os valores) */
+.pdw-avgleg { display: inline-flex; align-items: center; gap: 7px; margin: 0 0 4px; font-size: 12px; font-weight: 750; color: var(--muted); } .pdw-avgleg i { width: 18px; border-top: 2px dashed color-mix(in srgb, var(--muted) 70%, transparent); } .pdw-avgleg b { color: var(--text); font-variant-numeric: tabular-nums; }
+.pdw-weeks .v:not(#\#) { position: relative; z-index: 2; padding: 0 3px; border-radius: 5px; background: var(--card); font-size: 11px; }
+.pdw-weeks .pdw-dd-line.avg { z-index: 1; }
+.pdw-weeks > div:not(#\#) { min-width: 0; }

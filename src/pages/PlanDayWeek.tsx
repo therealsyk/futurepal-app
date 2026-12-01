@@ -471,7 +471,7 @@ function WeekView({ d, txs, cats, events, accs }: { d: SpendInfo; txs: Transacti
       </Kpi>
     </div>
     <div className="pl3-row pl3-row2 pdw-row">
-      <Box icon={IC.chart} title={L('O teu ritmo')} what={L('Quanto gastaste em cada dia desta semana. A linha é o máximo que podes gastar por dia.')}>
+      <Box icon={IC.chart} title={L('O teu ritmo')} what={L('Quanto gastaste em cada semana. A linha é a tua média e a barra clara mostra onde vais acabar esta semana.')}>
         <div className="pdw-dd-week">
           {week.map((day, i) => { const c = spentBy[i]; return <div key={day} className={'pdw-dd-bar' + (c !== null && c > d.perDay ? ' over' : '') + (day === today ? ' today' : '') + (c === null ? ' future' : '')} style={{ '--h': `${c === null ? 0 : Math.max(4, (c / maxBar) * 100)}%`, '--i': i } as CSSProperties}>
             <span className="v">{c ? money(c).replace(/,00/, '') : ''}</span><i /><small>{day === today ? L('hoje') : wdName(day, st.language)}</small></div>; })}
@@ -491,10 +491,11 @@ function WeekView({ d, txs, cats, events, accs }: { d: SpendInfo; txs: Transacti
     </div>
     <div className="pl3-row pl3-row2 pdw-row">
       <Box icon={IC.chart} title={L('Últimas semanas')} what={L('Quanto gastaste em cada semana. A linha é a tua média e a barra clara mostra onde vais acabar esta semana.')}>
+        <p className="pdw-avgleg"><i aria-hidden="true" />{L('média')} <b>{money(avgWeek).replace(/,\d\d/, '')}</b></p>
         <div className="pdw-weeks">
           {weeks.map((w, i) => <div key={w.a} title={`${new Date(w.a + 'T12:00:00').toLocaleDateString(st.language, { day: 'numeric', month: 'short' })}: ${money(w.cents)}`} tabIndex={0} style={{ '--h': `${(w.cents / maxW) * 100}%`, '--i': i } as CSSProperties}><span className="v">{w.cents ? money(w.cents).replace(/,\d\d/, '') : ''}</span><i /><small>{new Date(w.a + 'T12:00:00').toLocaleDateString(st.language, { day: 'numeric', month: 'short' })}</small></div>)}
           <div className="cur" style={{ '--h': `${(spentWeek / maxW) * 100}%`, '--p': `${(projected / maxW) * 100}%`, '--i': 6 } as CSSProperties}><span className="v">{money(spentWeek).replace(/,\d\d/, '')}</span><i /><b className="proj" /><small>{L('esta')}</small></div>
-          <span className="pdw-dd-line avg" style={{ bottom: `calc(22px + ${(avgWeek / maxW) * 100}% * 0.78)` } as CSSProperties}><em>{L('média')} {money(avgWeek).replace(/,\d\d/, '')}</em></span>
+          <span className="pdw-dd-line avg" style={{ bottom: `calc(22px + ${(avgWeek / maxW) * 100}% * 0.78)` } as CSSProperties} />
         </div>
         <p className={'pdw-foot pill ' + (projected <= avgWeek ? 'ok' : 'warn')} title={`${L('A este ritmo, acabas a semana em')} ${money(projected)}, ${projected <= avgWeek ? L('abaixo da tua média.') : L('acima da tua média.')}`}>{L('A este ritmo')}: <b>{money(projected)}</b> · {projected <= avgWeek ? L('abaixo da média') : L('acima da média')}</p>
       </Box>

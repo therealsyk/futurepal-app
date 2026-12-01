@@ -55,12 +55,18 @@ const key = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, 
 export function CatRules({ embedded }: { embedded?: boolean }) {
   const { t } = useTranslation();
   const [txs, setTxs] = useState<Transaction[]>([]), [cats, setCats] = useState<Category[]>([]), [rules, setRules] = useState<Rule[]>(loadRules);
-  const [word, setWord] = useState(''), [cat, setCat] = useState(''), [, setFresh] = useState<string | null>(null), [mine, setMine] = useState(false), [note, setNote] = useRetroNote();
+  const [words, setWords] = useState<string[]>([]), [draft, setDraft] = useState(''), [cat, setCat] = useState(''), [declined, setDeclined] = useState(false), [, setFresh] = useState<string | null>(null), [mine, setMine] = useState(false), [note, setNote] = useRetroNote();
   useEffect(() => { Promise.all([db.transactions.toArray(), db.categories.toArray()]).then(([x, c]) => { setTxs(x.filter((v) => v.deletedAt === null && !v.transferId)); setCats(c.filter((v) => v.deletedAt === null)); }).catch(() => {}); }, []);
   const save = (r: Rule[]) => { setRules(r); saveRules(r); };
-  const add = (w: string, c: string) => { if (!w.trim() || !c) return; const r = addRuleWord(w, c, rules); save(r.rules); setFresh(r.id); setNote(retroPast([w], c, cats, t)); setWord(''); setTimeout(() => setFresh(null), 1200); };
+  const add = (w: string, c: string) => addMany([w], c);
+  const addMany = (ws: string[], c: string) => {
+    const list = ws.map((x) => x.trim()).filter(Boolean); if (!list.length || !c) return;
+    let cur = rules, id = '';
+    for (const w of list) { const r = addRuleWord(w, c, cur); cur = r.rules; id = r.id; }
+    save(cur); setFresh(id); setNote(retroPast(list, c, cats, t)); setWords([]); setDraft(''); setTimeout(() => setFresh(null), 1200);
+  };
+  const pushDraft = () => { const w = draft.trim().toLowerCase(); if (w.length >= 2 && !words.includes(w)) setWords([...words, w]); setDraft(''); };
   const catOf = (id: string) => cats.find((c) => c.id === id);
-  const hits = (w: string) => txs.filter((x) => x.description.toLowerCase().includes(w.toLowerCase())).length;
   // sugestões: descrições que aparecem 3+ vezes, sempre com a mesma categoria, e que ainda não têm regra
   const sugg = useMemo(() => {
     const m = new Map<string, { n: number; cats: Set<string>; sample: string }>();
@@ -75,7 +81,13 @@ export function CatRules({ embedded }: { embedded?: boolean }) {
   const ex = demo.length ? demo[di % demo.length] : null, exCat = ex ? catOf(ex.cat) : undefined;
   const [gone, setGone] = useState<string | null>(null);
   const take = (w: string, c: string) => { setGone(w); setTimeout(() => { add(w, c); setGone(null); }, 450); };
-  const n = word.trim().length >= 3 ? hits(word) : 0;
+  const all = draft.trim().length >= 2 ? [...words, draft.trim().toLowerCase()] : words;
+  const matched = all.length ? txs.filter((x) => all.some((w) => x.description.toLowerCase().includes(w.toLowerCase()))) : [];
+  // já existe uma regra? (da mesma categoria: juntar as palavras; outras palavras já noutra regra: avisar)
+  const sameCat = cat ? rules.find((x) => x.cat === cat) : undefined;
+  const taken = all.map((w) => ({ w, r: rules.find((x) => ruleWords(x).some((y) => y.toLowerCase() === w.toLowerCase())) })).filter((x) => x.r && x.r.cat !== cat);
+  const dupWords = sameCat ? all.filter((w) => ruleWords(sameCat).some((y) => y.toLowerCase() === w.toLowerCase())) : [];
+  const n = matched.length, samples = [...new Set(matched.map((x) => x.description.trim()))].slice(0, 3);
 
   return (
     <section className={'crr' + (embedded ? ' in' : ' mv-card')}>
@@ -101,11 +113,32 @@ export function CatRules({ embedded }: { embedded?: boolean }) {
 
       <div className="crr-sec">
         <h4><span>✍️</span>{L('Criar uma regra')}<button type="button" className="crr-see" onClick={() => setMine(true)} aria-label={L('Ver regras')}><Ic d="M4 6h16M4 12h16M4 18h10" size={13} />{L('Ver regras')}<span className="cnt">{rules.length}</span></button></h4>
-        <div className="crr-make">
-          <label><small>{L('Quando a descrição tiver')}</small><input value={word} onChange={(e) => setWord(e.target.value)} placeholder={L('ex.: continente')} aria-label={L('Palavra')} /></label>
-          <label><small>{L('fica em')}</small><CategorySelect cats={cats} value={cat} onChange={setCat} className="crr-sel" ariaLabel={L('Categoria')} emptyLabel={L('Escolher categoria…')} kind="expense" /></label>
-          {word.trim().length >= 3 && <p className="crr-hint" key={n}>{n > 0 ? <>🎯 {L('Já tens')} <b>{n}</b> {n === 1 ? L('movimento com esta palavra') : L('movimentos com esta palavra')}</> : L('Ainda não tens movimentos com esta palavra, mas os próximos já ficam certos.')}</p>}
-          <button type="button" className="crr-go" disabled={!word.trim() || !cat} onClick={() => add(word, cat)}><Ic d="M12 5v14M5 12h14" size={16} />{L('Criar regra')}</button>
+        <div className="crr-make2">
+          <div className="crr-kw">
+            <small>{L('Quando a descrição tiver')}</small>
+            <div className="crr-box" onClick={(e) => (e.currentTarget.querySelector('input') as HTMLInputElement | null)?.focus()}>
+              {words.map((w) => <span key={w} className="crr-kc">"{w}"<button type="button" aria-label={L('Tirar palavra')} onClick={() => setWords(words.filter((x) => x !== w))}><Ic d="M6 6l12 12M18 6 6 18" size={11} /></button></span>)}
+              <input value={draft} onChange={(e) => { const v = e.target.value; if (v.endsWith(',')) { setDraft(v.slice(0, -1)); setTimeout(pushDraft, 0); } else setDraft(v); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Tab' && draft.trim()) { e.preventDefault(); pushDraft(); } if (e.key === 'Backspace' && !draft && words.length) setWords(words.slice(0, -1)); }}
+                onBlur={pushDraft} placeholder={words.length ? L('outra palavra…') : L('ex.: continente')} aria-label={L('Palavra')} />
+              <button type="button" className="crr-addw" disabled={draft.trim().length < 2} onClick={pushDraft} aria-label={L('Juntar palavra')}><Ic d="M12 5v14M5 12h14" size={14} /></button>
+            </div>
+            <small className="crr-tip">{L('Escreve e carrega em Enter para juntar mais palavras: qualquer uma delas leva à mesma categoria.')}</small>
+          </div>
+          <div className="crr-pipe" aria-hidden="true"><i /><i /><i /><b><Ic d="M12 5v14M6 13l6 6 6-6" size={14} /></b></div>
+          <label className="crr-to"><small>{L('fica em')}</small><CategorySelect cats={cats} value={cat} onChange={setCat} className="crr-sel" ariaLabel={L('Categoria')} emptyLabel={L('Escolher categoria…')} kind="expense" /></label>
+          {all.length > 0 && <div className="crr-live" key={n + '-' + all.length}>
+            <p className="crr-hint">{n > 0 ? <>🎯 {L('Já tens')} <b>{n}</b> {n === 1 ? L('movimento com esta palavra') : L('movimentos com esta palavra')}</> : L('Ainda não tens movimentos com esta palavra. Fica pronta para os próximos.')}</p>
+            {samples.length > 0 && <div className="crr-samp">{samples.map((x) => <span key={x}>{x}</span>)}</div>}
+          </div>}
+          {sameCat && !declined && all.length > 0 && <div className="crr-dup" role="status" key={sameCat.id}>
+            <p><span aria-hidden="true">🔁</span><span>{L('Já existe uma regra para esta categoria:')} <b>{catLabel(t, catOf(cat)!)}</b></span></p>
+            <div className="words">{ruleWords(sameCat).map((w) => <span key={w}>"{w}"</span>)}</div>
+            <div className="acts"><button type="button" className="yes" onClick={() => { pushDraft(); addMany(all, cat); }}><Ic d="M12 5v14M5 12h14" size={14} />{dupWords.length === all.length ? L('Já está incluída') : L('Juntar à regra existente')}</button>
+              <button type="button" className="no" onClick={() => setDeclined(true)}>{L('Não, criar à parte')}</button></div>
+          </div>}
+          {taken.length > 0 && <div className="crr-dup" role="status"><p><span aria-hidden="true">⚠️</span><span>{taken.map((x) => `"${x.w}"`).join(', ')} {L('já está noutra regra e vai passar para esta categoria.')}</span></p></div>}
+          <button type="button" className="crr-go" disabled={all.length === 0 || !cat} onClick={() => { pushDraft(); addMany(all, cat); }}><Ic d="M12 5v14M5 12h14" size={16} />{all.length > 1 ? fill(L('Criar regra com {n} palavras'), { n: String(all.length) }) : L('Criar regra')}</button>
         </div>
       </div>
       {mine && <MyRules onClose={() => setMine(false)} />}

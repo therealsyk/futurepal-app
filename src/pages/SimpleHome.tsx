@@ -106,7 +106,7 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
             <>
               <small className="mv-hero-label">{ranged ? L('Recebeste neste período') : L('Recebeste este ano')}</small>
               <div className="sh-valrow"><span className="sh-big fx-pos">{money(received)}</span></div>
-              {!ranged && <span className="hm-pill hm-avg2"><b>{money(Math.round(received / nMonths))}</b> {L('em média por mês')}</span>}
+              {!ranged && received > 0 && <span className="hm-pill hm-avg2"><b>{money(Math.round(received / nMonths))}</b> {L('em média por mês')}</span>}
               <div className={"sh-bar" + (left < 0 ? " over" : "")} aria-hidden="true"><i style={{ width: `${ratio * 100}%` }} /></div>
               {(() => { const dr = prevReceived > 0 && received > 0 ? Math.round(((received - prevReceived) / prevReceived) * 100) : null;
                 return dr === null || dr === 0 ? null : <small className="sh-cmp hm-l">{dr === 0 ? cmpText(t, dr, ref) : <>{L('Recebeste')} <b className={dr < -10 ? 'fx-neg' : dr < 0 ? 'lm-warn' : 'fx-pos'}>{cmpShort(t, dr)}</b>{cmpText(t, dr, ref).startsWith(cmpShort(t, dr)) ? cmpText(t, dr, ref).slice(cmpShort(t, dr).length) : ' ' + ref}</>}</small>; })()}

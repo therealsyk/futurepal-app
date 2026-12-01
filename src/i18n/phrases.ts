@@ -3759,6 +3759,20 @@ export const PHRASES: Record<string, Tr> = {
   'A previsão aparece aqui': ['The forecast shows up here', 'La previsión aparece aquí', 'La prévision apparaît ici'],
   'Vês quando chegas lá e se estás a tempo.': ['You see when you get there and if you are on time.', 'Ves cuándo llegas y si vas a tiempo.', 'Tu vois quand tu y arrives et si tu es dans les temps.'],
   'Ainda falta um pouco para prever': ['Just a little more to forecast', 'Falta un poco para prever', 'Encore un peu avant de prévoir'],
+  'Escreve e carrega em Enter para juntar mais palavras: qualquer uma delas leva à mesma categoria.': ['Type and press Enter to add more words: any of them leads to the same category.', 'Escribe y pulsa Enter para añadir más palabras: cualquiera lleva a la misma categoría.', 'Écris et appuie sur Entrée pour ajouter d’autres mots : n’importe lequel mène à la même catégorie.'],
+  'outra palavra…': ['another word…', 'otra palabra…', 'un autre mot…'],
+  'Juntar palavra': ['Add word', 'Añadir palabra', 'Ajouter le mot'],
+  'Criar regra com {n} palavras': ['Create rule with {n} words', 'Crear regla con {n} palabras', 'Créer une règle avec {n} mots'],
+  'Ainda não tens movimentos com esta palavra. Fica pronta para os próximos.': ['No entries with this word yet. It is ready for the next ones.', 'Aún no tienes movimientos con esta palabra. Queda lista para los próximos.', 'Pas encore de mouvements avec ce mot. Elle est prête pour les prochains.'],
+  'Tudo o que foi previsto foi cumprido! 🎉': ['Everything planned was achieved! 🎉', '¡Todo lo previsto se cumplió! 🎉', 'Tout ce qui était prévu a été accompli ! 🎉'],
+  'Não ficou nada por cumprir este mês.': ['Nothing was left unfulfilled this month.', 'No quedó nada sin cumplir este mes.', 'Rien n’est resté à accomplir ce mois-ci.'],
+  'mais': ['more', 'más', 'de plus'],
+  'Navegar entre repetidos': ['Browse duplicates', 'Navegar entre repetidos', 'Parcourir les doublons'],
+  'Já existe uma regra para esta categoria:': ['There is already a rule for this category:', 'Ya existe una regla para esta categoría:', 'Il existe déjà une règle pour cette catégorie :'],
+  'Já está incluída': ['Already included', 'Ya está incluida', 'Déjà incluse'],
+  'Juntar à regra existente': ['Add to the existing rule', 'Añadir a la regla existente', 'Ajouter à la règle existante'],
+  'Não, criar à parte': ['No, create separately', 'No, crear aparte', 'Non, créer à part'],
+  'já está noutra regra e vai passar para esta categoria.': ['is already in another rule and will move to this category.', 'ya está en otra regla y pasará a esta categoría.', 'est déjà dans une autre règle et passera dans cette catégorie.'],
 };
 
 /** Português do Brasil: as palavras de Portugal que lá se dizem de outra forma. */
