@@ -1,0 +1,16 @@
+/* análise de rendimentos vazia: convite a importar */
+.in-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 8px 4px 4px; text-align: center; }
+.in-art { display: flex; align-items: center; gap: 14px; margin-bottom: 2px; }
+.in-doc, .in-dev { position: relative; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 18px; color: var(--mv, var(--accent)); background: color-mix(in srgb, var(--mv, var(--accent)) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--mv, var(--accent)) 35%, transparent); }
+.in-doc { animation: en-rise .6s ease both; } .in-dev { animation: en-rise .6s ease .15s both; }
+.in-dev em { position: absolute; right: -6px; bottom: -6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--go-ink, #032a2d); background: var(--pos, #5ee0a0); animation: en-pop .5s cubic-bezier(.3, 1.6, .5, 1) .8s both; }
+.in-flow { display: flex; gap: 6px; } .in-flow i { width: 7px; height: 7px; border-radius: 50%; background: var(--mv, var(--accent)); animation: in-dot 1.8s ease-in-out infinite; } .in-flow i:nth-child(2) { animation-delay: .2s; } .in-flow i:nth-child(3) { animation-delay: .4s; }
+.in-title { margin: 0; font-size: 16px; } .in-sub { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; max-width: 420px; }
+.in-perks { list-style: none; margin: 4px 0 0; padding: 0; width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.in-perks li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; text-align: left; background: var(--card); border: 1px solid var(--border); animation: en-rise .5s ease calc(.3s + var(--i) * .1s) both; }
+.in-perks li > span { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; color: var(--mv, var(--accent)); background: color-mix(in srgb, var(--mv, var(--accent)) 14%, transparent); }
+.in-perks b { display: block; font-size: 13px; } .in-perks small { display: block; font-size: 11.5px; line-height: 1.35; color: var(--muted); margin-top: 1px; }
+.in-priv { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; padding: 9px 12px; border-radius: 14px; text-align: left; font-size: 12.5px; font-weight: 700; line-height: 1.35; background: color-mix(in srgb, var(--pos, #5ee0a0) 11%, var(--card)); border: 1px solid color-mix(in srgb, var(--pos, #5ee0a0) 32%, transparent); animation: en-rise .5s ease .7s both; }
+.in-priv svg { flex: none; color: var(--pos, #5ee0a0); }
+@keyframes in-dot { 0%, 100% { opacity: .25; transform: translateX(-2px); } 50% { opacity: 1; transform: translateX(2px); } }
+@media (prefers-reduced-motion: reduce) { .in-doc, .in-dev, .in-dev em, .in-flow i, .in-perks li, .in-priv { animation: none !important; } }

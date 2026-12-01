@@ -32,7 +32,7 @@ export function AmountField({ value, onChange, currency, label, cls = '', autoFo
 }
 
 /** Linha com ícone e nome à esquerda e o campo à direita. */
-export function Row({ icon, label, cls = '', children, div }: { icon: string; label: string; cls?: string; children: ReactNode; div?: boolean }) {
+export function Row({ icon, label, cls = '', children, div }: { icon: string; label: ReactNode; cls?: string; children: ReactNode; div?: boolean }) {
   const inner = <><span><Ic d={icon} size={18} />{label}</span>{children}</>;
   return div ? <div className={'tx-row' + cls}>{inner}</div> : <label className={'tx-row' + cls}>{inner}</label>;
 }
@@ -47,12 +47,12 @@ export function DateRow({ label, value, onChange, allowEmpty, cls, testId }: { l
 
 /** Conta e saldo numa só peça. */
 export function AccountRow({ icon = ICON.wallet, label, value, options, balance, owed, onChange, cls = '', children }: {
-  icon?: string; label: string; value: string; options: Array<{ id: string; name: string; sub?: string; right?: string; tag?: string }>; balance?: string; owed?: boolean; onChange: (id: string) => void; cls?: string; children?: ReactNode;
+  icon?: string; label: string; value: string; options: Array<{ id: string; name: string; sub?: string; right?: string; tag?: string; sep?: boolean }>; balance?: string; owed?: boolean; onChange: (id: string) => void; cls?: string; children?: ReactNode;
 }) {
   return (
     <Row div icon={icon} label={label} cls={' tx-acc' + cls}>
       <span className="tx-accval"><span className="tx-accpick">
-        <PickMenu compact label={label} value={value} options={options.map((a) => ({ value: a.id, label: a.name, sub: a.sub, right: a.right, tag: a.tag }))} onChange={(v) => onChange(String(v))} />
+        <PickMenu compact label={label} value={value} options={options.map((a) => ({ value: a.id, label: a.name, sub: a.sub, right: a.right, tag: a.tag, sep: a.sep }))} onChange={(v) => onChange(String(v))} />
         {balance !== undefined && <small className={!/[1-9]/.test(balance) ? 'fx-zero' : owed || balance.startsWith('-') || balance.startsWith('−') ? 'fx-neg' : 'fx-pos'}>{balance}</small>}
       </span>{children}</span>
     </Row>
@@ -99,7 +99,7 @@ export function InviteRow({ value, onChange, cls = '' }: { value: string[]; onCh
 }
 
 /** Categoria: a mesma linha e a mesma lista em todo o lado. Vazia, mostra "Escolher…". */
-export function CategoryRow({ cats, kind, value, onChange, cls, required }: { cats: Category[]; kind: 'expense' | 'income'; value: string; onChange: (v: string) => void; cls?: string; required?: boolean }) {
+export function CategoryRow({ cats, kind, value, onChange, cls, required, auto }: { cats: Category[]; kind: 'expense' | 'income'; value: string; onChange: (v: string) => void; cls?: string; required?: boolean; auto?: ReactNode }) {
   const { t } = useTranslation();
-  return <Row div icon={FI.cat} label={t('transactions.category')} cls={cls}><CategorySelect cats={cats} kind={kind} value={value} onChange={onChange} ariaLabel={t('transactions.category')} emptyLabel={required ? L('Escolher…') : undefined} className="fx-input tx-val" /></Row>;
+  return <Row div icon={FI.cat} label={<>{t('transactions.category')}{auto}</>} cls={cls}><CategorySelect cats={cats} kind={kind} value={value} onChange={onChange} ariaLabel={t('transactions.category')} emptyLabel={required ? L('Escolher…') : undefined} className="fx-input tx-val" /></Row>;
 }

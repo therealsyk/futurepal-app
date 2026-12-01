@@ -1,10 +1,12 @@
 // Possíveis repetidos (Transações): um botão pequeno que só aparece quando há pares parecidos; abre uma janela para decidir cada um.
 import { useEffect, useState, type CSSProperties } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { Category } from '../db/database';
 import { currentDbName, db } from '../db/app-db';
 import type { Transaction, Account } from '../db/database';
 import { formatMoney } from '../core/money';
 import { loadSettings } from '../core/settings';
-import { Ic } from '../ui/fx';
+import { Ic, catLabel } from '../ui/fx';
 import { L } from '../i18n/phrases';
 import { BottomSheet } from './SimplePages';
 
@@ -52,9 +54,10 @@ export function DupButton() {
 }
 
 function DupReview() {
+  const { t: tt } = useTranslation();
   const pairs = usePairs(), [accs, setAccs] = useState<Account[]>([]), [done, setDone] = useState<Record<string, { c: Choice; undo: () => Promise<void> }>>({});
-  const [list, setList] = useState<Pair[] | null>(null);
-  useEffect(() => { db.accounts.toArray().then(setAccs).catch(() => {}); }, []);
+  const [list, setList] = useState<Pair[] | null>(null), [cats, setCats] = useState<Category[]>([]), [open, setOpen] = useState<Record<string, boolean>>({}); // as duas caixas abrem de forma independente, para as poderes comparar
+  useEffect(() => { db.accounts.toArray().then(setAccs).catch(() => {}); db.categories.toArray().then(setCats).catch(() => {}); }, []);
   useEffect(() => { if (pairs && !list) setList(pairs); }, [pairs, list]);
   if (!list) return <div className="dup-skel" />;
   const st = loadSettings(), money = (c: number) => formatMoney(c, st.currency, st.language);
@@ -74,14 +77,30 @@ function DupReview() {
     setDone({ ...done, [p.id]: { c, undo } });
     window.dispatchEvent(new Event('wallet:tx-saved'));
   };
-  const card = (t: Transaction, k: 'a' | 'b') => <div className={'dup-tx ' + k}><small>{acc(t)}</small><b>{t.description}</b><span>{day(t.date)}</span><em className={t.type === 'income' ? 'in' : 'out'}>{t.type === 'income' ? '+' : '−'}{money(t.amountCents)}</em></div>;
+  const catName = (t: Transaction) => { const c = cats.find((x) => x.id === t.categoryId); return c ? catLabel(tt, c) : '—'; };
+  const when = (iso: string) => { try { return new Date(iso).toLocaleString(st.language, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
+  // cada movimento é uma caixa clicável: abre e mostra os detalhes para decidir com mais certeza
+  const card = (t: Transaction, k: 'a' | 'b') => {
+    const id = t.id, on = !!open[id];
+    return <button type="button" className={'dup-tx ' + k + (on ? ' open' : '')} aria-expanded={on} onClick={() => setOpen({ ...open, [id]: !on })}>
+      <small>{acc(t)}</small><b>{t.description}</b><span>{day(t.date)}</span><em className={t.type === 'income' ? 'in' : 'out'}>{t.type === 'income' ? '+' : '−'}{money(t.amountCents)}</em>
+      <i className="dup-chev" aria-hidden="true"><Ic d="M6 9l6 6 6-6" size={14} /></i>
+      <div className="dup-more"><div><dl>
+        <div><dt>{L('Categoria')}</dt><dd>{catName(t)}</dd></div>
+        <div><dt>{L('Tipo')}</dt><dd>{t.type === 'income' ? L('Rendimento') : L('Despesa')}</dd></div>
+        <div><dt>{L('Data')}</dt><dd>{new Date(t.date + 'T12:00:00').toLocaleDateString(st.language, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</dd></div>
+        <div><dt>{L('Registado em')}</dt><dd>{when(t.createdAt)}</dd></div>
+        <div><dt>{L('Recorrente')}</dt><dd>{t.recurringId ? L('Sim') : L('Não')}</dd></div>
+      </dl></div></div>
+    </button>;
+  };
   const pending = list.filter((p) => !done[p.id]), cur = pending[0], total = list.length, decided = total - pending.length;
   const same = (p: Pair) => [L('Mesmo valor'), L('Mesma descrição'), p.a.date === p.b.date ? L('Mesmo dia') : L('Datas próximas')];
   const undo = async (id: string) => { await done[id].undo(); const n = { ...done }; delete n[id]; setDone(n); window.dispatchEvent(new Event('wallet:tx-saved')); };
 
   return (
     <div className="dup">
-      <div className="dup-prog"><span>{pending.length ? fill(L('{a} de {b} por rever'), { a: String(decided + 1), b: String(total) }) : L('Tudo revisto')}</span><i><em style={{ width: `${(decided / Math.max(1, total)) * 100}%` }} /></i></div>
+      <div className="dup-prog" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={decided}><i><em style={{ width: `${(decided / Math.max(1, total)) * 100}%` }} /><span>{pending.length ? fill(L('{a} de {b} por rever'), { a: String(decided + 1), b: String(total) }) : L('Tudo revisto')}</span></i></div>
       {cur ? <article className="dup-focus" key={cur.id}>
         <p className="dup-q">{L('Estes dois movimentos são o mesmo?')}</p>
         <div className="dup-two">{card(cur.a, 'a')}<span className="dup-vs">=</span>{card(cur.b, 'b')}</div>

@@ -20,6 +20,7 @@ export function Budgets() {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
+  const [loaded, setLoaded] = useState(false);
   const [period, setPeriod] = useState<'month' | 'year'>('month'); // no Ano: soma dos limites mensais vs. gasto do ano
   const [cats, setCats] = useState<Category[]>([]);
   const [usage, setUsage] = useState<Record<string, Usage>>({});
@@ -58,7 +59,7 @@ export function Budgets() {
     }
     setUsage(u);
   };
-  useEffect(() => { refresh().catch((e) => setError(String(e))); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [year, month, period]);
+  useEffect(() => { refresh().then(() => setLoaded(true)).catch((e) => setError(String(e))); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [year, month, period]);
 
   const shift = (d: number) => {
     if (period === 'year') { setYear((y) => y + d); return; }
@@ -119,27 +120,29 @@ export function Budgets() {
     await refresh();
   };
 
+  // sem nenhum limite no mês atual: a animação de página vazia chega (sem filtros nem totais a zeros)
+  const noLimits = loaded && list.length === 0 && period === 'month' && year === now.getFullYear() && month === now.getMonth() + 1;
   return (
     <div className="fx-page">
       <PageHead title={t('budgets.title')}>
-        <div className="fx-seg" role="group" aria-label={t('panel.period')}>
+        {!noLimits && <div className="fx-seg" role="group" aria-label={t('panel.period')}>
           <button type="button" className={period === 'month' ? 'on' : ''} aria-pressed={period === 'month'} onClick={() => setPeriod('month')}>{t('panel.periodMonth')}</button>
           <button type="button" className={period === 'year' ? 'on' : ''} aria-pressed={period === 'year'} onClick={() => setPeriod('year')}>{t('panel.periodYear')}</button>
-        </div>
-        <MonthNav label={period === 'month' ? `${monthNames[month - 1]} ${year}` : String(year)} onPrev={() => shift(-1)} onNext={() => shift(1)} />
+        </div>}
+        {!noLimits && <MonthNav label={period === 'month' ? `${monthNames[month - 1]} ${year}` : String(year)} onPrev={() => shift(-1)} onNext={() => shift(1)} />}
         <button type="button" className="fx-btn primary" onClick={openAdd} disabled={free.length === 0} data-testid="budget-add"><Ic d={ICON.plus} size={16} />{t('budgets.addNew')}</button>
       </PageHead>
       {error && <p className="fx-error">{error}</p>}
       {period === 'year' && <p className="fx-muted fx-small" style={{ margin: '0 0 12px' }}>{t('budgets.yearNote', { year })}</p>}
 
-      <div className="fx-kpis">
+      {!noLimits && <div className="fx-kpis">
         <div className="fx-card fx-kpi"><div className="fx-kpi-label">{t('budgets.totalLimit')}</div><div className="fx-kpi-value"><span>{money(totalLimit)}</span></div></div>
         <div className="fx-card fx-kpi"><div className="fx-kpi-label">{t('budgets.spent')}</div><div className="fx-kpi-value"><span>{money(totalSpent)}</span></div><div className="fx-kpi-sub">{totalLimit > 0 ? `${Math.round((totalSpent / totalLimit) * 100)}%` : '—'}</div></div>
         <div className="fx-card fx-kpi"><div className="fx-kpi-label">{t('budgets.left')}</div><div className="fx-kpi-value"><span className={totalLimit - totalSpent < 0 ? 'fx-neg' : 'fx-pos'}>{money(totalLimit - totalSpent)}</span></div></div>
         <div className="fx-card fx-kpi"><div className="fx-kpi-label">{t('budgets.overCount')}</div><div className="fx-kpi-value"><span className={over ? 'fx-neg' : ''}>{over}</span></div></div>
-      </div>
+      </div>}
 
-      {list.length === 0 ? (
+      {list.length === 0 ? (!loaded ? null :
         <div className="fx-card"><EmptyState icon={ICON.wallet} title={t('budgets.noBudgets')} sub={t('budgets.noBudgetsSub')}
           action={<button type="button" className="fx-btn primary" onClick={openAdd} disabled={free.length === 0}><Ic d={ICON.plus} size={16} />{t('budgets.addNew')}</button>} /></div>
       ) : (

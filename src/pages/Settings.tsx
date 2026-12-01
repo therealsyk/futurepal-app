@@ -22,7 +22,7 @@ import { db } from '../db/app-db';
 import { exportBackup, importBackup, type BackupData } from '../core/backup';
 import { AiSettings } from './AiSettings';
 import { ImportStatement } from './ImportStatement';
-import { LoginGate } from '../ui/LoginLock';
+import { LoginPopup, useNeedsLogin } from '../ui/LoginLock';
 import { DangerZone } from './DangerZone';
 import { loadAiConfig, isConfigured, getPreset } from '../core/ai';
 import { todayISO } from '../core/dates';
@@ -124,7 +124,7 @@ export function Settings() {
   const [params, setParams] = useSearchParams();
   const [aiOpen, setAiOpen] = useState(params.get('ai') === '1');
   const [tab, setTab] = useState(() => { const x = TABS.findIndex((v) => v === (params.get('ai') ? 'ai' : params.get('tab'))); return x < 0 ? 0 : x; });
-  const [importOpen, setImportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false), needLogin = useNeedsLogin();
   const [danger, setDanger] = useState<'account' | 'device' | null>(null);
   const [notices, setNotices] = useState<string | null>(null);
   async function openNotices() {
@@ -326,11 +326,10 @@ export function Settings() {
             <button type="button" className="gl-act ok" onClick={() => { setCurAsk(null); setNewLogin(true); setSwitchOpen(true); }}>{L('Criar outra conta')}</button></div>
           <button type="button" className="cur-cancel" onClick={() => setCurAsk(null)}>{fill(L('Ficar com {c}'), { c: settings.currency })}</button>
         </section></div>, document.body)}
-      <Sheet open={importOpen} onClose={() => setImportOpen(false)} title={t('importer.title')} wide>
-        <LoginGate back={false} icon="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 18v-6M9 15l3 3 3-3" title={L('Entra para importar extratos')} text={L('Ler extratos e documentos usa a tua conta, para os teus movimentos entrarem certos em todos os aparelhos.')} perks={[L('Demora menos de um minuto'), L('Os teus dados ficam como estão')]}>
+      {needLogin ? (importOpen && <LoginPopup icon="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 18v-6M9 15l3 3 3-3" title={L('Entra para importar extratos')} text={L('Ler extratos e documentos usa a tua conta, para os teus movimentos entrarem certos em todos os aparelhos.')} perks={[L('Demora menos de um minuto'), L('Os teus dados ficam como estão')]} hideLater onClose={() => setImportOpen(false)} />) : (
+        <Sheet open={importOpen} onClose={() => setImportOpen(false)} title={t('importer.title')} wide>
           <ImportStatement />
-        </LoginGate>
-      </Sheet>
+        </Sheet>)}
       <Sheet open={aiOpen} onClose={() => { setAiOpen(false); if (params.get('ai')) setParams({}, { replace: true }); }} title={t('ai.rowTitle')} wide>
         <AiSettings onSaved={(c) => { setAi(c); }} />
       </Sheet>

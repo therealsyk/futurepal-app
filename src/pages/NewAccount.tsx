@@ -106,7 +106,8 @@ export function DplCard({ i, ic, title, sub, on, onToggle, children }: { i: numb
   );
 }
 
-export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone, edit, preset, presetMonthly, emergency, efAuto }: {
+export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone, edit, preset, presetMonthly, emergency, efAuto, firstAcc }: {
+  firstAcc?: boolean; // a primeira conta da pessoa: o mesmo fluxo por passos, só de gastos, com a explicação do que é uma conta
   efAuto?: boolean; // veio da sugestão: tudo preenchido com o sugerido, salta as perguntas
   emergency?: boolean; // conta de fundo de emergência: poupança com o planeador do fundo (quanto precisas, meses de proteção, em quanto tempo)
   presetMonthly?: string; // cêntimos sugeridos pelo Planeamento ('0' = pausar a poupança automática)
@@ -732,10 +733,15 @@ export function NewAccount({ initial, accounts, balOf, endText, onClose, onDone,
     {optSec}
   </>;
   return (
-    <BottomSheet title={edit ? L('Alterar conta') : svEmergency && !emergency ? L('Nova poupança') : emergency ? L('Novo fundo de emergência') : L('Nova conta')} onClose={onClose} onBack={edit ? undefined : goBack}>
-      <div className="acc-form">
+    <BottomSheet title={firstAcc ? L('Primeiro, cria a tua conta') : edit ? L('Alterar conta') : svEmergency && !emergency ? L('Nova poupança') : emergency ? L('Novo fundo de emergência') : L('Nova conta')} onClose={onClose} onBack={edit ? undefined : goBack}>
+      <div className={'acc-form' + (firstAcc ? ' fa-form' : '')}>
         {miss.note}
-        {!edit && !preset && atFirst && <div className="tx-seg acc-kind"><Seg value={kind} onChange={(k) => pickKind(k as Account['type'])} label={L('Tipo de conta')} options={[{ id: 'spending', label: L('Gastos') }, { id: 'savings', label: L('Poupança') }, { id: 'debt', label: L('Dívidas') }]} /></div>}
+        {firstAcc && <ul className="fa-points">
+          <li style={{ '--i': 0 } as CSSProperties}><i aria-hidden="true">🔗</i><span>{L('As despesas que registares ficam ligadas a esta conta.')}</span></li>
+          <li style={{ '--i': 1 } as CSSProperties}><i aria-hidden="true">🛡️</i><span>{L('É só para te organizares: a app não se liga ao teu banco nem mexe no teu dinheiro.')}</span></li>
+          <li style={{ '--i': 2 } as CSSProperties}><i aria-hidden="true">✏️</i><span>{L('Podes mudar o nome e o saldo quando quiseres.')}</span></li>
+        </ul>}
+        {!edit && !preset && !firstAcc && atFirst && <div className="tx-seg acc-kind"><Seg value={kind} onChange={(k) => pickKind(k as Account['type'])} label={L('Tipo de conta')} options={[{ id: 'spending', label: L('Gastos') }, { id: 'savings', label: L('Poupança') }, { id: 'debt', label: L('Dívidas') }]} /></div>}
         {efWizard}
         {efFinal}
         {svWizard}

@@ -1,12 +1,11 @@
 // Primeira utilização: uma pergunta, uma ação útil e só depois (se a pessoa quiser) criar conta.
 // Abertura -> o que queres fazer primeiro? -> primeira ação -> guardar o progresso (opcional) -> Início.
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../auth/AuthContext';
 import { getSupabase, hasSupabaseConfig } from '../auth/supabase';
 import { ensureDefaultAccount } from '../core/accounts';
-import { todayISO } from '../core/dates';
-import { addGoal, addGroup, ensureDefaultCategories, setSalary } from '../core/finance';
+import { addGroup, ensureDefaultCategories, setSalary } from '../core/finance';
 import { COUNTRIES } from '../core/locale';
 import { formatMoney, parseMoneyToCents } from '../core/money';
 import { chooseGoal, finishOnboarding, milestone, screen, startOnboarding, type Goal1 } from '../core/onboarding';
@@ -17,9 +16,8 @@ import { activateDatabaseFor, db } from '../db/app-db';
 import { L } from '../i18n/phrases';
 import { runSync } from '../sync/runSync';
 import { CountMoney } from '../ui/CountMoney';
-import { DatePicker } from '../ui/DatePicker';
-import { AmountField, FI, SwitchRow, TextRow } from '../ui/formFields';
-import { appConfirm } from '../ui/confirm';
+import { AmountField, FI, TextRow } from '../ui/formFields';
+import { askNoAccount } from '../ui/noAccountAsk';
 import { Ic, ICON } from '../ui/fx';
 import { fill } from '../ui/AccountPlan';
 import { GoalRing } from '../ui/GoalRing';
@@ -28,6 +26,7 @@ import { openTxForm, TxFormHost, useTxSaved } from '../ui/TxForm';
 import logoUrl from '../assets/logo.svg';
 import { LoginForm } from './Login';
 import { BottomSheet } from './SimplePages';
+import { NewGoal } from './NewGoal';
 import { currencySymbol, groupCurrencies } from '../core/currencies';
 import { currencyFlagUrl } from '../ui/currencyFlag';
 
@@ -146,7 +145,7 @@ export default function SetupWizard({ onDone }: { onDone: (settings: AppSettings
           <p>{L('A tua conta guarda despesas, grupos, metas e limites em todos os dispositivos.')}</p>
           <button type="button" className="ob-cta" onClick={() => { setAuthMode('signup'); setStep('signup'); }}>{L('Criar conta')}</button>
           <button type="button" className="ob-outline" onClick={() => { setAuthMode('signin'); setStep('signup'); }}>{L('Entrar')}</button>
-          <button type="button" className="on-skip" onClick={async () => { if (await appConfirm(L('Tens a certeza? Sem conta, os teus dados ficam só neste aparelho e podem perder-se.'), { ok: L('Continuar sem conta') })) finish().catch(() => {}); }} data-testid="ob-continue">{L('Continuar sem conta')}</button>
+          <button type="button" className="on-skip" onClick={async () => { const a = await askNoAccount(); if (a === 'signup') { setAuthMode('signup'); setStep('signup'); } else if (a === 'continue') finish().catch(() => {}); }} data-testid="ob-continue">{L('Continuar sem conta')}</button>
         </div>}
         {step === 'auth' && (syncNote ? <p className="ob-sub" role="status">{syncNote}</p> : <LoginForm key={authMode} initialMode={authMode} onDone={() => { afterLogin().catch(() => setStep('ask')); }} onSkip={() => setStep('ask')} />)}
         {/* Os dados ficam neste aparelho; ao entrar na conta, a app pergunta se os quer levar para lá. */}
@@ -159,36 +158,36 @@ export default function SetupWizard({ onDone }: { onDone: (settings: AppSettings
 }
 
 const Head = ({ d, title, text }: { d: string; title: string; text?: string }) => <div className="on-head"><span className="on-logo sm"><Ic d={d} size={34} /></span><h1>{title}</h1>{text && <p>{text}</p>}</div>;
-const Form = ({ children }: { children: ReactNode }) => <div className="mv-card on-form"><div className="acc-form">{children}</div></div>;
 
 function ExpenseAct({ currency, language, onDone }: { currency: string; language: string; onDone: () => void }) {
   useTxSaved(onDone);
   return <div className="on-center"><Head d={IC.expenses} title={L('Vamos adicionar a tua primeira despesa')} text={L('Escreve o valor, escolhe uma categoria e, se quiseres, indica a data e a conta onde pagaste.')} /><button type="button" className="ob-cta" onClick={() => openTxForm({ type: 'expense', currency, language, first: true })} data-testid="ob-add-tx"><Ic d={ICON.plus} size={18} />{L('Adicionar despesa')}</button></div>;
 }
-function GoalAct({ currency, onCurrency, onDone }: { currency: string; onCurrency: () => void; onDone: () => void }) {
-  const [name, setName] = useState(''), [v, setV] = useState(''), [has, setHas] = useState(false), [end, setEnd] = useState('');
-  const c = parseMoneyToCents(v) ?? 0, missing = useMissing(), miss = missing([['v', L('o valor'), c > 0], ['name', L('o nome'), !!name.trim()], ['end', L('a data limite'), !has || !!end]]);
-  return <div className="on-col"><Head d={IC.goal} title={L('Qual é a tua primeira meta?')} /><Form>{miss.note}
-    <AmountField value={v} onChange={setV} currency={currency} onCurrency={onCurrency} cls={miss.cls('v')} />
-    <div className="tx-rows"><TextRow icon={FI.target} label={L('Meta')} value={name} onChange={setName} placeholder={L('Ex.: Férias, carro')} cls={miss.cls('name')} />
-      <SwitchRow icon={FI.date} cls={miss.cls('end')} label={has ? L('Data limite') : L('Tem data limite?')} on={has} onChange={setHas}><DatePicker value={end} onChange={setEnd} className="fx-input tx-val" /></SwitchRow></div>
-    <button type="button" className="tx-addbtn" onClick={async () => { if (!miss.check()) return; await addGoal(db, name.trim(), c, todayISO(), has ? end : null); milestone('goal'); onDone(); }}>{L('Criar meta')}</button></Form></div>;
+function GoalAct({ currency, onDone }: { currency: string; onCurrency: () => void; onDone: () => void }) {
+  const [open, setOpen] = useState(true), st = loadSettings();
+  return <div className="on-center"><Head d={IC.goal} title={L('Qual é a tua primeira meta?')} text={L('Diz quanto queres juntar e para quando. A app mostra quanto falta e quando lá chegas.')} />
+    <button type="button" className="ob-cta" onClick={() => setOpen(true)}><Ic d={ICON.plus} size={18} />{L('Criar meta')}</button>
+    {open && <NewGoal accounts={[]} balOf={() => 0} money={(c) => formatMoney(c, currency, st.language)} onClose={() => setOpen(false)} onDone={onDone} />}</div>;
 }
 function GroupAct({ currency, language, onDone }: { currency: string; language: string; onDone: () => void }) {
-  const [name, setName] = useState(''), [id, setId] = useState('');
+  const [name, setName] = useState(''), [id, setId] = useState(''), [open, setOpen] = useState(true);
   useTxSaved(() => { if (id) onDone(); });
   const missing = useMissing(), miss = missing([['name', L('o nome'), !!name.trim()]]);
   if (id) return <div className="on-center"><Head d={IC.expenses} title={L('Adiciona a primeira despesa do grupo')} text={name} /><button type="button" className="ob-cta" onClick={() => openTxForm({ type: 'expense', groupId: id, currency, language, first: true })}><Ic d={ICON.plus} size={18} />{L('Adicionar despesa')}</button><button type="button" className="on-skip" onClick={onDone}>{L('Agora não')}</button></div>;
-  return <div className="on-col"><Head d={IC.split} title={L('Cria o teu primeiro grupo')} text={L('Cria um grupo, adiciona pessoas e divide despesas automaticamente.')} /><Form>{miss.note}
-    <div className="tx-rows"><TextRow icon={FI.name} label={L('Nome do grupo')} value={name} onChange={setName} placeholder={L('Ex.: Férias de verão')} cls={miss.cls('name')} /></div>
-    <button type="button" className="tx-addbtn" onClick={async () => { if (!miss.check()) return; const g = await addGroup(db, name.trim(), GROUP_COLOR); milestone('group'); setId(g.id); }}>{L('Criar grupo')}</button></Form></div>;
+  return <div className="on-center"><Head d={IC.split} title={L('Cria o teu primeiro grupo')} text={L('Cria um grupo, adiciona pessoas e divide despesas automaticamente.')} />
+    <button type="button" className="ob-cta" onClick={() => setOpen(true)}><Ic d={ICON.plus} size={18} />{L('Criar grupo')}</button>
+    {open && <BottomSheet title={L('Novo grupo')} onClose={() => setOpen(false)}><div className="acc-form">{miss.note}
+      <div className="tx-rows"><TextRow icon={FI.name} label={L('Nome do grupo')} value={name} onChange={setName} placeholder={L('Ex.: Férias de verão')} cls={miss.cls('name')} /></div>
+      <button type="button" className="tx-addbtn" onClick={async () => { if (!miss.check()) return; const g = await addGroup(db, name.trim(), GROUP_COLOR); milestone('group'); setOpen(false); setId(g.id); }}>{L('Criar grupo')}</button></div></BottomSheet>}</div>;
 }
 function SaveAct({ currency, onCurrency, money, onDone }: { currency: string; onCurrency: () => void; money: (c: number) => string; onDone: () => void }) {
-  const [v, setV] = useState(''), [inc, setInc] = useState(0);
+  const [v, setV] = useState(''), [inc, setInc] = useState(0), [open, setOpen] = useState(true);
   const c = parseMoneyToCents(v) ?? 0, missing = useMissing(), miss = missing([['v', L('o valor'), c > 0]]);
   const keep = async () => { const n = new Date(); await setSalary(db, n.getFullYear(), n.getMonth() + 1, inc); await syncSalaryTransactions(db, currency).catch(() => {}); milestone('income'); onDone(); };
   if (inc > 0) return <div className="on-center"><GoalRing r={0.2} size={168}><b>20%</b></GoalRing><h1>{L('Podes poupar cerca de')}</h1><b className="on-big fx-pos"><CountMoney cents={Math.round(inc * 0.2)} money={money} /></b><p>{fill(L('por mês, ou {m} num ano. É uma estimativa: guardar 20% do que recebes. Com as tuas despesas fica mais certa.'), { m: money(Math.round(inc * 2.4)) })}</p><button type="button" className="ob-cta" onClick={() => { keep().catch(onDone); }}>{L('Guardar como salário deste mês')}</button><button type="button" className="on-skip" onClick={onDone}>{L('Continuar sem guardar')}</button></div>;
-  return <div className="on-col"><Head d={IC.save} title={L('Quanto recebes por mês?')} /><Form>{miss.note}<AmountField value={v} onChange={setV} currency={currency} onCurrency={onCurrency} kind="income" cls={miss.cls('v')} /><button type="button" className="tx-addbtn" onClick={() => { if (miss.check()) setInc(c); }}>{L('Calcular')}</button></Form></div>;
+  return <div className="on-center"><Head d={IC.save} title={L('Quanto recebes por mês?')} text={L('Com isto a app calcula quanto podes poupar.')} />
+    <button type="button" className="ob-cta" onClick={() => setOpen(true)}><Ic d={ICON.plus} size={18} />{L('Indicar o que recebo')}</button>
+    {open && <BottomSheet title={L('Quanto recebes por mês?')} onClose={() => setOpen(false)}><div className="acc-form">{miss.note}<AmountField value={v} onChange={setV} currency={currency} onCurrency={onCurrency} kind="income" cls={miss.cls('v')} /><button type="button" className="tx-addbtn" onClick={() => { if (miss.check()) { setOpen(false); setInc(c); } }}>{L('Calcular')}</button></div></BottomSheet>}</div>;
 }
 
 /** Escolher a moeda: a da região em cima, e as outras com pesquisa. */

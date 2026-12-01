@@ -26,8 +26,8 @@ const LIMIT = 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 7v5l3 2';
 const SPARK = 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z';
 const SEND = 'M4 12l16-8-6 16-2-7z';
 
-function Head({ icon, title, to, link }: { icon: string; title: string; to: string; link: string }) {
-  return <div className="pco-mhead"><span className="pco-mic"><Ic d={icon} size={18} /></span><h3>{title}</h3><Link to={to} className="mv-link">{link}</Link></div>;
+function Head({ icon, title, to, link }: { icon: string; title: string; to: string; link?: string }) {
+  return <div className="pco-mhead"><span className="pco-mic"><Ic d={icon} size={18} /></span><h3>{title}</h3>{link && <Link to={to} className="mv-link">{link}</Link>}</div>;
 }
 
 export function AccountsWidget({ money }: { money: (c: number) => string }) {
@@ -56,7 +56,7 @@ export function AccountsWidget({ money }: { money: (c: number) => string }) {
 
 export function LimitsWidget({ money, y, m }: { money: (c: number) => string; y: number; m: number }) {
   const { t } = useTranslation();
-  const [rows, setRows] = useState<Array<{ b: Budget; c?: Category; spent: number }>>([]);
+  const [rows, setRows] = useState<Array<{ b: Budget; c?: Category; spent: number }>>([]), [ready, setReady] = useState(false);
   useEffect(() => {
     (async () => {
       const [bs, cs, txs] = [live(await db.budgets.toArray()), live(await db.categories.toArray()), live(await db.transactions.toArray())];
@@ -64,15 +64,15 @@ export function LimitsWidget({ money, y, m }: { money: (c: number) => string; y:
       setRows(bs.filter((b) => b.year === y && b.month === m + 1).map((b) => ({
         b, c: cs.find((c) => c.id === b.categoryId),
         spent: txs.filter((x) => x.type === 'expense' && x.categoryId === b.categoryId && x.date.startsWith(pref)).reduce((a, x) => a + x.amountCents, 0),
-      })).sort((p, q) => q.spent / q.b.limitCents - p.spent / p.b.limitCents));
+      })).sort((p, q) => q.spent / q.b.limitCents - p.spent / p.b.limitCents)); setReady(true);
     })().catch(() => {});
   }, [y, m]);
   const tot = rows.reduce((a, x) => a + x.b.limitCents, 0), used = rows.reduce((a, x) => a + x.spent, 0), free = tot - used;
   const toneOf = (r: number) => (r > 1 ? 'over' : r > 0.85 ? 'warn' : '');
   return (
     <section className="mv-card pco-w">
-      <Head icon={LIMIT} title={L('Limites do mês')} to="/orcamentos" link={rows.length ? t('blk.seeAll') : L('Novo limite')} />
-      {rows.length === 0 ? <WidgetEmpty pic={<Ic d={LIMIT} size={28} />} text={L('Sem limites este mês')} to="/orcamentos" label={L('Novo limite')} />
+      <Head icon={LIMIT} title={L('Limites do mês')} to="/orcamentos" link={rows.length ? t('blk.seeAll') : undefined} />
+      {rows.length === 0 ? (!ready ? null : <WidgetEmpty pic={<Ic d={LIMIT} size={28} />} text={L('Sem limites este mês')} to="/orcamentos" label={L('Novo limite')} />)
         : <WidgetTop label={free >= 0 ? L('Ainda podes gastar') : L('Passaste os limites em')} value={<CountMoney cents={Math.abs(free)} money={money} />} tone={free < 0 ? 'fx-neg' : 'fx-pos'} ratio={tot > 0 ? used / tot : 0} barTone={toneOf(tot > 0 ? used / tot : 0)} />}
       <div className="pco-wlist">
         {rows.map(({ b, c, spent }, i) => {

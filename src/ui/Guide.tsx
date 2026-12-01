@@ -1,6 +1,7 @@
 import { CHALLENGES_ON } from '../core/challenges';
 import { tipsOff } from '../core/onboarding';
 import { showWelcome } from './WelcomeSplash';
+import { tourActive } from './Tour';
 // Depois do setup: guia passo a passo (conta, despesa e, se a pessoa quiser, o resto da app) e o lembrete para criar conta.
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -28,7 +29,7 @@ export function setGuide(s: Stage | null): void { try { if (s) localStorage.setI
 export const guideStarted = (): boolean => !!get(AT + 'more') || !!get(AT + 'more2');
 export function resumeGuide(): void { setGuide(get(AT + 'more2') ? 'more2' : 'more'); }
 /** Há um guia a decorrer: as outras dicas e avisos esperam. */
-export const guiding = (): boolean => guideStage() !== null;
+export const guiding = (): boolean => guideStage() !== null || tourActive();
 
 /** t = título, d = ícone, tap = mostra a mão a tocar no sítio. */
 interface StepDef { sel: string; t: () => string; d: string; text: () => string; path?: string; tap?: boolean; menu?: 'short' | 'all' }

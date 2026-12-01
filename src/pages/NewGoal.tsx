@@ -30,12 +30,12 @@ const show = (c: number) => (c > 0 ? centsToInput(c, loadSettings().language) : 
 const cents = (v: string) => Math.abs(parseMoneyToCents(v || '0') ?? 0);
 const AUTO_IC = 'M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3';
 
-export function NewGoal({ edit, presetEnd, current = 0, accounts, balOf, money, onClose, onDone }: { edit?: Goal; presetEnd?: string; current?: number; accounts: Account[]; balOf: (a: Account) => number; money: (c: number) => string; onClose: () => void; onDone: () => void }) {
+export function NewGoal({ edit, presetEnd, prefill, current = 0, accounts, balOf, money, onClose, onDone }: { edit?: Goal; presetEnd?: string; prefill?: { name: string; target: number; monthly: number; end: string }; current?: number; accounts: Account[]; balOf: (a: Account) => number; money: (c: number) => string; onClose: () => void; onDone: () => void }) {
   const s = loadSettings();
   const was = splitDesc(edit?.notes), wasM = was.plan?.monthlyCents ?? 0;
-  const [target, setTarget] = useState(show(edit?.targetCents ?? 0)), [name, setName] = useState(edit?.name ?? ''), [notes, setNotes] = useState(was.text);
-  const [hasMonthly, setHasMonthly] = useState(wasM > 0), [monthly, setMonthly] = useState(show(wasM));
-  const [hasEnd, setHasEnd] = useState(!!presetEnd || !!edit?.targetDate), [end, setEnd] = useState(presetEnd ?? edit?.targetDate?.slice(0, 10) ?? '');
+  const [target, setTarget] = useState(show(edit?.targetCents ?? prefill?.target ?? 0)), [name, setName] = useState(edit?.name ?? prefill?.name ?? ''), [notes, setNotes] = useState(was.text);
+  const [hasMonthly, setHasMonthly] = useState(wasM > 0 || (prefill?.monthly ?? 0) > 0), [monthly, setMonthly] = useState(show(wasM || prefill?.monthly || 0));
+  const [hasEnd, setHasEnd] = useState(!!presetEnd || !!edit?.targetDate || !!prefill?.end), [end, setEnd] = useState(presetEnd ?? edit?.targetDate?.slice(0, 10) ?? prefill?.end ?? '');
   const [how, setHow] = useState<'hand' | 'accounts'>(edit?.accountIds?.length ? 'accounts' : 'hand'), [accs, setAccs] = useState<string[]>(edit?.accountIds ?? []);
   // automático todos os meses: à mão = a app regista sozinha; com conta = transferência de outra conta (ou reserva sozinha, se não houver outra)
   const [auto, setAuto] = useState(!!was.plan?.auto), [from, setFrom] = useState(''), [date, setDate] = useState(was.plan?.auto?.next ?? todayISO());
@@ -43,7 +43,7 @@ export function NewGoal({ edit, presetEnd, current = 0, accounts, balOf, money, 
   const mob = useIsMobile(), [step, setStep] = useState<1 | 2>(1), twoStep = mob && !edit; // telemóvel: 2 passos
   const navigate = useNavigate();
   const [skipSugg, setSkipSugg] = useState(false);
-  const [gStep, setGStep] = useState<'what' | 'amt' | 'when' | 'how' | 'xfer'>('what'), [handAsk, setHandAsk] = useState(false), [initAmt, setInitAmt] = useState(''); // nova meta por passos
+  const [gStep, setGStep] = useState<'what' | 'amt' | 'when' | 'how' | 'xfer'>(prefill && prefill.target > 0 && prefill.name ? 'amt' : 'what'), [handAsk, setHandAsk] = useState(false), [initAmt, setInitAmt] = useState(''); // nova meta por passos
   // pelo nome ou pela descrição: parece uma poupança ou o abate de uma dívida?
   const txt = (name + ' ' + notes).toLowerCase();
   const sugg: 'debt' | 'save' | null = /d[ií]vida|empr[ée]stimo|cr[ée]dito|abater|presta[cç]|hipoteca|cart[aã]o de cr|\bdebt\b|\bloan\b|mortgage|deuda|pr[eé]stamo|dette|cr[eé]dit/.test(txt) ? 'debt'

@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { db } from '../db/app-db';
 import type { Account, AccountType, Recurring, Transaction, Transfer } from '../db/database';
 import { stampNew } from '../db/database';
-import { addAccount, updateAccount, removeAccount, accountBalanceCents, netWorthCents, salariesUntil, CURRENCIES, loadTransfers, addTransfer, removeTransfer, suggestedSource, validateTransfer } from '../core/accounts';
+import { isUnusedPlaceholder, addAccount, updateAccount, removeAccount, accountBalanceCents, netWorthCents, salariesUntil, CURRENCIES, loadTransfers, addTransfer, removeTransfer, suggestedSource, validateTransfer } from '../core/accounts';
 import { formatMoney, parseMoneyToCents } from '../core/money';
 import { loadSettings } from '../core/settings';
 import { PageHead, Seg, Sheet, Toggle, Field, EmptyState, EmptyCreateBtn, Ic, ICON, useAccounts, CategorySelect } from '../ui/fx';
@@ -62,7 +62,7 @@ async function saveAccountRecurrence(draft: Draft) {
 export function Accounts() {
   const { t } = useTranslation();
   const settings = loadSettings();
-  const { accounts, refresh } = useAccounts();
+  const { accounts: allAccounts, refresh } = useAccounts();
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [salaryCents, setSalaryCents] = useState(0);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
@@ -85,6 +85,8 @@ export function Accounts() {
   };
   useEffect(() => { load().catch(() => {}); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
+  // sem conta criada pela pessoa, a lista fica vazia (aparece o convite a criar) em vez da conta automática
+  const accounts = useMemo(() => allAccounts.filter((a) => !isUnusedPlaceholder(a, txs.length > 0 || transfers.length > 0)), [allAccounts, txs, transfers]);
   const money = (c: number, cur = settings.currency) => formatMoney(c, cur, settings.language);
   const bal = (a: Account) => accountBalanceCents(a, txs, accounts, salaryCents, transfers);
 

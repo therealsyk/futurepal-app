@@ -63,7 +63,7 @@ export interface PlanAlert {
   id: string; kind: AlertKind; priority: 1 | 2 | 3; // 1 = mais importante
   date: string; to: string;
   // dados para o texto (o texto é montado na interface, na língua da pessoa)
-  p: { cents?: number; name?: string; from?: string; days?: number; tier?: number; ratio?: number; forecast?: boolean; date?: string; months?: number };
+  p: { cents?: number; name?: string; from?: string; days?: number; tier?: number; ratio?: number; forecast?: boolean; rec?: number; date?: string; months?: number };
 }
 
 /** Avisos a partir dos dados atuais. Pura (testável): recebe hoje, os dados e as preferências. */
@@ -94,14 +94,14 @@ export function buildAlerts(inp: PlanInput, prefs: AlertPrefs, catName: (id: str
       { const r = e.sourceId ? inp.recurrings.find((x) => x.id === e.sourceId) : undefined;
         if (r?.toAccountId) continue; // transferências recorrentes têm um lembrete próprio (abaixo)
         const save = prefs.savingTips && r && isOptional(r, catKey) ? yearlyCents(r) : 0; // ratio = poupança por ano (só subscrições)
-        out.push({ id: `pay:${e.id}`, kind: 'payment', priority: 2, date: e.date, to: e.to, p: { cents: -e.cents, name: e.label, days: daysBetween(today, e.date), ...(save ? { ratio: save } : {}) } }); }
+        out.push({ id: `pay:${e.id}`, kind: 'payment', priority: 2, date: e.date, to: e.to, p: { cents: -e.cents, name: e.label, days: daysBetween(today, e.date), ...(r || e.kind === 'instalment' ? { rec: 1 } : {}), ...(save ? { ratio: save } : {}) } }); }
   }
   // transferências recorrentes (para poupanças e dívidas): lembrete uns dias antes, para fazer o mesmo no banco
   if (prefs.on.payment) for (const r of inp.recurrings) {
     if (!r.toAccountId || r.deletedAt) continue;
     const d = daysBetween(today, r.nextDate), name = (id?: string) => (inp.accounts as Account[]).find((a) => a.id === id)?.name ?? '';
     if (d < 0 || d > Math.max(prefs.advanceDays, 3)) continue;
-    out.push({ id: `trRem:${r.id}:${r.nextDate}`, kind: 'payment', priority: 2, date: r.nextDate, to: '/contas', p: { cents: r.amountCents, name: name(r.toAccountId), from: name(r.accountId), days: d } });
+    out.push({ id: `trRem:${r.id}:${r.nextDate}`, kind: 'payment', priority: 2, date: r.nextDate, to: '/contas', p: { cents: r.amountCents, name: name(r.toAccountId), from: name(r.accountId), days: d, rec: 1 } });
   }
   // despesas anuais/semestrais: só o patamar atual (90/60/30 dias) → um aviso por patamar e ocorrência
   if (prefs.on.annual) for (const r of inp.recurrings) {

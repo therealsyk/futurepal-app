@@ -1,13 +1,13 @@
 import { reservedByAccount } from '../core/goalReserve';
 import { accKindLabel } from '../core/accKind';
-import { openImport } from '../ui/ImportHost';
+import { ImportNudge } from '../ui/ImportNudge';
 // Início simplificado — só o essencial, para qualquer pessoa.
 //  1. Quanto ainda tenho este mês  2. Adicionar gasto / dinheiro recebido  3. A minha poupança  4. Últimos movimentos
 import type { CSSProperties } from 'react';
 import { GoalRing } from '../ui/GoalRing';
 import { GoalCard } from './GoalView';
 import { LimitsWidget } from './PcWidgets';
-import { isFresh } from '../core/onboarding';
+import { LatestEmpty } from '../ui/EmptyNudge';
 import { CountMoney } from '../ui/CountMoney';
 import { goalEtaMonths } from '../core/goalEta';
 import { fill } from '../ui/AccountPlan';
@@ -79,7 +79,6 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
   const saved = data ? data.accounts.filter((a) => a.type !== 'debt').reduce((sum, a) => sum + accountBalanceCents(a, data.txs, data.accounts, salaryToDate, data.transfers), 0) : 0;
   const accRows = data ? [...data.accounts].sort((a, b) => Number(a.type === 'debt') - Number(b.type === 'debt') || a.order - b.order).map((a) => ({ a, bal: accountBalanceCents(a, data.txs, data.accounts, salaryToDate, data.transfers) })) : [];
   const reserved = reservedByAccount(data?.goals ?? [], data?.accounts ?? []); // dinheiro guardado em metas: fica na conta, mas não está disponível
-  const fresh = isFresh(); // conta nova: só o essencial
   const rng = embed ? embed.range : ranged ? pr ?? undefined : undefined;
   const inRange = (data?.txs ?? []).filter((x) => !rng || (x.date >= rng.from && x.date <= rng.to));
   const latest = [...inRange].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).slice(0, embed ? 40 : 5); // no Resumo do PC o widget pode ser esticado: mostra o que couber
@@ -130,8 +129,6 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
         <Link to="/transacoes?nova=1" className="sh-btn out"><Ic d="M5 12h14" size={22} />{L('Gastei')}</Link>
         <Link to="/transacoes?nova=1&tipo=income" className="sh-btn in"><Ic d="M12 5v14M5 12h14" size={22} />{L('Recebi')}</Link>
       </div>}
-      {mode === 'month' && !embed && <button type="button" className="imp-cta" data-tour="import" onClick={openImport}><span className="imp-cta-ic"><Ic d="M12 3v12M7 10l5 5 5-5M5 21h14" size={18} /></span><span className="imp-cta-tx"><b>{L('Importar extrato do banco')}</b><small>{L('Junta várias despesas de uma vez, sem escrever uma a uma')}</small></span><Ic d="M9 6l6 6-6 6" size={16} /></button>}
-      {fresh && !embed && (data?.goals.length ?? 0) === 0 && <Link to="/metas" className="gl-act hm-goal"><Ic d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z" size={18} />{L('Criar meta')}</Link>}
 
       {/* 3. As contas da pessoa e quanto tem em cada uma */}
       {!embed && accRows.length > 0 && <section className="mv-card sh-accs" data-tour="accounts">
@@ -152,13 +149,13 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
       {/* 4. Últimos movimentos, em linguagem simples */}
       <section className="mv-card">
         <div className="mv-card-head">{embed && <span className="pco-mic"><Ic d="M4 7h13l-3-3M20 17H7l3 3" size={18} /></span>}<h2>{t('blk.latest')}{rng && <small className="sh-count">{t('blk.txCount', { count: inRange.length })}</small>}</h2><Link to={embed?.seeAll ?? (rng ? `/transacoes?de=${rng.from}&ate=${rng.to}` : '/transacoes')} className="mv-link">{t('blk.seeAll')}</Link></div>
-        <div className="sh-scroll">{latest.length === 0 ? <p className="fx-muted">{t('blk.noTx')}</p> : latest.map((x) => {
+        <div className="sh-scroll">{!data ? null : latest.length === 0 ? <LatestEmpty /> : latest.map((x) => {
           const c = catOf(x.categoryId);
           return (
             <div key={x.id} className="sh-tx">
               <CatIcon cat={c ?? {}} size={36} />
               <span className="sh-tx-main"><b>{x.description || (c ? catLabel(t, c) : '')}</b><small>{new Date(x.date).toLocaleDateString(s.language, { day: 'numeric', month: 'short' })}</small></span>
-              <b className={x.type === 'income' ? 'fx-pos' : ''}>{x.type === 'income' ? '+' : '−'}{money(x.amountCents)}</b>
+              <b className={x.type === 'income' ? 'fx-pos' : 'fx-neg'}>{x.type === 'income' ? '+' : '−'}{money(x.amountCents)}</b>
             </div>
           );
         })}</div>
@@ -168,8 +165,8 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
       {/* 5. Grupos: juntar despesas de uma coisa só (férias, obras...) */}
       <section className="mv-card">
         <div className="mv-card-head">{embed && <span className="pco-mic"><Ic d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" size={18} /></span>}<h2>{L('Os teus grupos')}</h2><Link to="/grupos" className="mv-link">{L('Ver todos')}</Link></div>
-        <LockedBox icon="''' + GRP_IC + '''" text={L('Os grupos precisam de conta: entra para juntares despesas de uma coisa só e as dividires com outras pessoas.')}><div className="sh-scroll wr-list">
-          {(data?.groups ?? []).length === 0 && <WidgetEmpty pic={<Ic d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" size={28} />} text={L('Junta despesas de uma coisa só e vê quanto custou no total.')} to="/grupos" label={L('Novo grupo')} />}
+        <LockedBox icon="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" text={L('Os grupos precisam de conta: entra para juntares despesas de uma coisa só e as dividires com outras pessoas.')}><div className="sh-scroll wr-list">
+          {data && data.groups.length === 0 && <WidgetEmpty pic={<Ic d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" size={28} />} text={L('Junta despesas de uma coisa só e vê quanto custou no total.')} to="/grupos" label={L('Novo grupo')} />}
           {(data?.groups ?? []).slice(0, embed ? 40 : 3).map((g, i) => {
             const gt = (data?.txs ?? []).filter((x) => x.groupId === g.id);
             return <WidgetRow key={g.id} i={i} to={`/grupos/${g.id}`} title={g.name} sub={`${gt.length} ${gt.length === 1 ? L('movimento') : L('movimentos')}`} value={money(gt.reduce((a, x) => a + (x.type === 'expense' ? x.amountCents : -x.amountCents), 0))} pic={<span style={{ '--g': g.color } as CSSProperties}><GroupPic name={g.name} image={g.image} /></span>} />;
@@ -188,7 +185,7 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
   const goalsEl = (<>
       {/* 6. Metas: só a principal, com a barra */}
       <section className="mv-card">
-        <div className="mv-card-head">{embed && <span className="pco-mic"><Ic d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z" size={18} /></span>}<h2>{L('Metas')}</h2><Link to="/metas" className="mv-link">{L('Ver todas')}</Link></div>
+        <div className="mv-card-head">{embed && <span className="pco-mic"><Ic d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z" size={18} /></span>}<h2>{L('Metas')}</h2>{(data?.goals.length ?? 0) > 0 && <Link to="/metas" className="mv-link">{L('Ver todas')}</Link>}</div>
         {!embed && <div className="hm-goals">{(data?.goals ?? []).slice(0, 3).map((g, i) => {
           const gc = g.accountIds?.length && accRows.some((x) => splitDesc(x.a.description).plan?.goalId === g.id) ? accRows.filter((x) => g.accountIds!.includes(x.a.id)).reduce((x, y) => x + goalValueCents(y.a, y.bal), 0) : g.currentCents;
           const r = g.targetCents > 0 ? Math.max(0, Math.min(1, gc / g.targetCents)) : 0;
@@ -202,7 +199,7 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
             <WidgetRow key={g.id} i={i} to="/metas" title={g.name} sub={`${money(gc)} ${L('de')} ${money(g.targetCents)}`} value={r >= 1 ? '🎉' : <CountMoney cents={Math.max(0, g.targetCents - gc)} money={money} />} when={r >= 1 ? undefined : goalWhen(g, gc)} pic={<GoalRing r={r} size={58} />} />
           );
         })}
-        {(data?.goals.length ?? 0) === 0 && <WidgetEmpty pic={<Ic d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z" size={28} />} text={L('Define um objetivo (ex.: 1000 € para férias) e acompanha quanto falta.')} to="/metas" label={L('Criar meta')} />}</div>
+        {data && data.goals.length === 0 && <WidgetEmpty pic={<Ic d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z" size={28} />} text={L('Define um objetivo (ex.: 1000 € para férias) e acompanha quanto falta.')} to="/metas" label={L('Criar meta')} />}</div>
       </section>
   </>);
   if (embed) return <div className="mv sh sh-embed">{{ hero: heroEl, latest: latestEl, groups: groupsEl, goals: goalsEl }[embed.part]}</div>;
@@ -214,9 +211,10 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
       <PeriodFilter value={per} onChange={setPer} />
       {heroEl}
       {latestEl}
-      {(!fresh || (data?.groups.length ?? 0) > 0) && groupsEl}
-      {(!fresh || (data?.goals.length ?? 0) > 0) && goalsEl}
-      {!fresh && <LimitsWidget money={money} y={now.getFullYear()} m={now.getMonth()} />}
+      {data && data.txs.length === 0 && <section className="mv-card"><ImportNudge /></section>}
+      {groupsEl}
+      {goalsEl}
+      {<LimitsWidget money={money} y={now.getFullYear()} m={now.getMonth()} />}
     </div>
   );
 }

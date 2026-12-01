@@ -29,7 +29,8 @@ import { catLabel, CategorySelect, Field, Ic, ICON, PickMenu, Seg, Sheet, Toggle
 import { FormError, useMissing } from './missing';
 import { useIsMobile } from './useIsMobile';
 import { loadRules, ruleCategory } from '../core/catRules';
-import { RuleAsk } from './RuleAsk';
+import { AutoChip, RuleAsk, useAutoCategory } from './RuleAsk';
+import { flushApplyToPast } from '../core/catRules';
 
 /** Despesa sem conta (ex.: dinheiro em mão): conta nas estatísticas, mas não muda o saldo de nenhuma conta. */
 export const NO_ACCOUNT = 'none';
@@ -108,6 +109,8 @@ function TxForm({ o, d, onClose, onKind }: { o: TxFormOptions; d: FormData; onCl
   const [description, setDescription] = useState(o.description ?? '');
   const [date, setDate] = useState(o.date ?? todayISO());
   const [categoryId, setCategoryIdRaw] = useState(o.categoryId ?? ''); // nada escolhido: a pessoa escolhe ("Escolher..."), como no rendimento
+  useEffect(() => () => { setTimeout(() => { flushApplyToPast().catch(() => {}); }, 500); }, []); // ao fechar o registo, aparece a pergunta das regras criadas
+  const ruleCat = useAutoCategory(description, type, cats); // categoria dada por uma regra (para a etiqueta "Automática")
   const autoCat = useRef(false); // a categoria veio de uma regra (muda se a descrição mudar; a escolha da pessoa nunca é substituída)
   const setCategoryId = (v: string) => { autoCat.current = false; setCategoryIdRaw(v); };
   useEffect(() => { if (categoryId && !autoCat.current) return; const c = ruleCategory(description, loadRules(), new Set(cats.filter((x) => (x.group === 'income') === (type === 'income')).map((x) => x.id))); if (c && c !== categoryId) { autoCat.current = true; setCategoryIdRaw(c); } }, [description]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -224,9 +227,9 @@ function TxForm({ o, d, onClose, onKind }: { o: TxFormOptions; d: FormData; onCl
           <AmountField value={amount} onChange={setAmount} currency={settings.currency} cls={miss.cls('amount')} autoFocus kind={type} />
           <div ref={rowsRef} className={'tx-rows' + (o.first ? ' tx-first' : '')} style={o.first ? ({ '--h1': q(L('Opcional: adiciona detalhes')), '--h2': q(L('Onde gastaste?')), '--h3': q(L('Com que dinheiro pagaste?')), '--h5': q(L('Quando foi?')), '--h6': q(L('Repete todos os meses?')) } as CSSProperties) : undefined}>
             <TextRow label={t('transactions.description')} value={description} onChange={setDescription} />
-            {toAccount ? <Row div icon={FI.cat} label={t('transactions.category')}><span className="tx-muted">{L('Transferência')}</span></Row> : <CategoryRow cats={cats} kind={type} value={categoryId} onChange={setCategoryId} cls={miss.cls('cat')} required />}
-            {!toAccount && <RuleAsk description={description} type={type} categoryId={categoryId} cats={cats} onPick={setCategoryId} />}
-            <AccountRow label={toAccount ? L('Da conta') : t('accounts.account')} value={accountId} options={[...accounts.filter((a) => !toAccount || a.type !== 'debt').map((a) => ({ id: a.id, name: a.name, right: bals[a.id] !== undefined ? money(a.type === 'debt' ? -bals[a.id] : bals[a.id]) : undefined })), ...(toAccount ? [] : [{ id: NO_ACCOUNT, name: L('Sem conta (dinheiro em mão)'), sub: L('Conta nos gastos, não sai de nenhuma conta') }])]} balance={accountId !== NO_ACCOUNT && bals[accountId] !== undefined ? money(accounts.find((a) => a.id === accountId)?.type === 'debt' ? -bals[accountId] : bals[accountId]) : undefined} onChange={(v) => { setAccountId(v); if (v === toAccount) setToAccount(''); }} />
+            {toAccount ? <Row div icon={FI.cat} label={t('transactions.category')}><span className="tx-muted">{L('Transferência')}</span></Row> : <CategoryRow cats={cats} kind={type} value={categoryId} onChange={setCategoryId} cls={miss.cls('cat')} required auto={ruleCat && ruleCat === categoryId ? <AutoChip catName={cats.find((c) => c.id === ruleCat) ? catLabel(t, cats.find((c) => c.id === ruleCat)!) : ''} /> : undefined} />}
+            {!toAccount && <RuleAsk description={description} type={type} categoryId={categoryId} cats={cats} onPick={setCategoryId} miniAuto={false} />}
+            <AccountRow label={toAccount ? L('Da conta') : t('accounts.account')} value={accountId} options={[...accounts.filter((a) => !toAccount || a.type !== 'debt').map((a) => ({ id: a.id, name: a.name, right: bals[a.id] !== undefined ? money(a.type === 'debt' ? -bals[a.id] : bals[a.id]) : undefined })), ...(toAccount ? [] : [{ id: NO_ACCOUNT, sep: true, name: L('Sem conta (dinheiro em mão)'), sub: L('Conta nos gastos, não sai de nenhuma conta') }])]} balance={accountId !== NO_ACCOUNT && bals[accountId] !== undefined ? money(accounts.find((a) => a.id === accountId)?.type === 'debt' ? -bals[accountId] : bals[accountId]) : undefined} onChange={(v) => { setAccountId(v); if (v === toAccount) setToAccount(''); }} />
             {!toAccount && accountId !== NO_ACCOUNT && <button type="button" className="tx-row tx-swaprow" onClick={() => (accounts.length > 1 ? setToAccount(accounts.find((a) => a.id !== accountId)?.id ?? '') : setError(L('Para transferir, cria primeiro outra conta (ex.: Poupanças) em Contas.')))}><span><Ic d="M4 7h13l-3-3M20 17H7l3 3" size={18} />{L('Transferir para outra conta')}</span><Ic d={ICON.right} size={16} /></button>}
             {toAccount && <AccountRow icon={FI.swap} label={L('Para a conta')} value={toAccount} options={accounts.filter((a) => a.id !== accountId).map((a) => ({ id: a.id, name: a.name, right: bals[a.id] !== undefined ? money(a.type === 'debt' ? -bals[a.id] : bals[a.id]) : undefined }))} owed={accounts.find((a) => a.id === toAccount)?.type === 'debt'} balance={bals[toAccount] !== undefined ? money(accounts.find((a) => a.id === toAccount)?.type === 'debt' ? -bals[toAccount] : bals[toAccount]) : undefined} onChange={setToAccount}>
               <button type="button" className="tx-swap off" onClick={() => setToAccount('')} aria-label={L('Cancelar transferência')}><Ic d={ICON.close} size={16} /></button></AccountRow>}

@@ -321,7 +321,7 @@ export function Groups() {
   return (
     <div className="fx-page mv sh">
       <header className="mv-head gpz-head"><h1 className="sh-title">{L('Grupos')}</h1></header>
-      {needLogin && <button type="button" className="glg-chip" onClick={() => openLogin('signin')}><span><Ic d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3" size={14} /></span>{L('Para criar grupos, entra na tua conta')}<b>{L('Entrar')}<Ic d="M9 6l6 6-6 6" size={14} /></b></button>}
+      {needLogin && !askLogin && <button type="button" className="glg-chip" onClick={() => openLogin('signin')}><span><Ic d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3" size={14} /></span>{L('Para criar grupos, entra na tua conta')}<b>{L('Entrar')}<Ic d="M9 6l6 6-6 6" size={14} /></b></button>}
       {askLogin && <LoginPopup icon="M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M22 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8" title={L('Entra para criar grupos')} text={L('Os grupos ficam guardados na tua conta, para os veres em todos os aparelhos e poderes dividir despesas com outras pessoas.')} perks={[L('Demora menos de um minuto'), L('Os teus dados ficam como estão')]} onClose={() => setAskLogin(false)} />}
       {groups.length === 0 && <EmptyState icon="M4 6h16M4 12h16M4 18h10" title={L('Ainda não tens grupos')} text={L('Junta despesas de uma coisa só e vê quanto custou no total.')} examples={['✈️ Viagem', '🔨 Obras', '🎄 Natal']}  ask={L('Queres criar o teu primeiro grupo?')} onAsk={newGroup} />}
       {(() => {

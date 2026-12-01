@@ -1,0 +1,14 @@
+/* Correções da auditoria final (PC e geral) */
+/* botão da calculadora: dentro da janela, nunca por cima da borda */
+@media (min-width: 769px) { .fx-sheet .calc-btn:not(#\#) { right: 12px; } }
+/* "No payments scheduled" e "Ver no calendário" em linhas separadas */
+.pdw-ksub:has(.pdw-link):not(#\#) { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.pdw-ksub .pdw-link:not(#\#) { margin-top: 0; }
+/* cartão "Where the money is going" (semana): título sem partir em 3 linhas */
+.pdw-box .pco-mhead:not(#\#) { flex-wrap: wrap; row-gap: 6px; }
+.pdw-box .pco-mhead h3:not(#\#) { flex: 1 1 auto; min-width: 0; }
+/* texto nunca abaixo de 12 px */
+.pco-sub:not(#\#), .sh-calh:not(#\#), .fx-cal-h:not(#\#), .dbx-otag:not(#\#), .pdw-dd-bar .v:not(#\#), .pdw-dd-line em:not(#\#), .rc-tz-n small:not(#\#), .gl-amts small:not(#\#) { font-size: 12px; }
+.sh-donut span small:not(#\#), .rc-tz-n small:not(#\#) { font-size: 12px; }
+/* lista do quick tour: bloco centrado, com os vistos todos alinhados à esquerda */
+.tr-perks:not(#\#) { align-self: center; align-items: flex-start; } .tr-perks li:not(#\#) { justify-content: flex-start; text-align: left; }

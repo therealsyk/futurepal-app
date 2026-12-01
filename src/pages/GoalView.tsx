@@ -1,6 +1,7 @@
 import { CountMoney } from '../ui/CountMoney';
 // Metas: cartão da lista (anel com a percentagem) e página de uma meta, com tudo o que se pode fazer nela.
 import { accKindLabel, isEmergencyAcc } from '../core/accKind';
+import { ForecastEmpty } from '../ui/ForecastEmpty';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
@@ -223,6 +224,7 @@ export function GoalView({ g, acc, info, extra, accounts, valueOf, money, date, 
 }) {
   const [move, setMove] = useState<'' | 'add' | 'take'>(''), nav = useNavigate();
   const optsRef = useRef<HTMLDivElement>(null), [optIdx, setOptIdx] = useState(0);
+  const [gtab, setGtab] = useState<'tips' | 'fc'>('tips'); // caixa única: Sugestões | Previsão
   const debt = acc?.type === 'debt', linked = accounts.filter((a) => g.accountIds?.includes(a.id)), hand = !acc; // metas próprias: junta-se sempre aqui (a conta escolhida é só de onde sai o dinheiro)
   const left = Math.max(0, g.targetCents - info.cur), note = splitDesc(g.notes), monthly = note.plan?.monthlyCents ?? 0;
   const base = monthly > 0 ? monthly : Math.max(0, info.per), nowM = base > 0 ? Math.ceil(left / base) : 0;
@@ -261,6 +263,16 @@ export function GoalView({ g, acc, info, extra, accounts, valueOf, money, date, 
     if (!(await appConfirm(fill(L('Apagar este registo de {m}?'), { m: money(Math.abs(c)) }), { danger: true }))) return;
     await removeGoalEntry(db, g.id, idx); reload();
   };
+  const showTips = !acc && left > 0, showFc = !debt && g.targetCents > 0 && !info.done;
+  const fcInner = (<>
+        <div className="gfc-head"><span className="gfc-ic"><Ic d="M3 17l6-6 4 4 8-8M14 7h7v7" size={18} /></span><h2>{L('Previsão')}</h2>{info.when && <em className={'gfc-pill ' + (info.when.ok ? 'ok' : 'bad')}><Ic d={info.when.ok ? 'M20 6 9 17l-5-5' : 'M12 8v5M12 16h.01M12 3l9 16H3z'} size={12} />{info.when.ok ? L('A tempo') : L('Atrasada')}</em>}</div>
+        {!info.eta ? <ForecastEmpty has={info.cur > 0} onAdd={() => setMove('add')} /> : <>
+        <div className="gfc-line" style={{ '--p': `${Math.round(info.r * 100)}%` } as CSSProperties}>
+          <span className="gfc-dot a"><small>{L('Hoje')}</small></span><span className="gfc-bar"><i /></span><span className="gfc-dot b"><small>{info.eta}</small></span>
+        </div>
+        <p className="gfc-txt"><Hl text={info.long} /></p></>}
+        {info.when && !info.when.ok && <p className="gfc-warn"><Ic d="M12 8v5M12 16h.01M12 3l9 16H3z" size={14} /><span><Hl text={info.when.long} /></span></p>}
+  </>);
   return (
     <div className="fx-page mv sh gl-page">
       <header className="mv-head"><button type="button" className="mv-sq" onClick={onBack} aria-label={L('Voltar')}><Ic d={ICON.left} size={20} /></button><h1 className="sh-title">{g.name}</h1></header>
@@ -280,27 +292,27 @@ export function GoalView({ g, acc, info, extra, accounts, valueOf, money, date, 
           </div>
         </div>
       </section>
-      <div className="gx-tiles even">
+      <div className={'gx-tiles even' + (g.targetDate ? '' : ' n3')}>
         <GTile d="M12 19V5M5 12l7-7 7 7" tone={left > 0 ? 'neg' : 'pos'} label={debt ? L('Falta pagar') : L('Falta')} value={money(left)} />
         <GTile d={CALENDAR} label={L('Por mês')} value={info.per > 0 ? money(info.per) : '—'} />
         {info.done ? <GTile d={I.flag} tone="pos" label={debt ? L('Dívida paga') : L('Conseguiste!')} value={debt ? '🎉' : L('Meta atingida 🎉')} />
           : <GTile d={I.flag} label={debt ? L('Acabas em') : L('Chegas lá em')} value={info.eta || '—'} />}
-        <GTile d={I.clock} label={L('Data limite')} value={g.targetDate ? date(g.targetDate) : L('Sem data')} />
+        {g.targetDate && <GTile d={I.clock} label={L('Data limite')} value={date(g.targetDate)} />}
       </div>
       {!debt && g.targetCents > 0 && (info.done ? <section className="mv-card gl-sec gfc done">
         <span className="gfc-cheer" aria-hidden="true"><i /><i /><b>🏆</b></span>
         <div className="gfc-done-tx"><h2>{L('Conseguiste!')}</h2><p>{L('Chegaste ao objetivo. Que tal começar o próximo?')}</p></div>
         {onNew && <button type="button" className="gfc-next" onClick={onNew}><Ic d="M12 5v14M5 12h14" size={16} />{L('Começar a próxima meta')}</button>}
-      </section> : <section className="mv-card gl-sec gfc">
-        <div className="gfc-head"><span className="gfc-ic"><Ic d="M3 17l6-6 4 4 8-8M14 7h7v7" size={18} /></span><h2>{L('Previsão')}</h2>{info.when && <em className={'gfc-pill ' + (info.when.ok ? 'ok' : 'bad')}><Ic d={info.when.ok ? 'M20 6 9 17l-5-5' : 'M12 8v5M12 16h.01M12 3l9 16H3z'} size={12} />{info.when.ok ? L('A tempo') : L('Atrasada')}</em>}</div>
-        {info.eta && <div className="gfc-line" style={{ '--p': `${Math.round(info.r * 100)}%` } as CSSProperties}>
-          <span className="gfc-dot a"><small>{L('Hoje')}</small></span><span className="gfc-bar"><i /></span><span className="gfc-dot b"><small>{info.eta}</small></span>
-        </div>}
-        <p className="gfc-txt"><Hl text={info.long} /></p>
-        {info.when && !info.when.ok && <p className="gfc-warn"><Ic d="M12 8v5M12 16h.01M12 3l9 16H3z" size={14} /><span><Hl text={info.when.long} /></span></p>}
-      </section>)}
+      </section> : (!showTips && <section className="mv-card gl-sec gfc">
+        {fcInner}
+      </section>))}
       {extra}
       {!acc && left > 0 && <section className="mv-card gl-sec dbx dbx-tips gsg">
+        {showFc && <div className="sh-seg dbx-seg" role="tablist" style={{ '--n': 2, '--i': gtab === 'tips' ? 0 : 1 } as CSSProperties}>
+          <button type="button" role="tab" aria-selected={gtab === 'tips'} className={gtab === 'tips' ? 'on' : ''} onClick={() => setGtab('tips')}><Ic d={BOLT} size={14} />{L('Sugestões')}</button>
+          <button type="button" role="tab" aria-selected={gtab === 'fc'} className={gtab === 'fc' ? 'on' : ''} onClick={() => setGtab('fc')}><Ic d="M3 17l6-6 4 4 8-8M14 7h7v7" size={14} />{L('Previsão')}</button>
+        </div>}
+        {showFc && gtab === 'fc' ? <div className="gfc gfc-in">{fcInner}</div> : <>
         <header className="dbx-head"><span className="dbx-hic"><Ic d={BOLT} size={20} /></span><div><h2>{L('Chegar mais cedo')}</h2><small>{g.targetDate ? fill(L('Meta para {d}'), { d: date(g.targetDate) }) : L('Sugestões feitas para esta meta')}</small></div></header>
         <div className="dbx-pick">
           <span className="dbx-pick-ic" aria-hidden="true"><Ic d="M12 19V5M5 12l7-7 7 7" size={16} /></span>
@@ -323,6 +335,7 @@ export function GoalView({ g, acc, info, extra, accounts, valueOf, money, date, 
           );
         })}</div>
         <div className="dbx-dots" role="tablist" aria-label={L('Sugestões')}>{plans.map((p, i) => <button key={p.m} type="button" role="tab" aria-selected={optIdx === i} aria-label={planTag(p.n)} className={optIdx === i ? 'on' : ''} onClick={() => { const el = optsRef.current, c = el?.children[i] as HTMLElement | undefined; if (el && c) el.scrollTo({ left: c.offsetLeft - el.offsetLeft, behavior: 'smooth' }); }} />)}</div>
+      </>}
       </section>}
       {!debt && <ReserveSection goal={g} accounts={accounts} money={money} lang={loadSettings().language} short={4} onAdd={() => (hand ? setMove('add') : nav(`/transacoes?nova=1&para=${linked[0]?.id ?? ''}&desc=${encodeURIComponent(fill(L('Para a meta {n}'), { n: g.name }))}`))} onDelete={delEntry} />}
       {<div className="gx-end gl-end"><button type="button" className="gx-rm" onClick={() => setAskDel(true)}><Ic d={ICON.trash} size={18} />{L('Apagar meta')}</button></div>}

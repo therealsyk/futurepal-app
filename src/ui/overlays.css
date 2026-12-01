@@ -1,0 +1,51 @@
+/* Fundo das janelas (abas de criar conta, meta, limite, grupo, registar despesa, possíveis repetidos, confirmações…):
+   o MESMO escurecimento e desfoque em todas, o da janela "Nova transação". Um só valor para não haver variações. */
+:root { --sheet-dim: rgba(5, 6, 9, .22); --sheet-blur: blur(2px); }
+:is(.bs-backdrop, .fx-backdrop, .stm-backdrop, .pf-modal-back, .mb-backdrop, .cf-back, body > .llk-back, .crr-pop, .upn-back):not(#\#),
+html body .spi-back:not(.gd-ask):not(#\#) {
+  background: var(--sheet-dim) !important; backdrop-filter: var(--sheet-blur) !important; -webkit-backdrop-filter: var(--sheet-blur) !important;
+}
+
+/* Um só ponto de referência para centrar: o CENTRO DO CONTEÚDO (ecrã menos a barra lateral). As abas da página, as janelas
+   de criar/registar, os pop-ups e as notificações usam todos este centro, por isso ficam sempre alinhados. */
+:root { --rail-w: 0px; }
+@media (min-width: 769px) {
+  html.pcm { --rail-w: 76px; }
+  .ntt:not(#\#), .ntt.rc-ntt:not(#\#) { left: var(--rail-w); } /* margin:auto centra a notificação no conteúdo */
+  html body .spi-back:not(#\#), .pf-modal-back:not(#\#), .cf-back:not(#\#), .crr-pop:not(#\#), .mrx-back:not(#\#), body > .llk-back:not(#\#) { padding-left: calc(var(--rail-w) + 16px) !important; }
+}
+
+/* Janela "entra para ver…" (LoginGate/LoginPopup): centrada no ecrã (antes ficava mais para cima), com o botão Voltar normal */
+.llk-gate { min-height: calc(100dvh - 24px); }
+.llk-front { place-items: center !important; padding: 16px 14px !important; }
+html:has(.win-titlebar) .llk-gate { min-height: calc(100dvh - 58px); }
+@media (max-width: 768px) { .llk-gate { min-height: calc(100dvh - 110px); } }
+.llk-card .llk-back { top: 14px; left: 14px; padding: 6px 10px 6px 6px !important; border-radius: 99px; transition: background .2s, color .2s; } .llk-card .llk-back:hover { background: color-mix(in srgb, var(--muted) 14%, transparent) !important; }
+.llk-sync { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; margin: 2px 0 4px !important; padding: 10px 12px; border-radius: 14px; text-align: left; font-size: 12.5px !important; line-height: 1.4 !important; color: color-mix(in srgb, var(--text) 80%, var(--muted)) !important; max-width: none !important; background: color-mix(in srgb, var(--mv) 10%, var(--card)); border: 1px solid color-mix(in srgb, var(--mv) 26%, transparent); animation: dbx-in .5s ease both .45s; }
+.llk-sync > span:first-child { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; color: var(--mv); background: color-mix(in srgb, var(--mv) 16%, transparent); } .llk-sync > span:first-child svg { animation: llk-sync-spin 6s linear infinite; }
+@keyframes llk-sync-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .llk-sync, .llk-sync svg { animation: none !important; } }
+
+/* recorrentes: contador do aviso com a palavra "encontrados" colada ao número, tudo ao centro do círculo */
+.rc-tz-n { display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 1px; width: 92px; height: 92px; padding: 0; } .rc-tz-n b { font-size: 32px; line-height: 1; } .rc-tz-n small { margin: 0 !important; font-size: 9px !important; letter-spacing: .05em; line-height: 1; text-align: center; }
+/* nota da sincronização: só texto discreto por baixo dos botões (sem caixa, para não parecer um botão) */
+.llk-sync:not(#\#) { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 6px 0 0 !important; padding: 0; border: 0; border-radius: 0; background: none; text-align: center; font-size: 12px !important; color: var(--muted) !important; animation: dbx-in .5s ease both .5s; }
+.llk-sync > span:first-child { width: auto; height: auto; background: none; color: var(--muted); } .llk-sync > span:first-child svg { width: 13px; height: 13px; animation: llk-sync-spin 8s linear infinite; }
+/* etiquetas da janela de login: o visto tem sempre o mesmo tamanho, mesmo quando o texto quebra em duas linhas */
+.llk-perks li { align-items: flex-start; text-align: left; max-width: 100%; } .llk-perks li svg { flex: none; width: 13px; height: 13px; min-width: 13px; margin-top: 2px; }
+.llk-perks li { align-items: center; } .llk-perks li svg { margin-top: 0; }
+/* página que precisa de conta: o conteúdo fica por trás sem cliques; a janela de login abre por cima com o fundo desfocado padrão */
+.llk-plain { pointer-events: none; user-select: none; }
+
+/* Pop-ups que pedem login: fundo bem desfocado, como na animação de boas-vindas (não se vê o que está por trás) */
+body > .llk-back:not(#\#):not(#\#) { background: color-mix(in srgb, var(--bg, #0a0a0d) 58%, transparent) !important; backdrop-filter: blur(18px) saturate(1.2) !important; -webkit-backdrop-filter: blur(18px) saturate(1.2) !important; }
+
+/* No setup não há barra lateral: as janelas centram-se no ecrã, alinhadas com o conteúdo do setup */
+@media (min-width: 769px) { html.pcm:has(.on-screen) { --rail-w: 0px; } }
+@media (min-width: 769px) {
+  html.pcm:has(.on-screen) :is(.bs-backdrop, .fx-backdrop, .stm-backdrop):not(#\#):not(#\#) { padding-left: 12px !important; padding-right: 12px !important; }
+  html.pcm:has(.on-screen) .bs-sheet:not(#\#):not(#\#) { margin-left: 0 !important; }
+}
+
+/* "Voltar" do cartão de login: fica sempre no canto (a regra do alvo tocável punha-o em posição relativa, no meio do cartão) */
+.llk-card .llk-back:not(#\#):not(#\#) { position: absolute; top: 14px; left: 14px; }

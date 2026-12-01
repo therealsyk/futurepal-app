@@ -1,0 +1,38 @@
+/* Planeamento da semana: cartões alinhados, "Estado da semana" no estilo do mês, "O teu ritmo" e "Últimas semanas" mais claros */
+.pl3-kpis .pl3-metric { display: flex; flex-direction: column; } .pl3-kpis .pdw-ksub { margin-top: auto; padding-top: 10px; min-height: 3.1em; display: block; } .pl3-kpis .pl3-mbar { margin-top: 10px; } .pl3-kpis .pl3-mval, .pl3-kpis .pl3-statev { min-height: 34px; display: flex; align-items: center; }
+.pl3-kpis .pdw-link { margin-top: 6px; }
+.pl3-state:not(#\#) { --sc: var(--pos, #22c55e); position: relative; overflow: hidden; border: 1px solid color-mix(in srgb, var(--sc) 40%, var(--border)); background: radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--sc) 18%, transparent), transparent 60%), linear-gradient(160deg, color-mix(in srgb, var(--sc) 9%, var(--card)), var(--card) 75%); box-shadow: 0 10px 30px color-mix(in srgb, var(--sc) 12%, transparent); }
+.pl3-state.meh { --sc: var(--amber, #ffb02e); } .pl3-state.tight { --sc: var(--red, #ff6b6b); }
+.pl3-state .pco-mic { background: color-mix(in srgb, var(--sc) 20%, transparent); color: var(--sc); box-shadow: 0 0 18px color-mix(in srgb, var(--sc) 30%, transparent); }
+.pl3-state .pl3-statev { font-size: 24px !important; font-weight: 850; letter-spacing: -.01em; } .pl3-semo { display: inline-block; margin-right: 8px; animation: pw-bob 2.8s ease-in-out infinite; } .pl3-state .pdw-ksub { color: color-mix(in srgb, var(--text) 78%, var(--muted)); }
+@keyframes pw-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-8deg); } }
+.pdw-what { margin: -4px 0 12px; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.pdw-dd-bar, .pdw-weeks > div { cursor: pointer; outline: none; transition: transform .2s cubic-bezier(.3, 1.6, .5, 1), filter .2s; } .pdw-dd-bar:hover, .pdw-dd-bar:focus-visible, .pdw-weeks > div:hover, .pdw-weeks > div:focus-visible { transform: translateY(-3px); filter: brightness(1.18) drop-shadow(0 0 8px color-mix(in srgb, var(--mv) 40%, transparent)); }
+.pdw-dd-bar .v, .pdw-weeks .v { font-weight: 800; } .pdw-dd-bar.today small { color: var(--mv); font-weight: 850; } .pdw-dd-bar.over i { background: linear-gradient(180deg, var(--red, #ff6b6b), color-mix(in srgb, var(--red, #ff6b6b) 55%, transparent)); }
+.pdw-foot.pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 99px; font-weight: 750; font-size: 12.5px; } .pdw-foot.pill.ok { color: var(--pos, #22c55e); background: color-mix(in srgb, var(--pos, #22c55e) 13%, var(--card)); } .pdw-foot.pill.warn { color: var(--amber, #ffb02e); background: color-mix(in srgb, var(--amber, #ffb02e) 13%, var(--card)); }
+@media (prefers-reduced-motion: reduce) { .pl3-semo, .pdw-dd-bar, .pdw-weeks > div { animation: none !important; transition: none !important; } }
+
+/* sem "Data limite": os outros cartões ocupam o espaço todo (sem buraco) */
+.gx-tiles.n3:not(#\#) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 520px) { .gx-tiles.n3:not(#\#) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gx-tiles.n3 > .gx-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+
+/* Planeamento (PC): as duas colunas da fila "o que pesa | sugestões" acabam à mesma altura e alinhadas */
+.pl3-row2:not(#\#) { align-items: stretch !important; }
+.pl3-row2:not(#\#) > .pl3-stretch, .pl3-row2:not(#\#) > .pl3-suggbox { height: auto !important; align-self: stretch; }
+.pl3-row2:not(#\#) > .pl3-col { align-self: stretch; } .pl3-row2:not(#\#) > .pl3-col > :last-child { flex: 1 1 auto; }
+
+/* PC: "A planear…" e Mês | Semana numa só caixa (sem o espaço vazio por cima) */
+html.pcm .pl3-top:not(#\#) .pl3-topcol { flex-direction: row; align-items: center; gap: 14px; width: fit-content; max-width: 100%; padding: 6px 8px 6px 6px; border-radius: 20px; background: var(--card); border: 1px solid var(--border); }
+html.pcm .pl3-top:not(#\#) .pl3-topcol .pl3-month { background: none; border: 0; box-shadow: none; min-height: 0; }
+html.pcm .pl3-top:not(#\#) .pl3-topcol .pl3-view { margin: 0; flex: none; }
+html.pcm .pl3-top:not(#\#) .pl3-topcol > div:first-child { flex: none; }
+html.pcm .pl3-top:not(#\#) .pl3-topcol .pl3-month { white-space: nowrap; flex: none; }
+html.pcm .pl3-top:not(#\#) .pl3-topcol .pl3-month * { white-space: nowrap; }
+html.pcm .pl3-top:not(#\#) .pl3-topcol .pl3-view { width: auto !important; display: inline-flex !important; gap: 4px; }
+html.pcm .pl3-top:not(#\#) .pl3-topcol .pl3-view button { flex: none; padding-left: 16px; padding-right: 16px; }
+
+/* Planeamento: percentagens no canto superior direito, como nas caixas do dashboard; valores todos à mesma altura */
+.pl3-kpis .pl3-metric:not(#\#) { display: flex; flex-direction: column; }
+.pl3-kpis .pl3-metric:not(#\#) .pco-mhead { align-items: flex-start; }
+.pl3-kpis .pl3-metric:not(#\#) .pco-mhead .pco-delta { margin-top: 3px; flex: none; white-space: nowrap; max-width: none; }
+.pl3-kpis .pl3-metric:not(#\#) > .pco-value { margin-top: auto; }

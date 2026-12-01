@@ -22,7 +22,7 @@ export function useNeedsLogin(): boolean {
 }
 
 /** O cartão: cadeado animado, porquê em 1 frase, 2–3 vantagens e os botões alinhados numa coluna. */
-export function LockCard({ title, text, perks = [], icon, onBack, onLater }: LockText & { onBack?: () => void; onLater?: () => void }) {
+export function LockCard({ title, text, perks = [], icon, onBack, onLater, hideLater }: LockText & { onBack?: () => void; onLater?: () => void; hideLater?: boolean }) {
   const go = (mode: 'signin' | 'signup') => { onLater?.(); openLogin(mode); };
   return (
     <section className="llk-card" role="dialog" aria-modal="true" aria-label={title}>
@@ -34,20 +34,20 @@ export function LockCard({ title, text, perks = [], icon, onBack, onLater }: Loc
       </div>
       <h2>{title}</h2>
       <p>{text}</p>
-      {perks.length > 0 && <ul className="llk-perks">{perks.map((x, i) => <li key={x} style={{ '--i': i } as CSSProperties}><Ic d="M20 6 9 17l-5-5" size={13} />{x}</li>)}</ul>}
+      <ul className="llk-perks">{[...perks, L('Dados sincronizados entre dispositivos')].map((x, i) => <li key={x} style={{ '--i': i } as CSSProperties}><Ic d="M20 6 9 17l-5-5" size={13} />{x}</li>)}</ul>
       <div className="llk-acts">
         <button type="button" className="llk-go" onClick={() => go('signin')}><Ic d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" size={17} />{L('Entrar')}</button>
         <button type="button" className="llk-new" onClick={() => go('signup')}>{L('Criar conta grátis')}</button>
-        {onLater && <button type="button" className="llk-later" onClick={onLater}>{L('Agora não')}</button>}
+        {onLater && !hideLater && <button type="button" className="llk-later" onClick={onLater}>{L('Agora não')}</button>}
       </div>
     </section>
   );
 }
 
 /** Aviso em janela, quando a pessoa toca numa ação que precisa de conta (ex.: "Novo grupo"). */
-export function LoginPopup({ onClose, ...t }: LockText & { onClose: () => void }) {
+export function LoginPopup({ onClose, hideLater, ...t }: LockText & { onClose: () => void; hideLater?: boolean }) {
   return createPortal(<div className="llk-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-    <LockCard {...t} onBack={onClose} onLater={onClose} />
+    <LockCard {...t} onBack={onClose} onLater={onClose} hideLater={hideLater} />
   </div>, document.body);
 }
 
@@ -56,10 +56,12 @@ export function LoginGate({ children, back = true, ...t }: LockText & { children
   const need = useNeedsLogin(), navigate = useNavigate();
   if (!need) return <>{children}</>;
   return (
-    <div className="llk-gate">
-      <div className="llk-behind" aria-hidden="true" inert>{children}</div>
-      <div className="llk-front"><LockCard {...t} onBack={back ? () => navigate(-1) : undefined} /></div>
-    </div>
+    <>
+      <div className="llk-plain" aria-hidden="true" inert>{children}</div>
+      {createPortal(<div className="llk-back" onMouseDown={(e) => { if (e.target === e.currentTarget && back) navigate(-1); }}>
+        <LockCard {...t} onBack={back ? () => navigate(-1) : undefined} />
+      </div>, document.body)}
+    </>
   );
 }
 

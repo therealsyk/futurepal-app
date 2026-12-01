@@ -87,12 +87,13 @@ const IC = {
   chart: 'M4 19V9M10 19V5M16 19v-7M22 19H2', list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01', ok: 'M20 6 9 17l-5-5', warn: 'M12 8v5M12 16h.01M12 3l9 16H3z',
 };
 /** Indicador igual aos do Mês (pl3-metric). */
-function Kpi({ i, icon, tone, title, value, money, ratio, chip, chipTone, sub, children, cls = '' }: { cls?: string; i: number; icon: string; tone: string; title: string; value?: number; money: (c: number) => string; ratio?: number; chip?: string; chipTone?: string; sub?: ReactNode; children?: ReactNode }) {
+function Kpi({ i, icon, tone, title, value, money, ratio, chip, chipTone, sub, children, cls = '', info, pill }: { cls?: string; i: number; icon: string; tone: string; title: string; value?: number; money: (c: number) => string; ratio?: number; chip?: string; chipTone?: string; sub?: ReactNode; children?: ReactNode; info?: boolean; pill?: ReactNode }) {
   return (
     <section className={'mv-card pco-metric pl3-metric ' + tone + (cls ? ' ' + cls : '')} style={{ '--i': i } as CSSProperties}>
-      <div className="pco-mhead"><span className="pco-mic"><Ic d={icon} size={18} /></span><h3>{title}</h3>{chip && <span className={'pco-delta pl3-delta pdw-chip ' + (chipTone ?? tone)}>{chip}</span>}</div>
+      <div className="pco-mhead"><span className="pco-mic"><Ic d={icon} size={18} /></span><h3>{title}</h3>{chip && <span className={'pco-delta pl3-delta pdw-chip ' + (chipTone ?? tone)}>{chip}</span>}{info && <span className="pl3-sinfo" tabIndex={0} aria-label={L('Estimativa a partir dos teus dados. Não é uma garantia.')}><Ic d="M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20zM12 16v-4M12 8h.01" size={15} /><span role="tooltip">{L('Estimativa a partir dos teus dados. Não é uma garantia.')}</span></span>}</div>
       {value !== undefined && <strong className="pco-value pl3-mval"><CountMoney cents={value} money={money} /></strong>}
       {children}
+      {pill}
       {ratio !== undefined && <span className="pl3-mbar" aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(100, ratio * 100))}%` }} /></span>}
       {sub && <small className="pdw-ksub">{sub}</small>}
     </section>
@@ -103,8 +104,8 @@ function Info({ icon, children, muted }: { icon: string; children: ReactNode; mu
   return <span className="pdw-info"><Ic d={icon} size={13} /><span>{children}{muted && <small>{muted}</small>}</span></span>;
 }
 const HIST = 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2';
-function Box({ icon, title, right, children, className = '' }: { icon: string; title: string; right?: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={'mv-card pl3-box pdw-box ' + className}><div className="pco-mhead"><span className="pco-mic"><Ic d={icon} size={18} /></span><h3>{title}</h3>{right}</div>{children}</section>;
+function Box({ icon, title, right, children, className = '', what }: { icon: string; title: string; right?: ReactNode; children: ReactNode; className?: string; what?: string }) {
+  return <section className={'mv-card pl3-box pdw-box ' + className}><div className="pco-mhead"><span className="pco-mic"><Ic d={icon} size={18} /></span><h3>{title}</h3>{right}</div>{what && <p className="pdw-what">{what}</p>}{children}</section>;
 }
 /** "23 – 29 de novembro" ou "30 de novembro – 6 de dezembro" (datas por extenso, sem barras). */
 export function weekRange(mon: Date, sun: Date, lang: string): string {
@@ -244,7 +245,7 @@ function DayView({ d, txs, cats, events }: { d: SpendInfo; txs: Transaction[]; c
         sub={<>{<Info icon={IC.cal}><b>{d.byBudget ? d.daysMonth : d.days}</b> {L('dias até ao fim do mês')}</Info>}{d.usualDay > 0 && <span className={'pdw-ktag ' + (d.perDay >= d.usualDay ? 'ok' : 'low')}>{d.perDay >= d.usualDay ? '✓ ' + L('Acima do teu ritmo') : '⚠ ' + L('Abaixo do teu ritmo')}</span>}</>} />
       <Kpi i={2} icon={IC.free} tone="inc" title={L('Livre até ao fim do mês')} value={left} money={money} ratio={d.budget > 0 ? left / d.budget : 0} sub={<Info icon={IC.free}>{L('de')} <b>{money(d.budget)}</b> {L('para o dia a dia este mês')}</Info>} />
       <Kpi i={3} icon={tone === 'ok' ? IC.ok : IC.warn} tone="" cls={'pl3-state ' + (tone === 'ok' ? 'ok' : tone === 'warn' ? 'meh' : 'tight')} title={L('Estado do dia')} money={money}
-        sub={<Info icon={tone === 'ok' ? 'M20 6 9 17l-5-5' : 'M12 8v5M12 16h.01M12 3l9 16H3z'}>{tone === 'ok' ? L('Estás dentro do teu valor de hoje.') : tone === 'warn' ? L('Já usaste quase todo o valor de hoje.') : over ? <>{L('Passaste')} <b>{money(-d.leftToday)}</b> {L('do valor de hoje.')}</> : L('As contas fixas já passam o que tens.')}</Info>}>
+        info pill={<span className="pl3-statet2"><Ic d={tone === 'ok' ? 'M20 6 9 17l-5-5' : tone === 'warn' ? 'M5 12h14' : 'M12 5v14M5 12l7 7 7-7'} size={13} />{tone === 'ok' ? L('Estás dentro do teu valor de hoje.') : tone === 'warn' ? L('Já usaste quase todo o valor de hoje.') : over ? <>{L('Passaste')} <b>{money(-d.leftToday)}</b> {L('do valor de hoje.')}</> : L('As contas fixas já passam o que tens.')}</span>}>
         <strong className="pco-value pl3-statev"><span className="pl3-semo" aria-hidden="true">{tone === 'ok' ? '💪' : tone === 'warn' ? '🤏' : '✋'}</span>{tone === 'ok' ? L('Tudo bem') : tone === 'warn' ? L('Quase no limite') : L('Passaste')}</strong>
       </Kpi>
     </div>
@@ -424,7 +425,7 @@ function WeekView({ d, txs, cats, events, accs }: { d: SpendInfo; txs: Transacti
         <div key={mTab} className="pl3-tabpane">
           {mTab === 'r' && <>
             <div className="pdw-dd-week">
-              {week.map((day, i) => { const c = spentBy[i]; return <div key={day} className={'pdw-dd-bar' + (c !== null && c > d.perDay ? ' over' : '') + (day === today ? ' today' : '') + (c === null ? ' future' : '')} style={{ '--h': `${c === null ? 0 : Math.max(4, (c / maxBar) * 100)}%`, '--i': i } as CSSProperties}>
+              {week.map((day, i) => { const c = spentBy[i]; return <div key={day} title={`${day === today ? L('hoje') : wdName(day, st.language)}: ${c === null ? '—' : money(c)}`} tabIndex={0} className={'pdw-dd-bar' + (c !== null && c > d.perDay ? ' over' : '') + (day === today ? ' today' : '') + (c === null ? ' future' : '')} style={{ '--h': `${c === null ? 0 : Math.max(4, (c / maxBar) * 100)}%`, '--i': i } as CSSProperties}>
                 <span className="v">{c ? money(c).replace(/,\d\d/, '') : ''}</span><i /><small>{day === today ? L('hoje') : wdName(day, st.language).slice(0, 3)}</small></div>; })}
               <span className="pdw-dd-line" style={{ bottom: `calc(22px + ${(d.perDay / maxBar) * 100}% * 0.78)` } as CSSProperties}><em>{money(d.perDay)}/{L('dia')}</em></span>
             </div>
@@ -462,16 +463,15 @@ function WeekView({ d, txs, cats, events, accs }: { d: SpendInfo; txs: Transacti
         chip={vsLast === null || vsLast === 0 ? undefined : `${vsLast > 0 ? '+' : ''}${vsLast}%`} chipTone={vsLast !== null && vsLast > 0 ? 'exp' : 'sav'}
         sub={<Info icon={HIST}>{lastSame ? <>{L('Semana passada, até')} {wdName(today, st.language, true)}: <b>{money(lastSame)}</b></> : L('Na semana passada não gastaste nada até hoje')}</Info>} />
       <Kpi i={1} icon={IC.day} tone="sav" title={L('Por dia até domingo')} value={perDayLeft} money={money} ratio={d.perDay > 0 ? Math.min(1, perDayLeft / d.perDay) : 0} sub={<Info icon={IC.cal}><b>{7 - dow} {7 - dow === 1 ? L('dia') : L('dias')}</b> {L('até domingo')}<small>{L('hoje incluído')}</small></Info>} />
-      <Kpi i={2} icon={IC.due} tone="inc" title={L('Até domingo saem')} value={dueTotal} money={money} sub={<Info icon={IC.due} muted={due.length ? L('já contado no valor da semana') : undefined}>{due.length ? <><b>{due.length} {due.length === 1 ? L('pagamento marcado') : L('pagamentos marcados')}</b></> : L('Nenhum pagamento marcado')}</Info>}>
-        <Link to="/calendario" className="pdw-link">{L('Ver no calendário')}<Ic d="M5 12h14M13 6l6 6-6 6" size={14} /></Link>
-      </Kpi>
+      <Kpi i={2} icon={IC.due} tone="inc" title={L('Até domingo saem')} value={dueTotal} money={money} sub={<><Info icon={IC.due} muted={due.length ? L('já contado no valor da semana') : undefined}>{due.length ? <><b>{due.length} {due.length === 1 ? L('pagamento marcado') : L('pagamentos marcados')}</b></> : L('Nenhum pagamento marcado')}</Info>
+        <Link to="/calendario" className="pdw-link">{L('Ver no calendário')}<Ic d="M5 12h14M13 6l6 6-6 6" size={14} /></Link></>} />
       <Kpi i={3} icon={tone === 'good' ? IC.ok : IC.warn} tone="" cls={'pl3-state ' + (tone === 'good' ? 'ok' : tone === 'warn' ? 'meh' : 'tight')} title={L('Estado da semana')} money={money}
-        sub={<Info icon={tone === 'good' ? 'M20 6 9 17l-5-5' : 'M12 8v5M12 16h.01M12 3l9 16H3z'}>{tone === 'good' ? L('Vais a um bom ritmo.') : tone === 'warn' ? L('Já usaste mais de 80% do valor da semana.') : L('Passaste o valor da semana. A próxima começa do zero.')}</Info>}>
+        info pill={<span className="pl3-statet2"><Ic d={tone === 'good' ? 'M20 6 9 17l-5-5' : tone === 'warn' ? 'M5 12h14' : 'M12 5v14M5 12l7 7 7-7'} size={13} />{tone === 'good' ? L('Vais a um bom ritmo.') : tone === 'warn' ? L('Já usaste mais de 80% do valor da semana.') : L('Passaste o valor da semana. A próxima começa do zero.')}</span>}>
         <strong className="pco-value pl3-statev"><span className="pl3-semo" aria-hidden="true">{tone === 'good' ? '💪' : tone === 'warn' ? '🤏' : '✋'}</span>{tone === 'good' ? L('Bom ritmo') : tone === 'warn' ? L('Quase no limite') : L('Passaste')}</strong>
       </Kpi>
     </div>
     <div className="pl3-row pl3-row2 pdw-row">
-      <Box icon={IC.chart} title={L('O teu ritmo')}>
+      <Box icon={IC.chart} title={L('O teu ritmo')} what={L('Quanto gastaste em cada dia desta semana. A linha é o máximo que podes gastar por dia.')}>
         <div className="pdw-dd-week">
           {week.map((day, i) => { const c = spentBy[i]; return <div key={day} className={'pdw-dd-bar' + (c !== null && c > d.perDay ? ' over' : '') + (day === today ? ' today' : '') + (c === null ? ' future' : '')} style={{ '--h': `${c === null ? 0 : Math.max(4, (c / maxBar) * 100)}%`, '--i': i } as CSSProperties}>
             <span className="v">{c ? money(c).replace(/,00/, '') : ''}</span><i /><small>{day === today ? L('hoje') : wdName(day, st.language)}</small></div>; })}
@@ -490,9 +490,9 @@ function WeekView({ d, txs, cats, events, accs }: { d: SpendInfo; txs: Transacti
       </Box>
     </div>
     <div className="pl3-row pl3-row2 pdw-row">
-      <Box icon={IC.chart} title={L('Últimas semanas')}>
+      <Box icon={IC.chart} title={L('Últimas semanas')} what={L('Quanto gastaste em cada semana. A linha é a tua média e a barra clara mostra onde vais acabar esta semana.')}>
         <div className="pdw-weeks">
-          {weeks.map((w, i) => <div key={w.a} style={{ '--h': `${(w.cents / maxW) * 100}%`, '--i': i } as CSSProperties}><span className="v">{w.cents ? money(w.cents).replace(/,\d\d/, '') : ''}</span><i /><small>{new Date(w.a + 'T12:00:00').toLocaleDateString(st.language, { day: 'numeric', month: 'short' })}</small></div>)}
+          {weeks.map((w, i) => <div key={w.a} title={`${new Date(w.a + 'T12:00:00').toLocaleDateString(st.language, { day: 'numeric', month: 'short' })}: ${money(w.cents)}`} tabIndex={0} style={{ '--h': `${(w.cents / maxW) * 100}%`, '--i': i } as CSSProperties}><span className="v">{w.cents ? money(w.cents).replace(/,\d\d/, '') : ''}</span><i /><small>{new Date(w.a + 'T12:00:00').toLocaleDateString(st.language, { day: 'numeric', month: 'short' })}</small></div>)}
           <div className="cur" style={{ '--h': `${(spentWeek / maxW) * 100}%`, '--p': `${(projected / maxW) * 100}%`, '--i': 6 } as CSSProperties}><span className="v">{money(spentWeek).replace(/,\d\d/, '')}</span><i /><b className="proj" /><small>{L('esta')}</small></div>
           <span className="pdw-dd-line avg" style={{ bottom: `calc(22px + ${(avgWeek / maxW) * 100}% * 0.78)` } as CSSProperties}><em>{L('média')} {money(avgWeek).replace(/,\d\d/, '')}</em></span>
         </div>

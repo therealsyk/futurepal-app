@@ -9,6 +9,8 @@ import { UpdateNotice } from './ui/UpdateNotice';
 import { SavingsTipPopup } from './ui/RealSavingsTip';
 import { AppStatusGate } from './ui/AppStatusGate';
 import { MobileTutorial } from './ui/MobileTutorial';
+import { Tour } from './ui/Tour';
+import { PlanReturn } from './ui/PlanReturn';
 import { Transactions, Budgets, Goals, Salaries, Categories } from './pages';
 import { Accounts } from './pages/Accounts';
 import { Overview } from './pages/Overview';
@@ -25,7 +27,7 @@ import { ImportHost } from './ui/ImportHost';
 import { LoginGate } from './ui/LoginLock';
 import { NoteToasts } from './ui/AccountBar';
 import { WelcomeSplash } from './ui/WelcomeSplash';
-import { HelpPage, PageTip } from './ui/Tips';
+import { HelpPage } from './ui/Tips';
 import { AccountNudge, Guide } from './ui/Guide';
 import { LoginWindow } from './ui/LoginWindow';
 import { RecurringPage, RecurringPopup } from './pages/Recurring';
@@ -72,7 +74,6 @@ export default function App() {
   const { t } = useTranslation();
   const auth = useAuth();
   const [settings, setSettings] = useState<AppSettings>(loadSettings());
-  const [toast, setToast] = useState(false);
   const isMobile = useIsMobile();
   usePresence(IS_DEMO ? undefined : auth.user?.id);
   const [adminLogin, setAdminLogin] = useState(false);
@@ -197,16 +198,8 @@ export default function App() {
   useEffect(() => { setSettingsOpen(false); }, [pathname]);
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); document.querySelector('.app-main')?.scrollTo({ top: 0, behavior: 'instant' }); }, [pathname]);
 
-  // "Está tudo pronto!" depois do setup.
-  useEffect(() => {
-    if (!settings.country) return;
-    let flag = false;
-    try { flag = sessionStorage.getItem(ONBOARDED_FLAG) === '1'; sessionStorage.removeItem(ONBOARDED_FLAG); } catch { /* sem storage */ }
-    if (!flag) return;
-    setToast(true);
-    const id = setTimeout(() => setToast(false), 3500);
-    return () => clearTimeout(id);
-  }, [settings.country]);
+  // o aviso "Está tudo pronto!" foi retirado: depois do setup fica só a animação de boas-vindas.
+  useEffect(() => { if (settings.country) { try { sessionStorage.removeItem(ONBOARDED_FLAG); } catch { /* sem storage */ } } }, [settings.country]);
 
   if (!settings.country) {
     return (
@@ -224,7 +217,6 @@ export default function App() {
       <Rail />
       <main className="app-main" key={dbName}>
         {SIMPLE_UI && isMobile && !PC_MOBILE && <MobileTopBar />}
-        {!IS_DEMO && <PageTip />}
         <div className="pg-fade" key={pathname}>
         <Routes>
           <Route path="/" element={isMobile && !PC_MOBILE ? <SimpleHome /> : <PcOverview />} />
@@ -282,6 +274,8 @@ export default function App() {
       <AppStatusGate />
       {!IS_DEMO && <LoginWindow />}
       {!IS_DEMO && <Guide />}
+      {!IS_DEMO && <Tour />}
+      <PlanReturn />
       {!IS_DEMO && <AccountNudge />}
       <MobileTutorial enabled={isMobile && !PC_MOBILE} />
       {(!IS_DEMO || DEMO_FULL) && <UpdateNotice />}
@@ -331,12 +325,6 @@ export default function App() {
             </>}
             <p className="md-note"><Ic d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" size={13} />{L('Os dados de uma conta nunca passam para outra.')}</p>
           </div>
-        </div>
-      )}
-      {toast && (
-        <div className="mb-toast" role="status" onClick={() => setToast(false)}>
-          <b>{t('onboard.doneTitle')}</b>
-          <span>{t('onboard.doneSub')}</span>
         </div>
       )}
     </div>

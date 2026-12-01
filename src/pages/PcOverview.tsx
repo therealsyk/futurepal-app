@@ -1,4 +1,4 @@
-import { openImport } from '../ui/ImportHost';
+import { ImportNudge } from '../ui/ImportNudge';
 import { CountText } from '../ui/CountText';
 // Resumo do PC: Mensal | Anual | Período, caixas de rendimento/gastos/poupança, gráfico, contas,
 // últimos movimentos do período, categorias e calendário. Os widgets podem ir para qualquer sítio e mudar de tamanho (Personalizar).
@@ -137,12 +137,12 @@ export function PcOverview() {
   const money = (c: number) => formatMoney(c, s.currency, s.language);
   const now = new Date();
   const [per, setPer] = useState<Period>(() => initialPeriod(now));
-  const [txs, setTxs] = useState<Transaction[]>([]);
+  const [txs, setTxs] = useState<Transaction[]>([]), [txsReady, setTxsReady] = useState(false);
   const [cells, setCells] = useState<Cell[]>(loadLayout);
   const plans = usePlans();
   const [editing, setEditing] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  useEffect(() => { db.transactions.toArray().then((r) => setTxs(r.filter((x) => x.deletedAt === null))).catch(() => {}); }, []);
+  useEffect(() => { db.transactions.toArray().then((r) => { setTxs(r.filter((x) => x.deletedAt === null)); setTxsReady(true); }).catch(() => {}); }, []);
 
   const key = (y: number, m: number) => `${y}-${String(m + 1).padStart(2, '0')}`;
   const sumRange = (r: { from: string; to: string }) => {
@@ -156,7 +156,7 @@ export function PcOverview() {
   const isNowMonth = per.mode === 'month' && per.y === now.getFullYear() && per.m === now.getMonth();
   const resv = useReserved(isNowMonth);
   const left = a.inc - a.exp - (isNowMonth ? resv?.total ?? 0 : 0), prevLeft = p.inc - p.exp;
-  const delta = (n: number, b: number) => (b === 0 ? null : (n - b) / Math.abs(b));
+  const delta = (n: number, b: number) => (b === 0 || a.n === 0 ? null : (n - b) / Math.abs(b));
   const todayIso = key(now.getFullYear(), now.getMonth()) + '-' + String(now.getDate()).padStart(2, '0');
   const spanEnd = range.to > todayIso ? todayIso : range.to;
   const days = Math.max(1, Math.round((new Date(spanEnd + 'T00:00:00').getTime() - new Date(range.from + 'T00:00:00').getTime()) / 864e5) + 1);
@@ -184,12 +184,13 @@ export function PcOverview() {
   const [shown, setShown] = useState(false);
   useEffect(() => { const id = setTimeout(() => setShown(true), 90); return () => clearTimeout(id); }, []);
 
+  const noChart = txsReady && series.every((x) => x.earning === 0 && x.spending === 0);
   const blocks: Record<WidgetId, JSX.Element> = {
     chart: (
       <section className="mv-card pco-chart">
         <div className="pco-mhead"><span className="pco-mic"><Ic d={IC.chart} size={18} /></span><h3>{t('pco.incomeAnalysis')}</h3>
-          <span className="pco-legend"><i className="inc" />{t('pco.income')} <i className="exp" />{t('pco.expenses')}</span></div>
-        <OverviewChart series={series} upTo={upTo} money={money} t={t} />
+          {!noChart && <span className="pco-legend"><i className="inc" />{t('pco.income')} <i className="exp" />{t('pco.expenses')}</span>}</div>
+        {noChart ? <ImportNudge /> : <OverviewChart series={series} upTo={upTo} money={money} t={t} />}
       </section>
     ),
     metrics: (
@@ -233,7 +234,6 @@ export function PcOverview() {
           <PeriodFilter value={per} onChange={setPer} />
         </div>
         <div className="pco-right">
-          {!editing && <button type="button" className="imp-chip" onClick={openImport} title={L('Junta várias despesas de uma vez, sem escrever uma a uma')}><span className="imp-chip-ic"><Ic d="M12 3v12M7 10l5 5 5-5M5 21h14" size={15} /></span>{L('Importar extrato')}</button>}
           {editing && <>
             <div className="pco-addw">
               <button type="button" className="pf-chip on" onClick={() => setAddOpen(!addOpen)}>+ {L('Adicionar widget')}</button>

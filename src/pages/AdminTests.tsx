@@ -7,10 +7,20 @@ import { loadSettings } from '../core/settings';
 import { Ic } from '../ui/fx';
 import { L } from '../i18n/phrases';
 import { TUTORIAL_EVENT } from '../ui/MobileTutorial';
+import { saveSettings } from '../core/settings';
+import { resetTips } from '../core/onboarding';
+import { beginTourAfterSetup } from '../ui/Tour';
+import { openLogin } from '../ui/LoginWindow';
+import { openImport } from '../ui/ImportHost';
 const A = L; // painel de admin: textos só em português (como o resto do painel)
 
 const ev = (name: string, detail?: unknown) => window.dispatchEvent(new CustomEvent(name, { detail }));
 const toast = (kind: string, text: string, to = '/') => ev('wallet:test-toast', { id: 'test-' + kind + '-' + Date.now(), kind, text, to });
+const today = () => new Date().toISOString().slice(0, 10);
+/** Alerta do Planeamento (sino/toast): ícone, cor e duração dependem do tipo e da prioridade. */
+const alertToast = (kind: string, id: string, priority: 1 | 2 | 3, text: string, p: Record<string, unknown>, to = '/') => ev('wallet:test-toast', { id: 'test-' + id + '-' + Date.now(), kind: 'alert', text, to, alert: { id: id + ':test', kind, priority, date: today(), to, p } });
+const ask = (id: string, text: string, extra: Record<string, unknown>) => ev('wallet:test-toast', { id: 'test-' + id + '-' + Date.now(), kind: 'ask', to: '/', text, ...extra });
+const GENERIC = 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 8v4l3 2';
 /** Popups e avisos que só aparecem em certos momentos: aqui abrem quando quiseres. */
 const POPS: Array<{ title: string; text: string; color: string; icon: string; go: () => void }> = [
   { title: 'Novo mês', text: 'Aviso de cima no início do mês', color: '#2dd4bf', icon: 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4', go: () => toast('plan', A('Novo mês! Já podes planear dezembro: vê se as tuas despesas e metas cabem.'), '/planeamento') },
@@ -24,6 +34,25 @@ const POPS: Array<{ title: string; text: string; color: string; icon: string; go
   { title: 'Dica da meta', text: 'Depois de criar uma meta', color: '#fb923c', icon: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z', go: () => ev('wallet:savings-tip', 'goal') },
   { title: 'Manutenção', text: 'Ecrã de manutenção (só neste aparelho)', color: '#fbbf24', icon: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z', go: () => ev('wallet:test-status', 'maintenance') },
   { title: 'Projeto a terminar', text: 'Aviso de fim com exportação', color: '#fb923c', icon: 'M12 3v9M18.4 6.6a9 9 0 1 1-12.8 0', go: () => ev('wallet:test-status', 'closing') },
+  { title: 'Revisão do mês', text: 'O resumo do mês passado, em qualquer dia (não conta como já mostrada)', color: '#2dd4bf', icon: 'M4 21V4M4 4h13l-2 4 2 4H4', go: () => ev('wallet:test-monthend') },
+  { title: 'Alerta: saldo negativo', text: 'Previsão de saldo a ficar abaixo de zero (urgente)', color: '#f87171', icon: 'M12 8v5M12 16h.01M12 3l9 16H3z', go: () => alertToast('lowBalance', 'low', 1, A('Previsão: o saldo pode ficar em -23,00 € a 28 dez.'), { cents: -2300, date: today(), forecast: true }, '/planeamento') },
+  { title: 'Alerta: limite ultrapassado', text: 'Passaste o limite de uma categoria', color: '#fbbf24', icon: 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5V9h5.5A9 9 0 0 0 15 3.5z', go: () => alertToast('budget', 'budget', 1, A('Passaste o limite de Supermercado: já vais em 112%. Tenta não gastar mais nesta categoria este mês.'), { name: 'Supermercado', ratio: 1.12, tier: 100 }, '/orcamentos') },
+  { title: 'Alerta: meta concluída', text: 'Parabéns por uma meta atingida', color: '#34d399', icon: 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8', go: () => alertToast('goal', 'goalDone', 3, A('Meta concluída: Viagem ao Japão 🎉'), { name: 'Viagem ao Japão' }, '/metas') },
+  { title: 'Alerta: dívida concluída', text: 'Parabéns por uma dívida paga', color: '#a78bfa', icon: 'M3 10l9-6 9 6M5 10v9h14v-9', go: () => alertToast('debt', 'debtDone', 3, A('Dívida concluída: Cartão de crédito 🎉'), { name: 'Cartão de crédito' }, '/contas') },
+  { title: 'Alerta: despesa anual', text: 'Seguro, IUC… a aproximar-se', color: '#38bdf8', icon: 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4M12 14v3', go: () => alertToast('annual', 'annual', 2, A('Despesa anual: Seguro do carro (312,00 €) em 30 dias.'), { name: 'Seguro do carro', cents: 31200, days: 30 }, '/recorrentes') },
+  { title: 'Aviso: IRS', text: 'Só aparece em janeiro e fevereiro', color: '#fbbf24', icon: 'M7 3h10v18l-5-3-5 3zM10 8h4M10 12h4', go: () => toast('tax', A('Já podes validar as faturas do IRS no e-Fatura. O prazo é 25 de fevereiro.'), '/irs') },
+  { title: 'Aviso: possíveis repetidos', text: 'Movimentos que parecem duplicados', color: '#fb923c', icon: 'M8 4h10v12H8zM4 8v12h10', go: () => toast('dup', A('Encontrámos 3 possíveis movimentos repetidos. Toca para rever.'), '/transacoes?rever=1') },
+  { title: 'Aviso: desafio', text: 'Lembrete de um desafio de poupança', color: '#2dd4bf', icon: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z', go: () => toast('challenge', A('🏁 Último dia do desafio "Sem takeaway": estás a 1 dia de ganhar!'), '/desafios') },
+  { title: 'Pergunta: fundo de emergência', text: 'Sugestão de criar a reserva', color: '#fbbf24', icon: 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z', go: () => ask('ef', A('Cria o teu fundo de emergência'), { to: '/contas?tab=emergency&novo=sugerido', amount: 'Ideal: 2670,00 €', when: 'Ainda sem reserva', sub: A('Uma reserva para imprevistos: 3 meses das tuas despesas essenciais, guardados à parte.'), boost: { no: 'boost-no:test-ef', icon: '🛡️', yes: A('Criar o meu fundo'), noLabel: A('Não quero') } }) },
+  { title: 'Pergunta: acabar dívida mais cedo', text: 'Sugestão de pagar um pouco mais por mês', color: '#a78bfa', icon: 'M3 10l9-6 9 6M5 10v9h14v-9', go: () => ask('boost', A('Queres acabar o Cartão de crédito mais cedo?'), { to: '/contas?tab=debt', amount: '+50 €/mês', when: '2 anos mais cedo', sub: A('Com um pouco mais por mês, acabas de pagar antes e poupas em juros.'), boost: { no: 'boost-no:test-debt' } }) },
+  { title: 'Pergunta: acelerar uma meta', text: 'Sugestão de juntar mais por mês', color: '#34d399', icon: 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8', go: () => ask('boostg', A('Queres chegar à meta mais cedo?'), { to: '/metas', amount: '+40 €/mês', when: '6 meses mais cedo', sub: A('Tens folga este mês para juntar um pouco mais.'), boost: { no: 'boost-no:test-goal', goal: true } }) },
+  { title: 'Boas-vindas', text: 'O ecrã "Bem-vindo ao MyFuturePal" do fim do setup', color: '#2dd4bf', icon: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z', go: () => ev('wallet:welcome') },
+  { title: 'Janela de login', text: 'Entrar (para ver só tens de ter sessão terminada)', color: '#38bdf8', icon: 'M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3', go: () => openLogin('signin') },
+  { title: 'Janela de criar conta', text: 'Criar conta grátis', color: '#38bdf8', icon: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19 8v6M22 11h-6', go: () => openLogin('signup') },
+  { title: 'Importar extrato', text: 'Sem sessão mostra só o pedido de login', color: '#fb923c', icon: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5', go: () => openImport() },
+  { title: 'App terminada', text: 'Ecrã "O MyFuturePal terminou"', color: '#f87171', icon: 'M12 3v9M18.4 6.6a9 9 0 1 1-12.8 0', go: () => ev('wallet:test-status', 'closed') },
+  { title: 'Confirmação', text: 'A janela de confirmar (apagar, etc.)', color: '#94a3b8', icon: GENERIC, go: () => { appConfirm(A('Isto é só um teste da janela de confirmação.'), { ok: A('Ok'), danger: true }).catch(() => {}); } },
+  { title: 'Guia passo a passo', text: 'Recomeça o guia da 1.ª conta e da 1.ª despesa', color: '#2dd4bf', icon: 'M9 18l6-6-6-6', go: () => { resetTips(); beginTourAfterSetup(); } },
   { title: 'Tutorial', text: 'O tutorial do telemóvel', color: '#94a3b8', icon: 'M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01', go: () => ev(TUTORIAL_EVENT) },
 ];
 
@@ -77,7 +106,35 @@ export function AdminTests() {
           <span className="tst-ic"><Ic d={o.icon} size={17} /></span><span><b>{L(o.title)}</b><small>{L(o.text)}</small></span><Ic d="M5 12h14M13 6l6 6-6 6" size={14} />
         </button>
       ))}</div>
+      <header className="tst-head tst-head2"><span className="tst-hic"><Ic d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z" size={20} /></span>
+        <div><h3>{A('Ferramentas de teste')}</h3><small>{A('Repete o setup, repõe os avisos já vistos ou começa de zero. Só mexe nos dados desta app.')}</small></div></header>
+      <div className="tst-pops">{TOOLS.map((o, i) => (
+        <button key={o.title} type="button" className="tst-pop" style={{ '--c': o.color, '--i': i } as CSSProperties} onClick={async (e) => {
+          if (o.ask && !(await appConfirm(A(o.ask), { ok: A('Continuar'), danger: !!o.danger }))) return;
+          await o.go(); const b = e.currentTarget; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit');
+        }}>
+          <span className="tst-ic"><Ic d={o.icon} size={17} /></span><span><b>{L(o.title)}</b><small>{L(o.text)}</small></span><Ic d="M5 12h14M13 6l6 6-6 6" size={14} />
+        </button>
+      ))}</div>
     </section>
   );
 }
 const fill = (t: string, p: string) => t.replace('{p}', p);
+
+/** Chaves de "já mostrei / já viste / dispensado": apagá-las faz os avisos voltarem a aparecer. */
+const SEEN_PREFIX = ['wallet.notes.', 'wallet.mrvShown.', 'wallet.ruleNo.', 'wallet.recIgnored.', 'wallet.dupOk.', 'wallet.chNote.', 'wallet.chPhaseSeen.', 'wallet.recAsk.', 'wallet.recPending.', 'wallet.updFirst.'];
+const SEEN_KEYS = ['wallet.welcomed', 'wallet.tipsSeen', 'wallet.guideAt.more', 'wallet.guideAt.more2', 'wallet.tour', 'wallet.nudge', 'wallet.dupMainsNo', 'wallet.chIntro', 'wallet:split-intro-seen', 'wallet.tipRealGoal', 'wallet.tipRealSavings', 'wallet.tipRealGoalN', 'wallet.tipRealSavingsN', 'wallet.tipFromAcc', 'wallet.efExplained', 'wallet.annClosed', 'wallet.updateSnooze', 'wallet.updateDismissed'];
+const SEEN_SESSION = ['wallet.toasted', 'wallet.invSeen', 'wallet.recLater', 'wallet.salLater', 'wallet.closingSeen', 'wallet.nudge'];
+const SETUP_KEYS = ['wallet.ob.start', 'wallet.ob.goal', 'wallet.welcomed', 'wallet.tutorialSeen', 'wallet.guide', 'wallet.tour', 'wallet.guideAt.more', 'wallet.guideAt.more2', 'wallet.tour', 'wallet.tipsSeen', 'wallet.fresh'];
+const dropPrefix = (st: Storage, prefixes: string[]) => { for (const k of Object.keys(st)) if (prefixes.some((p) => k.startsWith(p))) st.removeItem(k); };
+const resetSeen = () => { for (const k of SEEN_KEYS) localStorage.removeItem(k); dropPrefix(localStorage, SEEN_PREFIX); for (const k of SEEN_SESSION) sessionStorage.removeItem(k); resetTips(); setTimeout(() => window.location.reload(), 150); };
+/** Repete o setup do princípio: limpa o que o setup deixou e volta ao ecrã de boas-vindas (os dados ficam como estão). */
+const redoSetup = () => { for (const k of SETUP_KEYS) localStorage.removeItem(k); dropPrefix(localStorage, ['wallet.ob.m.']); sessionStorage.removeItem('wallet.justOnboarded'); saveSettings({ ...loadSettings(), country: '' }); setTimeout(() => window.location.reload(), 150); };
+const wipeAll = async () => { await Promise.all(['transactions', 'accounts', 'transfers', 'goals', 'budgets', 'recurrings', 'salaries', 'groups', 'warranties', 'txTags'].map((t) => (db as unknown as Record<string, { clear: () => Promise<void> }>)[t]?.clear())); };
+
+const TOOLS: Array<{ title: string; text: string; color: string; icon: string; danger?: boolean; ask: string; go: () => void | Promise<void> }> = [
+  { title: 'Repetir o setup', text: 'Volta ao primeiro ecrã de configuração, como um utilizador novo. Os dados ficam.', color: '#2dd4bf', icon: 'M4 12a8 8 0 0 1 13.7-5.6L20 8M20 4v4h-4M20 12a8 8 0 0 1-13.7 5.6L4 16M4 20v-4h4', ask: 'Repetir o setup? Vais ver o ecrã de boas-vindas e escolher país, moeda e idioma outra vez. Os teus dados não são apagados.', go: redoSetup },
+  { title: 'Repor avisos', text: 'Faz voltar a aparecer tudo o que já foi mostrado ou dispensado (dicas, revisão do mês, boas-vindas, perguntas…).', color: '#fbbf24', icon: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0', ask: 'Repor todos os avisos já vistos? Não mexe nos teus dados.', go: resetSeen },
+  { title: 'Repetir só a visita guiada', text: 'Repõe as dicas e recomeça o guia, sem refazer o setup.', color: '#a78bfa', icon: 'M9 18l6-6-6-6', ask: '', go: () => { resetTips(); beginTourAfterSetup(); } },
+  { title: 'Apagar todos os dados', text: 'Limpa movimentos, contas, metas, limites, recorrentes e salários desta app (para começar de zero).', color: '#f87171', icon: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14', danger: true, ask: 'Apagar TODOS os dados desta app? Não dá para desfazer.', go: async () => { await wipeAll(); window.dispatchEvent(new Event('wallet:data-changed')); } },
+];

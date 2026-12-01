@@ -56,6 +56,9 @@ export async function addAccount(db: WalletDB, input: NewAccount): Promise<Accou
   return acc;
 }
 
+/** A conta "Principal" automática que ninguém criou, editou ou usou: não se mostra como se fosse da pessoa. */
+export const isUnusedPlaceholder = (a: Account, hasData: boolean): boolean => a.id === DEFAULT_ACCOUNT_ID && a.updatedAt === PLACEHOLDER_AT && !hasData;
+
 /** Só existe a conta automática, que ninguém criou nem mexeu (ou nem essa): falta criar a primeira conta. */
 export async function needsFirstAccount(db: WalletDB): Promise<boolean> {
   const live = await listAccounts(db);

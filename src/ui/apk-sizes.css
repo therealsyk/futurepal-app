@@ -1,0 +1,57 @@
+/* Telemóvel: tamanhos legíveis (texto >= 12px) e alvos tocáveis >= 36px, sem cortes */
+@media (max-width: 768px) {
+  .txs-tiles.three small:not(#\#) { white-space: normal; font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
+  .txs-tiles.three .gx-tile > div:not(#\#) { min-width: 0; }
+  .sh-link:not(#\#), .mv-link:not(#\#), .gl-act.hm-goal:not(#\#) { display: inline-flex; align-items: center; min-height: 36px; }
+  .mv-chev:not(#\#), .bs-back:not(#\#) { min-width: 36px; min-height: 36px; }
+  /* botão de filtros da pesquisa: quadrado certo, ícone sempre direito */
+  .txs-fbtn:not(#\#) { box-sizing: border-box; width: 40px; height: 40px; min-width: 40px; padding: 0; justify-content: center; gap: 0; }
+  .txs-fbtn:not(#\#) i { position: absolute; top: -4px; right: -4px; }
+  .txs-sbox.open .txs-fbtn svg:not(#\#) { transform: none; }
+  .txs-sbox .txs-search:not(#\#) { padding-right: 4px; }
+  .txs-fpanel .fx-btn:not(#\#), .txs-fpanel button:not(#\#) { min-height: 38px; }
+  .tr-x:not(#\#), .tr-sk:not(#\#), .tr-back2:not(#\#) { min-width: 36px; min-height: 36px; justify-content: center; }
+  .tr-rank:not(#\#), .tr-body small:not(#\#), .ne2-pill em:not(#\#), .pco-delta.pco-corner:not(#\#) { font-size: 12px; }
+  .fx-pop:not(#\#), .fx-pop-list:not(#\#), .fx-pop-search:not(#\#) { background-color: var(--card-2) !important; opacity: 1; }
+  .fx-pop-list button:not(#\#) { min-height: 40px; }
+  .tr-chips:not(#\#) { max-width: 300px; justify-content: center; }
+  /* a pílula da visita deixa de tapar o título: vai para baixo, por cima da barra, e fica por trás das folhas */
+  .tr-pill:not(#\#) { top: auto; bottom: calc(var(--safe-b, 0px) + 84px); z-index: 85; }
+  @keyframes tr-pill { from { opacity: 0; transform: translate(-50%, 20px) scale(.9); } }
+}
+
+@media (max-width: 768px) {
+  /* texto >= 12px nos informativos que ficavam em 10.5 a 11.5 */
+  html:not(.pcm) .sal-page .fx-salary-cell > span:not(#\#), .sal-hstats em:not(#\#), .sal-hhead .fx-chip:not(#\#), .sal-hhead .fx-chip small:not(#\#), .sal-xtot small:not(#\#), .sal-xmonth em:not(#\#), .crl-rule small:not(#\#), .crl-rules-sugg small:not(#\#), .fx-switch-name:not(#\#), .fit1:not(#\#), .fit1-wrap small:not(#\#) { font-size: 12px !important; }
+  .fx-grid2.wide .pco-metric .pco-delta:not(#\#), .fx-grid2.wide .pco-metric .pco-corner:not(#\#) { font-size: 12px !important; }
+  /* alvos tocáveis: campos das linhas, salários e interruptores */
+  .tx-rows .tx-val.fx-selectbtn:not(#\#), .tx-rows .fx-selectbtn:not(#\#), .tx-rows .fx-input.tx-val:not(#\#) { min-height: 36px; }
+  .sal-page .fx-salary-cell input:not(#\#) { min-height: 36px; }
+  .ob-toggle:not(#\#), .fx-switch:not(#\#), .fx-toggle:not(#\#) { position: relative; }
+  .ob-toggle::before, .fx-switch::before, .fx-toggle::before { content: ''; position: absolute; inset: -6px -4px; }
+  /* Calendário: os dois cartões do topo com os valores alinhados */
+  .pco-metric:not(#\#) { display: flex; flex-direction: column; } .pco-metric:not(#\#) > .pco-value { margin-top: auto; } .pco-metric:not(#\#) > .pco-bar { margin-top: 8px; }
+}
+
+/* Auditoria final: telemóveis pequenos (320 a 360 px de largura, ~568 a 640 px de altura) */
+@media (max-width: 768px) {
+  .sh-seg button:not(#\#), .bs-head h2:not(#\#), .fx-sheet-head h2:not(#\#) { hyphens: none; overflow-wrap: normal; word-break: keep-all; }
+  .bs-head h2:not(#\#), .fx-sheet-head h2:not(#\#), .fx-sheet-head h3:not(#\#) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gl-acts .gl-act:not(#\#) { white-space: nowrap; }
+  .pdw-how:not(#\#), .tipb-x:not(#\#), .bs-back.llk-back:not(#\#) { min-height: 36px; min-width: 36px; }
+  .rc-teaser b:not(#\#) { font-size: 15.5px; }
+  .pl3-mtx b:not(#\#) { white-space: nowrap; }
+  .pdw-dd-bar .v:not(#\#), .pdw-ksub small:not(#\#), .pco-sub:not(#\#), .sh-donut small:not(#\#), .rc-tz-n small:not(#\#), .gl-amts small:not(#\#) { font-size: 12px; }
+}
+@media (max-width: 360px) {
+  .mb-tabbar a:not(#\#), .mb-tabbar button:not(#\#) { font-size: 10.5px; letter-spacing: -.02em; min-width: 0; padding-left: 2px; padding-right: 2px; }
+  .sh-seg:has(> button:nth-child(5)) button:not(#\#) { font-size: 12px; padding-left: 4px; padding-right: 4px; }
+  .pl3-mtx b:not(#\#) { font-size: 14.5px; }
+  .pdw-hero b:not(#\#), .pl3m .pco-value:not(#\#) { white-space: nowrap; }
+}
+@media (max-width: 768px) and (max-height: 700px) {
+  /* ecrãs baixos: anel da meta mais pequeno e cartão da visita compacto */
+  .gl-hero .gl-ring:not(#\#) { width: 120px !important; height: 120px !important; }
+  .gl-hero:not(#\#) { padding: 14px 14px !important; gap: 10px !important; }
+  .tr-card:not(#\#) { padding: 12px 14px 14px; gap: 8px; } .tr-card .tr-where:not(#\#) { display: none; } .tr-card .tr-body p:not(#\#) { font-size: 13px; }
+}

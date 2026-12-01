@@ -3304,7 +3304,7 @@ html:not(.pcm) .fx-grid2.wide .pco-metric .pco-mhead h3 { flex: 1 1 calc(100% - 
 .wsp-card h2 { margin: 0; font-size: 24px; font-weight: 800; }
 .wsp-card p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
 .wsp-bar { width: 140px; height: 4px; margin-top: 10px; border-radius: 99px; background: var(--track, rgba(255,255,255,.1)); overflow: hidden; }
-.wsp-bar i { display: block; height: 100%; width: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--mv, var(--accent)), var(--pos, #22c55e)); transform-origin: left; animation: wsp-load 2.6s linear both; }
+.wsp-bar i { display: block; height: 100%; width: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--mv, var(--accent)), var(--pos, #22c55e)); transform-origin: left; animation: wsp-load 5.2s linear both; }
 @keyframes wsp-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes wsp-fadeout { from { opacity: 1; } to { opacity: 0; } }
 @keyframes wsp-pop { from { opacity: 0; transform: scale(.85) translateY(10px); } to { opacity: 1; transform: none; } }

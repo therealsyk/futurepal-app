@@ -15,7 +15,7 @@ export function WelcomeSplash() {
   const [on, setOn] = useState<'in' | 'out' | null>(null);
   useEffect(() => {
     let t1 = 0, t2 = 0;
-    const go = () => { setOn('in'); t1 = window.setTimeout(() => setOn('out'), 2600); t2 = window.setTimeout(() => setOn(null), 3100); };
+    const go = () => { setOn('in'); t1 = window.setTimeout(() => setOn('out'), 5200); t2 = window.setTimeout(() => setOn(null), 5750); };
     window.addEventListener(EVT, go);
     return () => { window.removeEventListener(EVT, go); clearTimeout(t1); clearTimeout(t2); };
   }, []);

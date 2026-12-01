@@ -1,6 +1,6 @@
 import { L } from '../i18n/phrases';
 import { useFitSheet } from './useFitSheet';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { db } from '../db/app-db';
@@ -365,7 +365,7 @@ export function Popover({ anchor, open, onClose, children, minWidth = 220, class
 const moneyTone = (s: string) => (/\d/.test(s) && !/[1-9]/.test(s) ? 'fx-zero' : /^[-−]/.test(s) ? 'fx-neg' : /\d[\d\s.,]*\s?[€$£¥]|[€$£¥]\s?\d|\d\s?(EUR|USD|GBP|BRL|CHF)/.test(s) ? 'fx-pos' : '');
 
 export function PickMenu<T extends string | number>({ value, options, onChange, label, testId, compact }: {
-  value: T; options: Array<{ value: T; label: string; sub?: string; right?: string; tag?: string; icon?: string }>; onChange: (v: T) => void; label: string; testId?: string; compact?: boolean;
+  value: T; options: Array<{ value: T; label: string; sub?: string; right?: string; tag?: string; icon?: string; sep?: boolean }>; onChange: (v: T) => void; label: string; testId?: string; compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -404,12 +404,13 @@ export function PickMenu<T extends string | number>({ value, options, onChange, 
       </button>
       {open && (
         <Popover anchor={btn} open onClose={() => setOpen(false)} minWidth={options.some((o) => o.right) ? 280 : options.some((o) => o.icon) ? 250 : 200} className="fx-pick-pop"><div className="fx-pick-list" role="listbox" aria-label={label} ref={listRef}>
-          {options.map((o) => (
-            <button key={String(o.value)} type="button" role="option" aria-selected={o.value === value} className={o.value === value ? 'on' : ''} onClick={() => pick(o.value)}>
+          {options.map((o) => (<Fragment key={String(o.value)}>
+            {o.sep && <div className="fx-pick-sep" role="separator" />}
+            <button type="button" role="option" aria-selected={o.value === value} className={o.value === value ? 'on' : ''} onClick={() => pick(o.value)}>
               {o.icon && <span className="fx-pick-ic"><Ic d={o.icon} size={16} /></span>}
               <span className="fx-pick-txt"><span className="fx-pick-name">{o.tag && <em className="fx-ptag"><Ic d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" size={10} />{o.tag}</em>}{o.label}</span>{o.sub ? <small>{o.sub}</small> : null}</span>
               {o.right ? <b className={moneyTone(o.right)}>{o.right}</b> : null}
-            </button>
+            </button></Fragment>
           ))}
         </div></Popover>
       )}

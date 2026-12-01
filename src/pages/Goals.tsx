@@ -38,7 +38,7 @@ export function Goals() {
   const { t } = useTranslation();
   const settings = loadSettings();
   const { accounts } = useAccounts();
-  const [goals, setGoals] = useState<Goal[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]), [gReady, setGReady] = useState(false);
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [salaryCents, setSalaryCents] = useState(0);
@@ -96,7 +96,7 @@ export function Goals() {
     const now = new Date();
     setSalaryCents(salariesUntil(await db.salaries.toArray(), now.getFullYear(), now.getMonth() + 1));
   };
-  useEffect(() => { refresh().catch((e) => setError(String(e))); }, []);
+  useEffect(() => { refresh().then(() => setGReady(true)).catch((e) => setError(String(e))); }, []);
 
   const selectedValue = (ids: string[]) => accounts.filter((a) => ids.includes(a.id)).reduce((s, a) => s + goalValueCents(a, accountBalanceCents(a, txs, accounts, salaryCents, transfers)), 0);
   const currentOf = (g: Goal) => (g.accountIds && g.accountIds.length ? selectedValue(g.accountIds) : g.currentCents);
@@ -151,7 +151,7 @@ export function Goals() {
       </PageHead>
       {error && !open && <p className="fx-error">{error}</p>}
 
-      {goals.length === 0 ? (
+      {goals.length === 0 ? (!gReady ? null :
         <div className="fx-card">
           <EmptyState icon={ICON.target} title={t('goals.setGoal')} sub={t('goals.setGoalSub')}
             action={<button type="button" className="fx-btn primary" onClick={() => setOpen(true)}><Ic d={ICON.plus} size={16} />{t('goals.createGoal')}</button>} />

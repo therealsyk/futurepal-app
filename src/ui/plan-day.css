@@ -1194,7 +1194,7 @@ em.dbx-lines b.pct:not(#\#) { color: var(--mv); }
 /* Títulos dos passos centrados */
 .eff .hw-q, .svw .hw-q, .efw-q.c, .hw-q.c { text-align: center; align-items: center; }
 /* Percursos de conta de gastos e de dívida */
-.acc-form:has(> .acw) > *:not(.acw):not(.acc-kind):not(.spi-back):not(.sp-miss) { display: none !important; }
+.acc-form:has(> .acw) > *:not(.acw):not(.acc-kind):not(.spi-back):not(.sp-miss):not(.fa-points) { display: none !important; }
 .acc-form:has(> .wzx) > *:not(.wzx):not(.spi-back):not(.sp-miss) { display: none !important; }
 .acw, .wzx { display: flex; flex-direction: column; gap: 12px; animation: cbd-in .35s cubic-bezier(.2, .9, .3, 1.1) both; }
 .wzx .efw-q small { display: block; }
@@ -1817,3 +1817,20 @@ input, button, select, textarea { font-family: inherit; letter-spacing: inherit;
 .cf-card .spi-btn.danger { box-shadow: 0 8px 20px color-mix(in srgb, var(--red, #ff5d6c) 35%, transparent); }
 .cf-card .cf-hl { color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .cf-card.trash .cf-ic svg { animation: none; } }
+.rka-cats .rka-other{display:inline-flex}.rka-cats .rka-sel{font-size:12px;padding:5px 10px;border-radius:999px;opacity:.85}.crr-note{margin:8px 0}
+.cf-card.wand .cf-title{margin:6px 0 4px;font-size:17px;font-weight:700;text-align:center}.cf-card.wand .cf-btns .spi-btn{min-height:44px}.cf-card.wand .cf-ic{color:var(--accent,#7c5cff)}
+
+/* Setup: caixa "Bom saber" centrada e com o texto a toda a largura, no estilo dos cartões do setup */
+.on-bank:not(#\#) { align-self: center; align-items: center; gap: 8px; width: 100%; margin: 16px 0 0 !important; padding: 14px 18px 15px; text-align: center; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--mv) 28%, var(--border)); background: linear-gradient(160deg, color-mix(in srgb, var(--mv) 14%, var(--card)), var(--card) 75%); box-shadow: 0 8px 22px color-mix(in srgb, var(--mv) 8%, transparent); }
+.on-bank-h:not(#\#) { justify-content: center; gap: 9px; } .on-bank-h > span:not(#\#) { width: 30px; height: 30px; border-radius: 10px; } .on-bank-h > span svg { width: 17px; height: 17px; }
+.on-bank-h b:not(#\#) { font-size: 14.5px !important; letter-spacing: .01em; }
+.on-bank:not(#\#) p { width: 100%; max-width: none !important; margin: 0 auto; text-align: center; font-size: 13px; line-height: 1.55; text-wrap: balance; }
+
+/* "Primeiro, cria a tua conta": a explicação em dois cartões com ícone (fácil de ler, com entrada animada) */
+.fa-points { list-style: none; margin: 4px 0 0; padding: 0; width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.fa-points li { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 16px; text-align: left; font-size: 14px; line-height: 1.45; color: var(--text); background: linear-gradient(135deg, color-mix(in srgb, var(--mv, var(--accent)) 11%, var(--card-2)), var(--card-2) 75%); border: 1px solid color-mix(in srgb, var(--mv, var(--accent)) 22%, var(--border)); animation: dbx-in .5s cubic-bezier(.2, .9, .3, 1) both; animation-delay: calc(var(--i) * 110ms + 150ms); transition: transform .2s cubic-bezier(.3, 1.6, .5, 1), border-color .2s; }
+.fa-points li:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--mv, var(--accent)) 45%, var(--border)); }
+.fa-points i { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; font-style: normal; font-size: 18px; background: color-mix(in srgb, var(--mv, var(--accent)) 18%, transparent); animation: md-float 3s ease-in-out infinite; animation-delay: calc(var(--i) * 400ms); }
+@media (prefers-reduced-motion: reduce) { .fa-points li, .fa-points i { animation: none !important; } }
+/* explicação da 1.ª conta dentro do fluxo por passos: compacta, para não tirar espaço às perguntas */
+.acc-form:has(> .acw) > .fa-points { margin: 2px 0 6px; gap: 6px; } .acc-form:has(> .acw) > .fa-points li { padding: 8px 12px; font-size: 13px; line-height: 1.35; } .acc-form:has(> .acw) > .fa-points i { width: 30px; height: 30px; font-size: 15px; border-radius: 10px; }

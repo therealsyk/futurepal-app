@@ -5,24 +5,32 @@ import { db } from '../db/app-db';
 import type { Category, Transaction } from '../db/database';
 import { CategorySelect, CatIcon, catLabel, Ic } from '../ui/fx';
 import { L } from '../i18n/phrases';
-import { addRuleWord, loadRules, ruleWords, saveRules, type CatRule } from '../core/catRules';
+import { addRuleWord, askApplyToPast, loadRules, ruleWords, saveRules, type CatRule } from '../core/catRules';
 import { BottomSheet } from './SimplePages';
 
 type Rule = CatRule;
+/** Aplica a regra ao passado e devolve o aviso "N movimentos atualizados" (ou '' se nada mudou). */
+const retroPast = (words: string[], cat: string, cats: Category[], t: (k: string) => string): Promise<string> => { const c = cats.find((x) => x.id === cat); return askApplyToPast(db, words, cat, c ? catLabel(t, c) : '').then((n) => (n > 0 ? `${n} ${n === 1 ? L('movimento atualizado') : L('movimentos atualizados')}` : '')); };
+function useRetroNote(): [string, (p: Promise<string>) => void] {
+  const [note, setN] = useState('');
+  return [note, (p) => { p.then((s) => { if (!s) return; setN(s); setTimeout(() => setN(''), 3200); }); }];
+}
 const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 
 /** Janela das regras: apagar, mudar a categoria e acrescentar palavras a uma regra que já existe. */
 function RulesPopInner({ rules, cats, hits, fresh, onSave, onClose }: { rules: Rule[]; cats: Category[]; hits: (w: string) => number; fresh: string | null; onSave: (r: Rule[]) => void; onClose: () => void }) {
   const { t } = useTranslation();
   const [adding, setAdding] = useState<string | null>(null), [nw, setNw] = useState(''), [editCat, setEditCat] = useState<string | null>(null);
+  const [note, setNote] = useRetroNote();
   const upd = (id: string, f: (r: Rule) => Rule) => onSave(rules.map((r) => (r.id === id ? f(r) : r)));
-  const addWord = (r: Rule) => { const w = nw.trim().toLowerCase(); if (w.length < 2 || ruleWords(r).includes(w)) return; upd(r.id, (x) => ({ ...x, more: [...(x.more ?? []), w] })); setNw(''); setAdding(null); };
+  const addWord = (r: Rule) => { const w = nw.trim().toLowerCase(); if (w.length < 2 || ruleWords(r).includes(w)) return; upd(r.id, (x) => ({ ...x, more: [...(x.more ?? []), w] })); setNote(retroPast([w], r.cat, cats, t)); setNw(''); setAdding(null); };
   const dropWord = (r: Rule, w: string) => { const all = ruleWords(r).filter((x) => x !== w); if (!all.length) return; upd(r.id, (x) => ({ ...x, word: all[0], more: all.slice(1) })); };
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
   return (
     <div className="crr-pop" role="dialog" aria-label={L('As minhas regras')} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="crr-pop-card">
         <header><span className="ic"><Ic d="M4 20 14 10M15 3.5l1.2 2.3 2.3 1.2-2.3 1.2L15 10.5l-1.2-2.3-2.3-1.2 2.3-1.2zM19.5 13l.7 1.3 1.3.7-1.3.7-.7 1.3-.7-1.3-1.3-.7 1.3-.7z" size={18} /></span><div><b>{L('As minhas regras')}</b><small>{L('Cada regra pode ter várias palavras. Toca no + para acrescentar uma.')}</small></div><button type="button" className="x" aria-label={L('Fechar')} onClick={onClose}><Ic d="M6 6l12 12M18 6 6 18" size={15} /></button></header>
+        {note && <div className="imx-ok done crr-note" role="status"><span>✨</span><span>{note}</span></div>}
         {rules.length === 0 ? <div className="crr-empty"><span>🪄</span><p>{L('Ainda não tens regras. Toca no + de uma sugestão ou cria a tua.')}</p></div>
           : <div className="crr-rules">{rules.map((r, i) => { const c = cats.find((x) => x.id === r.cat), n = ruleWords(r).reduce((a, w) => a + hits(w), 0); return (
             <article key={r.id} className={'crr-rule' + (fresh === r.id ? ' fresh' : '')} style={{ '--i': i } as CSSProperties}>
@@ -31,7 +39,7 @@ function RulesPopInner({ rules, cats, hits, fresh, onSave, onClose }: { rules: R
                 <span className="n">{n} {n === 1 ? L('movimento') : L('movimentos')}</span>
                 <button type="button" className="del" aria-label={L('Apagar regra')} onClick={() => onSave(rules.filter((x) => x.id !== r.id))}><Ic d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" size={16} /></button>
               </div>
-              {editCat === r.id && <div className="crr-ecat"><CategorySelect cats={cats} value={r.cat} onChange={(v) => { upd(r.id, (x) => ({ ...x, cat: v })); setEditCat(null); }} className="crr-sel" ariaLabel={L('Categoria')} kind="expense" /></div>}
+              {editCat === r.id && <div className="crr-ecat"><CategorySelect cats={cats} value={r.cat} onChange={(v) => { upd(r.id, (x) => ({ ...x, cat: v })); if (v !== r.cat) setNote(retroPast(ruleWords(r), v, cats, t)); setEditCat(null); }} className="crr-sel" ariaLabel={L('Categoria')} kind="expense" /></div>}
               <div className="words"><small>{L('Quando a descrição tiver')}</small>
                 <div className="chips">{ruleWords(r).map((w) => <span key={w} className="w">"{w}"{ruleWords(r).length > 1 && <button type="button" aria-label={L('Tirar palavra')} onClick={() => dropWord(r, w)}><Ic d="M6 6l12 12M18 6 6 18" size={11} /></button>}</span>)}
                   {adding === r.id ? <span className="newin"><input autoFocus value={nw} onChange={(e) => setNw(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') addWord(r); if (e.key === 'Escape') setAdding(null); }} placeholder={L('nova palavra')} aria-label={L('Nova palavra')} /><button type="button" onClick={() => addWord(r)} disabled={nw.trim().length < 2}><Ic d="M20 6 9 17l-5-5" size={13} /></button></span>
@@ -47,10 +55,10 @@ const key = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, 
 export function CatRules({ embedded }: { embedded?: boolean }) {
   const { t } = useTranslation();
   const [txs, setTxs] = useState<Transaction[]>([]), [cats, setCats] = useState<Category[]>([]), [rules, setRules] = useState<Rule[]>(loadRules);
-  const [word, setWord] = useState(''), [cat, setCat] = useState(''), [, setFresh] = useState<string | null>(null), [mine, setMine] = useState(false);
+  const [word, setWord] = useState(''), [cat, setCat] = useState(''), [, setFresh] = useState<string | null>(null), [mine, setMine] = useState(false), [note, setNote] = useRetroNote();
   useEffect(() => { Promise.all([db.transactions.toArray(), db.categories.toArray()]).then(([x, c]) => { setTxs(x.filter((v) => v.deletedAt === null && !v.transferId)); setCats(c.filter((v) => v.deletedAt === null)); }).catch(() => {}); }, []);
   const save = (r: Rule[]) => { setRules(r); saveRules(r); };
-  const add = (w: string, c: string) => { if (!w.trim() || !c) return; const r = addRuleWord(w, c, rules); save(r.rules); setFresh(r.id); setWord(''); setTimeout(() => setFresh(null), 1200); };
+  const add = (w: string, c: string) => { if (!w.trim() || !c) return; const r = addRuleWord(w, c, rules); save(r.rules); setFresh(r.id); setNote(retroPast([w], c, cats, t)); setWord(''); setTimeout(() => setFresh(null), 1200); };
   const catOf = (id: string) => cats.find((c) => c.id === id);
   const hits = (w: string) => txs.filter((x) => x.description.toLowerCase().includes(w.toLowerCase())).length;
   // sugestões: descrições que aparecem 3+ vezes, sempre com a mesma categoria, e que ainda não têm regra
@@ -80,6 +88,7 @@ export function CatRules({ embedded }: { embedded?: boolean }) {
         <p>{L('Escreves uma palavra uma vez. Daí em diante, os movimentos com ela ficam logo na categoria certa, também ao importar extratos.')}</p>
       </div>
 
+      {note && <div className="imx-ok done crr-note" role="status"><span>✨</span><span>{note}</span></div>}
       {sugg.length > 0 && <div className="crr-sec">
         <h4><span>✨</span>{L('Sugestões para ti')}<small>{L('Toca no + para criar')}</small></h4>
         <div className="crr-list">{sugg.map((x, i) => { const c = catOf(x.cat); return (

@@ -2,7 +2,9 @@
 // metas, diz se o mês está em ordem, o que está a pesar e o que podes fazer. Tem também as compras simuladas
 // (ex.: "posso comprar um PC?"), que ficam guardadas até as adicionares ou apagares. Não repete listas de outras
 // páginas: para ver ou mudar uma recorrência, meta, dívida ou limite, os links levam à página de origem.
-import { Fragment, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { planGoStep, type PlanStep } from '../ui/PlanReturn';
+import { openImport } from '../ui/ImportHost';
+import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { db } from '../db/app-db';
@@ -251,7 +253,7 @@ export function PlanningPage() {
   return (
     <div className={'fx-page mv sh pl3' + (mob ? ' pl3m' : '')}>
       <header className="mv-head"><h1 className="sh-title">{L('Planeamento')}</h1></header>
-      <div className="pl3-top">
+      {!(r && !r.enough) && <div className="pl3-top">
         <div className="pl3-topcol">
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
             {view === 'month' ? <span className="pl3-month"><span className="pl3-mcal"><Ic d="M5 5h14v15H5zM5 10h14M8 3v4M16 3v4" size={18} /></span><span className="pl3-mtx"><small>{L('A planear o próximo mês')}</small><b>{monthName.charAt(0).toUpperCase() + monthName.slice(1)}</b></span></span> : <span className="pl3-month"><span className="pl3-mcal"><Ic d={view === 'day' ? 'M12 3v2M12 19v2M5 12H3M21 12h-2M6.3 6.3 4.9 4.9M19.1 19.1l-1.4-1.4M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z' : 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4M8 14h8'} size={18} /></span><span className="pl3-mtx"><small>{view === 'day' ? L('A planear hoje') : L('A planear esta semana')}</small><b>{planLabel(view)}</b></span></span>}
@@ -261,8 +263,8 @@ export function PlanningPage() {
             <button key={k} type="button" role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => setView(k)}><Ic d={ic} size={15} />{l}</button>)}
           </div>}
         </div>
-      </div>
-      {r && !r.enough && <NotEnough steps={r.steps} />}
+      </div>}
+      {r && !r.enough && <NotEnough steps={r.steps} compact={mob} />}
       {r && r.enough && view !== 'month' && <PlanDayWeek view={view} />}
       {r && r.enough && view === 'month' && <>
 
@@ -480,28 +482,118 @@ function CutSheet({ pct, r, cats, money, onClose }: { pct: number; r: { daily: n
   );
 }
 
-/** Ainda sem dados para planear: o que fazer, passo a passo (cada passo leva ao sítio certo). */
-export function NotEnough({ steps }: { steps: { income: boolean; spend: boolean; recurring: boolean; goal: boolean } }) {
-  const list: Array<[boolean, string, string, string, string]> = [
-    [steps.income, 'M3 7h18v12H3zM3 11h18M7 15h3', L('Regista o teu salário'), L('Diz quanto recebes por mês. É a base de todo o plano.'), '/salarios'],
-    [steps.spend, 'M12 5v14M5 12l7 7 7-7', L('Adiciona as tuas despesas'), L('Regista o que gastas (ou importa um extrato do banco) durante algumas semanas.'), '/transacoes?nova=1'],
-    [steps.recurring, 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3', L('Marca os pagamentos fixos'), L('Renda, internet, subscrições… a app conta com eles todos os meses.'), '/subscricoes'],
-    [steps.goal, 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z', L('Cria uma meta (opcional)'), L('Para a app saber quanto queres pôr de lado por mês.'), '/metas'],
+/** Ainda sem dados para planear: ocupa a página toda. Passos (cada um leva ao sítio certo e volta com um visto), o que se vai desbloquear e um atalho para importar. */
+export function NotEnough({ steps, compact }: { steps: { income: boolean; spend: boolean; recurring: boolean; goal: boolean }; compact?: boolean }) {
+  const list: Array<{ id: PlanStep; ok: boolean; ic: string; title: string; sub: string; why: string; cta: string; to: string; opt?: boolean }> = [
+    { id: 'income', ok: steps.income, ic: 'M3 7h18v12H3zM3 11h18M7 15h3', title: L('Regista o teu salário'), sub: L('Diz quanto recebes por mês. É a base de todo o plano.'), why: L('Sem saber quanto entra, não dá para dividir o dinheiro do mês.'), cta: L('Registar salário'), to: '/salarios' },
+    { id: 'expense', ok: steps.spend, ic: 'M12 5v14M5 12l7 7 7-7', title: L('Adiciona as tuas despesas'), sub: L('Regista o que gastas (ou importa um extrato do banco) durante algumas semanas.'), why: L('A app aprende quanto costumas gastar por dia e por categoria.'), cta: L('Registar uma despesa'), to: '/transacoes?nova=1' },
+    { id: 'recurring', ok: steps.recurring, ic: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3', title: L('Marca os pagamentos fixos'), sub: L('Renda, internet, subscrições… a app conta com eles todos os meses.'), why: L('Assim o plano já desconta o que vais ter de pagar.'), cta: L('Adicionar pagamento fixo'), to: '/subscricoes' },
+    { id: 'goal', ok: steps.goal, ic: 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z', title: L('Cria uma meta (opcional)'), sub: L('Para a app saber quanto queres pôr de lado por mês.'), why: L('O plano reserva todos os meses o valor certo para a tua meta.'), cta: L('Criar uma meta'), to: '/metas', opt: true },
   ];
-  const done = list.filter((x) => x[0]).length;
+  const done = list.filter((x) => x.ok).length, cur = list.findIndex((x) => !x.ok);
+  const [open, setOpen] = useState(-1);
+  const sel = open >= 0 ? open : cur;
+  const pct = (done / list.length) * 100, R = 30, C = 2 * Math.PI * R;
+  const unlock: Array<[string, string, string, string]> = [
+    ['health', L('Saúde do mês'), L('Se o próximo mês fecha bem, com folga ou aperto.'), 'M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z'],
+    ['where', L('Para onde vai o dinheiro'), L('O que pesa mais: fixas, dia a dia, dívidas e poupança.'), 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5V9h5.5A9 9 0 0 0 15 3.5z'],
+    ['week', L('Semana a semana'), L('Quanto podes gastar hoje e esta semana sem apertar o mês.'), 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4M8 14h8'],
+    ['sims', L('Compras simuladas'), L('Vê se uma compra cabe no mês antes de a fazer.'), 'M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0'],
+  ];
+  if (compact) return <NotEnoughSwipe list={list} unlock={unlock} done={done} cur={cur} pct={pct} />;
   return (
-    <section className="mv-card pl3-ne">
-      <div className="pl3-ne-top">
-        <span className="pl3-ne-art" aria-hidden="true"><i /><b>🧭</b></span>
-        <div><h2>{L('Ainda não há informação suficiente')}</h2><p>{L('Para planear o próximo mês, a app precisa de conhecer o que recebes e o que gastas. Faz estes passos e o plano aparece aqui sozinho.')}</p></div>
+    <div className="ne2-page">
+      <section className="ne2" aria-label={L('Ainda não há informação suficiente')}>
+        <div className="ne2-hero">
+          <span className="ne2-ring" aria-hidden="true">
+            <svg viewBox="0 0 72 72"><circle cx="36" cy="36" r={R} className="bg" /><circle cx="36" cy="36" r={R} className="fg" strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} /></svg>
+            <b>🧭</b>
+          </span>
+          <div className="ne2-ht"><h2>{L('Ainda não há informação suficiente')}</h2><p>{L('Para planear o próximo mês, a app precisa de conhecer o que recebes e o que gastas. Faz estes passos e o plano aparece aqui sozinho.')}</p>
+            <span className="ne2-pill"><i style={{ width: `${pct}%` }} /><em>{fill(L('{d} de {t} passos feitos'), { d: String(done), t: String(list.length) })}</em></span></div>
+        </div>
+        <ol className="ne2-steps">{list.map((x, i) => {
+          const on = sel === i, state = x.ok ? 'ok' : i === cur ? 'now' : 'todo';
+          return (
+            <li key={x.title} className={'ne2-step ' + state + (on ? ' open' : '')} style={{ '--i': i } as CSSProperties}>
+              <button type="button" className="ne2-head" aria-expanded={on} onClick={() => setOpen(on && open >= 0 ? -1 : i)}>
+                <span className="ne2-node">{x.ok ? <Ic d="M20 6 9 17l-5-5" size={18} /> : <Ic d={x.ic} size={18} />}</span>
+                <span className="ne2-tx"><b>{x.title}</b><small>{x.ok ? L('Feito ✓') : x.opt ? L('Opcional') : fill(L('Passo {n}'), { n: String(i + 1) })}</small></span>
+                <Ic d="M6 9l6 6 6-6" size={16} />
+              </button>
+              <div className="ne2-more"><div><p>{x.sub}</p><p className="why">💡 {x.why}</p>{!x.ok && <Link to={x.to} className="ne2-cta" onClick={() => planGoStep(x.id)}>{x.cta}<Ic d="M5 12h14M13 6l6 6-6 6" size={16} /></Link>}</div></div>
+            </li>);
+        })}</ol>
+      </section>
+
+      <section className="ne2-side">
+        <h3 className="ne2-h"><Ic d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3" size={16} />{L('O que vais desbloquear')}</h3>
+        <div className="ne2-unl">{unlock.map(([k, t, d, ic], i) => (
+          <div key={k} className={'ne2-u u-' + k} style={{ '--i': i } as CSSProperties}>
+            <span className="ne2-uic"><Ic d={ic} size={18} /></span>
+            <div className="ne2-ug" aria-hidden="true">{k === 'health' ? <span className="g-ring"><i /></span> : k === 'where' ? <><i style={{ width: '70%' }} /><i style={{ width: '45%' }} /><i style={{ width: '25%' }} /></> : k === 'week' ? <span className="g-bars"><i /><i /><i /><i /><i /><i /><i /></span> : <span className="g-tag"><i /><i /></span>}</div>
+            <b>{t}</b><small>{d}</small>
+            <em><Ic d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3" size={11} />{L('Desbloqueia com os passos')}</em>
+          </div>))}</div>
+        <button type="button" className="ne2-imp" onClick={() => { planGoStep('expense'); openImport(); }}>
+          <span className="ne2-impic"><Ic d="M12 4v12M7 11l5 5 5-5M4 20h16" size={20} /></span>
+          <span className="ne2-imptx"><b>{L('Tens um extrato do banco?')}</b><small>{L('Importa-o e o plano aparece logo. Fica só no teu aparelho.')}</small></span>
+          <Ic d="M5 12h14M13 6l6 6-6 6" size={16} />
+        </button>
+      </section>
+    </div>
+  );
+}
+
+
+/** Telemóvel: o mesmo conteúdo em páginas que se passam com o dedo (como a revisão do mês), com um botão azul que avança. */
+function NotEnoughSwipe({ list, unlock, done, cur, pct }: { list: Array<{ id: PlanStep; ok: boolean; ic: string; title: string; sub: string; why: string; cta: string; to: string; opt?: boolean }>; unlock: Array<[string, string, string, string]>; done: number; cur: number; pct: number }) {
+  const navigate = useNavigate();
+  const total = list.length + 2, track = useRef<HTMLDivElement>(null);
+  const [page, setPage] = useState(0), R = 30, C = 2 * Math.PI * R;
+  const go = (i: number) => { const el = track.current; if (el) el.scrollTo({ left: Math.max(0, Math.min(total - 1, i)) * el.clientWidth, behavior: 'smooth' }); };
+  useEffect(() => { const el = track.current; if (el && cur >= 0) el.scrollTo({ left: (cur + 1) * el.clientWidth }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const stepAt = page >= 1 && page <= list.length ? list[page - 1] : null, isImp = page === total - 1;
+  // um só botão azul: no passo faz o que o passo pede (ex.: Registar salário); nas outras páginas avança
+  const label = stepAt && !stepAt.ok ? stepAt.cta : isImp ? L('Importar extrato') : page === 0 || stepAt ? L('Seguinte') : L('Voltar ao início');
+  const act = () => { if (stepAt && !stepAt.ok) { planGoStep(stepAt.id); navigate(stepAt.to); } else if (isImp) { planGoStep('expense'); openImport(); } else go(page + 1); };
+  return (
+    <>
+    <section className="nes" aria-label={L('Ainda não há informação suficiente')}>
+      <div className="nes-dots" aria-hidden="true">{Array.from({ length: total }, (_, k) => <i key={k} className={k === page ? 'now' : k < page ? 'on' : ''} />)}</div>
+      <div className="nes-track" ref={track} onScroll={(e) => { const el = e.currentTarget; setPage(Math.round(el.scrollLeft / Math.max(1, el.clientWidth))); }}>
+        <div className="nes-page">
+          <span className="ne2-ring" aria-hidden="true"><svg viewBox="0 0 72 72"><circle cx="36" cy="36" r={R} className="bg" /><circle cx="36" cy="36" r={R} className="fg" strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} /></svg><b>🧭</b></span>
+          <h2>{L('Ainda não há informação suficiente')}</h2>
+          <p>{L('Para planear o próximo mês, a app precisa de conhecer o que recebes e o que gastas. Faz estes passos e o plano aparece aqui sozinho.')}</p>
+          <span className="ne2-pill"><i style={{ width: `${pct}%` }} /><em>{fill(L('{d} de {t} passos feitos'), { d: String(done), t: String(list.length) })}</em></span>
+        </div>
+        {list.map((x, i) => (
+          <div key={x.id} className={'nes-page nes-step' + (x.ok ? ' ok' : '')}>
+            <span className="nes-node">{x.ok ? <Ic d="M20 6 9 17l-5-5" size={26} /> : <Ic d={x.ic} size={26} />}</span>
+            <small>{x.ok ? L('Feito ✓') : x.opt ? L('Opcional') : fill(L('Passo {n}'), { n: String(i + 1) })}</small>
+            <h3>{x.title}</h3>
+            <p>{x.sub}</p>
+            <p className="why">💡 {x.why}</p>
+          </div>))}
+        <div className="nes-page">
+          <span className="nes-node imp"><Ic d="M12 4v12M7 11l5 5 5-5M4 20h16" size={26} /></span>
+          <h3>{L('Tens um extrato do banco?')}</h3>
+          <p>{L('Importa-o e o plano aparece logo. Fica só no teu aparelho.')}</p>
+        </div>
       </div>
-      <div className="pl3-ne-prog"><span><i style={{ width: `${(done / list.length) * 100}%` }} /></span><small>{fill(L('{d} de {t} passos feitos'), { d: String(done), t: String(list.length) })}</small></div>
-      <div className="pl3-ne-list">{list.map(([ok, d, title, sub, to], i) => (
-        <Link key={title} to={to} className={'pl3-ne-step' + (ok ? ' ok' : '')} style={{ '--i': i } as CSSProperties}>
-          <span className="pl3-ne-ic">{ok ? <Ic d="M20 6 9 17l-5-5" size={17} /> : <Ic d={d} size={17} />}</span>
-          <span className="pl3-ne-tx"><b>{title}</b><small>{ok ? L('Feito ✓') : sub}</small></span>
-          {!ok && <Ic d="M9 6l6 6-6 6" size={16} />}
-        </Link>))}</div>
+      <button type="button" className="nes-next" onClick={act}>{label}<Ic d="M5 12h14M13 6l6 6-6 6" size={18} /></button>
     </section>
+    <section className="nes-unl" aria-label={L('O que vais desbloquear')}>
+      <h3 className="ne2-h"><Ic d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3" size={16} />{L('O que vais desbloquear')}</h3>
+      <div className="ne2-unl">{unlock.map(([k, t, d, ic], i) => (
+        <div key={k} className={'ne2-u u-' + k} style={{ '--i': i } as CSSProperties}>
+          <span className="ne2-uic"><Ic d={ic} size={18} /></span>
+          <div className="ne2-ug" aria-hidden="true">{k === 'health' ? <span className="g-ring"><i /></span> : k === 'where' ? <><i style={{ width: '70%' }} /><i style={{ width: '45%' }} /><i style={{ width: '25%' }} /></> : k === 'week' ? <span className="g-bars"><i /><i /><i /><i /><i /><i /><i /></span> : <span className="g-tag"><i /><i /></span>}</div>
+          <b>{t}</b><small>{d}</small>
+        </div>))}</div>
+      <p className="nes-unlp"><Ic d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3" size={12} />{L('Desbloqueia com os passos')}</p>
+    </section>
+    </>
   );
 }

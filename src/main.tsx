@@ -26,6 +26,20 @@ import './ui/lim-sugg.css';
 import './ui/notif-compact.css';
 import './ui/apk-edit.css';
 import './ui/rate-card.css';
+import './ui/aura-buttons.css'; // efeito "aura" igual em todos os botões principais
+import './ui/overlays.css'; // mesmo fundo desfocado em todas as janelas
+import './ui/tx-extras.css';
+import './ui/goals-done.css';
+import './ui/plan-week.css';
+import './ui/apk-polish.css'; // etiqueta Automática, caixa Feito!, separador Sem conta e repetidos expansíveis
+import './ui/apply-past.css';
+import './ui/tour.css';
+import './ui/no-account.css';
+import './ui/forecast-empty.css';
+import './ui/pc-fixes.css';
+import './ui/apk-sizes.css'; // visita guiada em missões
+import './ui/empty-states.css';
+import './ui/import-nudge.css'; // estados vazios animados
 import { loadSettings, setTheme } from './core/settings';
 import { prepareDemo } from './demo/demo';
 import { setupAndroidBack } from './core/androidBack';

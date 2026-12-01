@@ -57,6 +57,8 @@ const ALERT_IC: Record<PlanAlert['kind'], string> = {
   planning: 'M3 17l6-6 4 4 8-8M14 7h7v7', lowBalance: 'M12 8v5M12 16h.01M12 3l9 16H3z', payment: 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4', annual: 'M5 5h14v15H5zM5 10h14M8 3v4M16 3v4M12 14v3',
   challenges: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z', budget: 'M12 3a9 9 0 1 0 9 9h-9zM15 3.5V9h5.5A9 9 0 0 0 15 3.5z', goal: 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8', debt: 'M3 10l9-6 9 6M5 10v9h14v-9', groups: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
 };
+/** Ícone de um aviso: os pagamentos que se repetem usam o ícone de "recorrente" (setas em ciclo), não o de calendário. */
+const alertIc = (a: PlanAlert): string => (a.kind === 'payment' && a.p.rec ? NOTE_IC.sub : ALERT_IC[a.kind]);
 const fillT = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 /** Texto de um aviso, na língua da pessoa. Avisos são "a rever", nunca acusações. */
 function alertText(a: PlanAlert): string {
@@ -65,7 +67,7 @@ function alertText(a: PlanAlert): string {
   const p = a.p, when = p.days === 0 ? L('hoje') : p.days === 1 ? L('amanhã') : fillT(L('em {n} dias'), { n: String(p.days ?? 0) });
   switch (a.id.split(':')[0]) {
     case 'low': return fillT(L('Previsão: o saldo pode ficar em {v} a {d}.'), { v: money(p.cents ?? 0), d: day(p.date) });
-    case 'pay': return fillT(L('{n}: {v} {w}.'), { n: p.name || L('Pagamento'), v: money(p.cents ?? 0), w: when }) + (p.ratio ? ' ' + fillT(L('Se cancelares, poupas {y} por ano.'), { y: money(p.ratio) }) : '');
+    case 'pay': return fillT(p.rec ? L('Pagamento recorrente: {n} ({v}) será cobrado {w}.') : L('{n}: {v} {w}.'), { n: p.name || L('Pagamento'), v: money(p.cents ?? 0), w: when }) + (p.ratio ? ' ' + fillT(L('Se cancelares, poupas {y} por ano.'), { y: money(p.ratio) }) : '');
     case 'trRem': return fillT(L('{w} passam {v} de {a} para {n}. Lembra-te de fazer esta transferência também no teu banco.'), { w: when[0].toUpperCase() + when.slice(1), v: money(p.cents ?? 0), a: p.from || L('a tua conta'), n: p.name ?? '' });
     case 'annual': return fillT(L('Despesa anual: {n} ({v}) {w}.'), { n: p.name ?? '', v: money(p.cents ?? 0), w: when });
     case 'budget': {
@@ -159,8 +161,9 @@ function useNotifications(): Note[] {
           const ef = await emergencyInfo(), st3 = loadSettings(), m3 = (c: number) => formatMoney(c, st3.currency, st3.language);
           if (!ef.hasGoal && ef.essential > 0 && !/[#/]contas\?tab=emergency/.test(window.location.hash)) {
             const c = ef.covered, mo = c >= 1 ? `${c.toFixed(1).replace('.', ',').replace(',0', '')} ${c.toFixed(1) === '1.0' ? L('mês') : L('meses')}` : `${Math.round(c * 30)} ${L('dias')}`;
+            const cover = c <= 0 ? L('Ainda sem reserva') : c < 1 && Math.round(c * 30) < 1 ? L('Cobre menos de 1 dia') : `${L('Cobre')} ${mo}`;
             out.unshift({ kind: 'ask', id: `ef:${new Date().toISOString().slice(0, 7)}`, to: '/contas?tab=emergency&novo=sugerido', boost: { no: 'boost-no:emergency', icon: '🛡️', yes: L('Criar o meu fundo'), noLabel: L('Não quero') },
-              text: ef.covered >= 3 ? L('Já tens dinheiro para um fundo de emergência') : L('Cria o teu fundo de emergência'), amount: ef.covered >= 3 ? m3(Math.round(ef.covered * ef.essential)) : `${L('Ideal')}: ${m3(ef.essential * 3)}`, when: `${L('Cobre')} ${mo}`,
+              text: ef.covered >= 3 ? L('Já tens dinheiro para um fundo de emergência') : L('Cria o teu fundo de emergência'), amount: ef.covered >= 3 ? m3(Math.round(ef.covered * ef.essential)) : `${L('Ideal')}: ${m3(ef.essential * 3)}`, when: cover,
               sub: ef.covered >= 3 ? L('Marcá-lo como fundo de emergência ajuda a não o gastar noutras coisas e a saberes sempre quanto tens para imprevistos.') : L('Uma reserva para imprevistos: 3 meses das tuas despesas essenciais, guardados à parte.') });
           }
         }
@@ -225,7 +228,7 @@ export function NotificationBell() {
             <InviteCard key={n.id} inv={n.invite} busy={busy === n.invite.id} onAnswer={(a) => answer(n.invite!.id, a)} />
           ) : (
             n.kind === 'ask' ? <AskCard key={n.id} n={n} onDone={() => markRead([n.id])} /> : <div key={n.id} className={'nt-item' + (st.read[n.id] ? ' read' : ' unread')}>
-              <button type="button" className={'nt-card ' + n.kind + (n.alert ? ' p' + n.alert.priority : '')} onClick={() => go(n.to, n.id)}><span className="nt-ic"><Ic d={n.alert ? ALERT_IC[n.alert.kind] : NOTE_IC[n.kind]} size={18} /></span><span className="nt-body">{n.text}</span><Ic d="M9 6l6 6-6 6" size={16} /></button>
+              <button type="button" className={'nt-card ' + n.kind + (n.alert ? ' p' + n.alert.priority : '')} onClick={() => go(n.to, n.id)}><span className="nt-ic"><Ic d={n.alert ? alertIc(n.alert) : NOTE_IC[n.kind]} size={18} /></span><span className="nt-body">{n.text}</span><Ic d="M9 6l6 6-6 6" size={16} /></button>
             </div>
           ))}</div>}
           {notes.some((n) => !n.invite) && <div className="nt-foot">
@@ -318,7 +321,7 @@ export function NoteToasts() {
     <div className={'ntt' + (leaving ? ' out' : '') + (hold ? ' hold' : '')} role="status" aria-live="polite" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)} onTouchStart={() => setHold(true)} style={{ '--ms': ms + 'ms' } as CSSProperties}>
       {cur.kind === 'ask' ? <AskCard n={cur} toast onDone={() => { markRead([cur.id]); close(); }} />
         : <button type="button" className="ntt-main" onClick={() => { markRead([cur.id]); close(); navigate(cur.to); }}>
-          <span className="ntt-ic"><Ic d={cur.alert ? ALERT_IC[cur.alert.kind] : NOTE_IC[cur.kind]} size={18} /></span><span className="ntt-txt">{cur.text}</span><Ic d="M9 6l6 6-6 6" size={16} />
+          <span className="ntt-ic"><Ic d={cur.alert ? alertIc(cur.alert) : NOTE_IC[cur.kind]} size={18} /></span><span className="ntt-txt">{cur.text}</span><Ic d="M9 6l6 6-6 6" size={16} />
         </button>}
       <button type="button" className="ntt-x" onClick={close} aria-label={L('Fechar')}><Ic d="M6 6l12 12M18 6 6 18" size={14} /></button>
       <i className="ntt-bar" aria-hidden="true" />

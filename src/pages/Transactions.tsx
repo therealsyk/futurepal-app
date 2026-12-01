@@ -130,7 +130,7 @@ export function Transactions() {
   const [params, setParams] = useSearchParams();
   useEffect(() => {
     if (!params.get('nova')) return;
-    openTxForm({ type: params.get('tipo') === 'income' ? 'income' : 'expense', accountId: active !== ALL_ACCOUNTS ? active : undefined, groupId: params.get('grupo') ?? undefined, toAccount: params.get('para') ?? undefined, description: params.get('desc') ?? undefined });
+    openTxForm({ type: params.get('tipo') === 'income' ? 'income' : 'expense', accountId: active !== ALL_ACCOUNTS ? active : undefined, groupId: params.get('grupo') ?? undefined, toAccount: params.get('para') ?? undefined, description: params.get('desc') ?? undefined, amountCents: Number(params.get('valor')) > 0 ? Number(params.get('valor')) : undefined });
     setParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);

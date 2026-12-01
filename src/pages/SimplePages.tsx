@@ -33,7 +33,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { db } from '../db/app-db';
 import type { Account, Budget, Category, Goal, Recurring, Salary, Transaction, Transfer } from '../db/database';
-import { accountBalanceCents, removeAccount, updateAccount } from '../core/accounts';
+import { accountBalanceCents, isUnusedPlaceholder, removeAccount, updateAccount } from '../core/accounts';
 import { setBudget } from '../core/finance';
 import { formatMoney, parseMoneyToCents } from '../core/money';
 import { loadSettings } from '../core/settings';
@@ -46,6 +46,7 @@ import { L } from '../i18n/phrases';
 import { activeLinks, CHALLENGES_ON } from '../core/challenges';
 import { DatePicker } from '../ui/DatePicker';
 import { openTxForm } from '../ui/TxForm';
+import { ChartEmpty } from '../ui/EmptyNudge';
 
 // Folha que sobe do fundo do ecrã (resto desfocado). Voltar, tocar fora ou Esc fecham.
 export function BottomSheet({ title, sub, onClose, onBack, children }: { title: string; sub?: string; onClose: () => void; onBack?: () => void; children: ReactNode }) {
@@ -72,6 +73,8 @@ async function loadAll(): Promise<Data> {
     transfers: live(await db.transfers.toArray()), salaries: live(await db.salaries.toArray()), budgets: live(await db.budgets.toArray()),
   };
 }
+/** Sem conta criada pela pessoa, a lista fica vazia (aparece o convite a criar) em vez de mostrar a conta automática. */
+const withoutPlaceholder = (d: Data): Data => { const used = d.txs.length > 0 || d.transfers.length > 0; return { ...d, accounts: d.accounts.filter((a) => !isUnusedPlaceholder(a, used)) }; };
 const useMoney = () => { const s = loadSettings(); return (c: number) => formatMoney(c, s.currency, s.language); };
 
 // ── Contas: total no topo, separadores Gastos / Poupança / Dívidas, um cartão por conta
@@ -93,7 +96,7 @@ export function SimpleAccounts() {
   const [openAcc, setOpenAcc] = useState<string | null>(null); // poupança/dívida aberta na lista
   const resv = reservedByAccount(goals);
   const [presetM, setPresetM] = useState<string | undefined>(undefined); // valor por mês sugerido pelo Planeamento
-  const reload = () => { loadAll().then(setD).catch(() => {}); db.goals.toArray().then((g) => setGoals(live(g))).catch(() => {}); };
+  const reload = () => { loadAll().then((x) => setD(withoutPlaceholder(x))).catch(() => {}); db.goals.toArray().then((g) => setGoals(live(g))).catch(() => {}); };
   useEffect(() => { reload(); }, []);
   const [prefill, setPrefill] = useState<{ name?: string; bal?: string } | null>(null);
   useEffect(() => { // ?nova=1&nome=…: vindo de uma meta que parecia poupança/dívida
@@ -455,6 +458,7 @@ export function SimpleGoals() {
   const navigate = useNavigate();
   const [form, setForm] = useState(false);
   const [preset, setPreset] = useState<string | undefined>(undefined); // data sugerida pelo Planeamento (AAAA-MM-DD)
+  const [pre, setPre] = useState<{ name: string; target: number; monthly: number; end: string } | undefined>(undefined); // meta sugerida pela Revisão do mês
   const [pause, setPause] = useState(false);
   const [congrats, setCongrats] = useState<string | null>(null), [delGoal, setDelGoal] = useState<string | null>(null); // meta concluída: parabéns e opções
   const [showDone, setShowDone] = useState(false), [doneIdx, setDoneIdx] = useState(0); // metas concluídas em meses passados (como os meses dos Limites)
@@ -464,7 +468,8 @@ export function SimpleGoals() {
     const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
     if (q.get('meta')) { setOpen(q.get('meta')); if (q.get('data')) setPreset(q.get('data') + '-01'); setForm(true); }
     if (q.get('pausar') === '1') setPause(true);
-    if (q.get('meta') || q.get('pausar')) window.history.replaceState(null, '', window.location.href.split('?')[0]);
+    if (q.get('nova') === '1') { setPre({ name: q.get('nome') ?? '', target: Number(q.get('valor') || 0), monthly: Number(q.get('mensal') || 0), end: q.get('data') ?? '' }); setForm(true); }
+    if (q.get('meta') || q.get('pausar') || q.get('nova')) window.history.replaceState(null, '', window.location.href.split('?')[0]);
   }, []);
 
   const now = new Date();
@@ -593,7 +598,7 @@ export function SimpleGoals() {
         const list = pastDone.filter((x) => doneAt(x).startsWith(ym)), label = new Date(ym + '-01T12:00:00').toLocaleDateString(s.language, { month: 'long', year: 'numeric' });
         if (!showDone) return null;
         return <BottomSheet title={L('Metas concluídas')} onClose={() => setShowDone(false)}><div className="gdn-pop">
-          <p className="gdn-pop-lead">🏆 {pastDone.length === 1 ? L('1 meta concluída em meses anteriores') : fill(L('{n} metas concluídas em meses anteriores'), { n: String(pastDone.length) })}</p>
+          <div className="gdn-hero"><span className="gdn-trophy" aria-hidden="true">🏆<i /><i /><i /><i /></span><div><b><CountText text={String(pastDone.length)} /></b><small>{pastDone.length === 1 ? L('1 meta concluída em meses anteriores') : fill(L('{n} metas concluídas em meses anteriores'), { n: String(pastDone.length) }).replace(/^\d+\s/, '')}</small></div></div>
           {months.length > 1 && <div className="mv-hero-top gdn-nav">
             <button type="button" className="mv-chev" disabled={i >= months.length - 1} onClick={() => setDoneIdx(i + 1)} aria-label={L('Mês anterior')}><Ic d={ICON.left} size={18} /></button>
             <span className="mv-month" key={ym}>{label}</span>
@@ -620,7 +625,7 @@ export function SimpleGoals() {
         </section></div>, document.body); })()}
       {delGoal && (() => { const dg = d?.goals.find((x) => x.id === delGoal); return dg ? <DeleteGoalModal name={dg.name} onCancel={() => setDelGoal(null)} onConfirm={async () => { const now = new Date().toISOString(); await db.goals.update(dg.id, { deletedAt: now, updatedAt: now }); setDelGoal(null); reload(); }} /> : null; })()}
       {pause && <PauseGoals goals={d?.goals ?? []} onClose={() => setPause(false)} onDone={() => { setPause(false); reload(); }} />}
-      {form && <NewGoal accounts={d?.accounts ?? []} balOf={balOf} money={money} onClose={() => setForm(false)} onDone={() => { setForm(false); reload(); }} />}
+      {form && <NewGoal prefill={pre} accounts={d?.accounts ?? []} balOf={balOf} money={money} onClose={() => { setForm(false); setPre(undefined); }} onDone={() => { setForm(false); setPre(undefined); reload(); }} />}
     </div>
   );
 }
@@ -665,7 +670,7 @@ export function SimpleOverview({ yearly = false, embed }: { yearly?: boolean; em
     : new Intl.DateTimeFormat(loadSettings().language, { month: 'long' }).format(new Date(cur.m === 0 ? cur.y - 1 : cur.y, (cur.m + 11) % 12, 1));
   // etiqueta com a % ao lado do valor; ao tocar mostra "Em comparação com outubro"
   const cmp = (id: string, now_: number, before: number, upIsGood: boolean) => {
-    if (before === 0) return null;
+    if (before === 0 || m.rows.length === 0) return null; // sem movimentos neste período: não há com que comparar
     const pctv = Math.round(((now_ - before) / Math.abs(before)) * 100);
     if (pctv === 0) return null; // igual: não mostra nada
     const tone = pctv === 0 ? 'same' : (pctv > 0) === upIsGood ? 'good' : 'bad';
@@ -794,7 +799,7 @@ export function SimpleOverview({ yearly = false, embed }: { yearly?: boolean; em
             <button type="button" className={kind === 'expense' ? 'on' : ''} onClick={() => setKind('expense')}>{t('blk.spending')}</button>
             <button type="button" className={kind === 'income' ? 'on' : ''} onClick={() => setKind('income')}>{t('blk.income')}</button>
           </div>
-          {catRows.total === 0 ? <p className="fx-muted" style={{ textAlign: 'center' }}>{t('blk.noData')}</p> : (
+          {!d ? null : catRows.total === 0 ? <ChartEmpty kind={kind} /> : (
             <div className="sh-cats">
               <div className="sh-donut" style={{ background: `conic-gradient(${donut})` }}><span><small>{t('blk.total')}</small><b><CountMoney cents={catRows.total} money={money} /></b></span></div>
               <div className="sh-catlist">{catRows.list.map((x, i) => (

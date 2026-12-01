@@ -20,7 +20,7 @@ import { CategorySelect, CatIcon, catLabel, Ic, ICON } from '../ui/fx';
 import { AccountRow } from '../ui/formFields';
 import { accKindLabel } from '../core/accKind';
 import { useIsMobile } from '../ui/useIsMobile';
-import { addRuleWord, loadRules, ruleCategory, saveRules } from '../core/catRules';
+import { addRuleWord, askApplyToPast, loadRules, ruleCategory, saveRules } from '../core/catRules';
 
 // Importar extrato bancário / documento -> pré-visualização -> transações.
 type Line = StatementRow & { key: string; selected: boolean; dup: boolean; categoryId: string; invest?: string };
@@ -218,6 +218,7 @@ export function ImportStatement({ onDone }: { onDone?: () => void }) {
     saveRules(rules);
     const hit = new Set(matchesOf(bx.words, bx.type).filter((x) => !x.invest).map((x) => x.key));
     setLines((ls) => ls.map((x) => (hit.has(x.key) ? { ...x, categoryId: bx.cat } : x)));
+    const cc = catOf(bx.cat); void askApplyToPast(db, bx.words, bx.cat, cc ? catLabel(t, cc) : ''); // pergunta se o histórico já na base de dados também muda
     setRuleDone(fill(L('Regra criada: {n} movimentos atualizados. Os próximos com este nome já vão para a categoria certa.'), { n: String(hit.size) }));
     setRuleBox(null);
     setTimeout(() => setRuleDone(null), 4200);
