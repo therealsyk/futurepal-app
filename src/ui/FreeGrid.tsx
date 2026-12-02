@@ -3,6 +3,8 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { COLS, MIN_H, MIN_W, moveCell, resizeCell, rowsOf, SCREEN_ROWS, type Cell } from '../core/widgetGrid';
 import { L } from '../i18n/phrases';
+import { FitCell } from './FitCell';
+import './fit-cell.css';
 
 const DIRS = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] as const;
 type Dir = typeof DIRS[number] | 'move';
@@ -78,10 +80,10 @@ export function FreeGrid({ cells, editing, names, render, onChange, onRemove }: 
         {size.w > 0 && list.map((c) => {
           const on = act?.id === c.id;
           return (
-            <div key={c.id} className={'pco-slot' + (on ? ' active' : '')} style={flow ? undefined : on ? act.live : rect(c)} tabIndex={editing && !flow ? 0 : undefined}
+            <div key={c.id} className={'pco-slot' + (on ? ' active' : '') + (!flow && !editing && c.x + c.w === COLS && c.y + c.h === rowsOf(shown) ? ' fab-safe' : '')} style={flow ? undefined : on ? act.live : rect(c)} tabIndex={editing && !flow ? 0 : undefined}
               role={editing ? 'group' : undefined} aria-label={editing ? names(c.id) : undefined} onKeyDown={onKey(c)}
               onPointerDown={start(c.id, 'move')} onPointerMove={move} onPointerUp={end} onPointerCancel={cancel}>
-              <div className="pco-cell">{render(c.id)}</div>
+              <FitCell>{render(c.id)}</FitCell>
               {editing && <>
                 {!flow && DIRS.map((d) => <span key={d} className={'pco-rs ' + d} aria-hidden="true" onPointerDown={start(c.id, d)} onPointerMove={move} onPointerUp={end} onPointerCancel={cancel} />)}
                 {cells.length > 1 && <button type="button" className="pco-wdel" onClick={() => onRemove(c.id)} aria-label={L('Tirar widget')}>✕</button>}

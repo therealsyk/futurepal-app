@@ -1,0 +1,9 @@
+/* widgets do Resumo: o conteúdo é medido e reduzido quando não cabe (ver FitCell); as regras de tamanho usam a área virtual */
+.pco-cell:not(#\#) { container: none; overflow: hidden; }
+.pco-cell > .pco-fit:not(#\#) { flex: none; width: 100%; height: 100%; display: flex; flex-direction: column; container: w / size; transform-origin: 0 0; min-width: 0; }
+.pco-fit > * { flex: 1; min-height: 0; min-width: 0; }
+.pco-fit > .mv-card { margin: 0; }
+.pco-scroll.editing .pco-cell { overflow: visible; }
+/* o widget do canto inferior direito deixa livre o sítio do botão "+" */
+.pco-slot.fab-safe .pco-fit .mv-card:not(#\#) { padding-bottom: 62px !important; }
+.pco-fit .in-wrap:not(#\#):not(#\#) { overflow: visible; }

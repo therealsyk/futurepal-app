@@ -9,11 +9,6 @@
 .en-btn { all: unset; box-sizing: border-box; cursor: pointer; flex: 1 1 140px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 14px; border-radius: 15px; font-weight: 850; font-size: 13.5px; text-align: center; background: color-mix(in srgb, var(--k) 14%, var(--card)); border: 1px solid color-mix(in srgb, var(--k) 45%, transparent); color: var(--text); transition: transform .2s cubic-bezier(.3, 1.6, .5, 1), background .2s; }
 .en-btn.exp { --k: var(--red, #ff5d6c); } .en-btn.inc { --k: var(--pos, #5ee0a0); } .en-btn span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--go-ink, #032a2d); background: var(--k); flex: none; transition: transform .25s; }
 .en-btn:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--k) 24%, var(--card)); } .en-btn:hover span { transform: scale(1.15) rotate(-8deg); } .en-btn:active { transform: scale(.96); } .en-btn:focus-visible { outline: 2px solid var(--k); outline-offset: 2px; }
-.en-chart .en-btn { flex: none; }
-.en-donut { position: relative; width: 132px; height: 132px; } .en-donut svg { width: 100%; height: 100%; transform: rotate(-90deg); } .en-track { fill: none; stroke: color-mix(in srgb, var(--muted) 18%, transparent); stroke-width: 12; }
-.en-arc { fill: none; stroke-width: 12; stroke-linecap: round; animation: en-arc 1.1s cubic-bezier(.2,.8,.3,1) calc(var(--i) * .18s) both; }
-.en-plus { position: absolute; inset: 0; margin: auto; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; color: var(--mv, var(--accent)); background: color-mix(in srgb, var(--mv, var(--accent)) 14%, var(--card)); animation: en-beat 3.2s ease-in-out infinite; }
-.en-leg { display: flex; gap: 10px; } .en-leg span { display: flex; align-items: center; gap: 5px; animation: en-pop .5s cubic-bezier(.3, 1.6, .5, 1) calc(.2s + var(--i) * .1s) both; } .en-leg i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); } .en-leg u { width: 28px; height: 5px; border-radius: 99px; background: color-mix(in srgb, var(--muted) 25%, transparent); }
 
 /* planeamento: "Ainda não há informação suficiente" */
 .ne2-page { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -79,3 +74,44 @@
 .nes-unl { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; padding: 14px; border-radius: 24px; background: var(--card-2); border: 1px solid var(--border); animation: en-rise .5s ease .15s both; }
 .nes-unl .ne2-unl { gap: 8px; } .nes-unl .ne2-u { padding: 10px; } .nes-unl .ne2-u small { font-size: 12px; }
 .nes-unlp { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font-size: 12px; font-weight: 750; color: var(--muted); }
+
+/* calendário sem gastos */
+.ce-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 100%; padding: 22px 18px; text-align: center; border-radius: 20px; border: 1px dashed color-mix(in srgb, var(--mv, var(--accent)) 35%, var(--border)); background: radial-gradient(100% 70% at 50% 0%, color-mix(in srgb, var(--mv, var(--accent)) 10%, transparent), transparent 70%), var(--card); box-sizing: border-box; animation: en-rise .5s ease both; }
+@media (prefers-reduced-motion: reduce) { .ce-wrap { animation: none !important; } }
+
+/* calendário vazio: mesma altura do calendário e animação suave (sem piscar) */
+.fx-grid2.wide > .fx-col:has(.ce-wrap):not(#\#) { align-self: stretch; display: flex; }
+.fx-col > .ce-wrap:not(#\#) { flex: 1; width: 100%; }
+
+/* animações de "sem dados" dos widgets: sempre centradas (na horizontal e na vertical), seja qual for o tamanho do widget */
+.mv-card:has(.en-wrap):not(#\#) { display: flex; flex-direction: column; box-sizing: border-box; height: 100%; }
+.sh-embed:has(.en-wrap):not(#\#) { height: 100%; }
+.mv-card > .sh-scroll:has(> .en-wrap):not(#\#) { flex: 1 1 auto; min-height: 0; display: flex; max-height: none; overflow: hidden; }
+.en-wrap:not(#\#) { flex: 1 1 auto; min-height: 0; width: 100%; box-sizing: border-box; justify-content: center; align-items: center; gap: 12px; }
+.en-wrap .en-title, .en-wrap .en-btns { flex: none; }
+.mv-card:has(.in-wrap):not(#\#) { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; }
+.in-wrap:not(#\#) { flex: 1 1 auto; min-height: 0; justify-content: center; align-items: center; width: 100%; box-sizing: border-box; }
+
+/* últimos movimentos vazio: lista de exemplo (só linhas inteiras, sem piscar) e botões sempre no fundo */
+.en-wrap.en-latest:not(#\#):not(#\#):not(#\#) { flex: 1 1 auto; min-height: 0; height: 100%; justify-content: flex-start; align-items: stretch; gap: 10px; overflow: hidden; text-align: center; }
+.en-wrap.en-latest .en-ghost:not(#\#):not(#\#):not(#\#) { flex: 1 1 0; min-height: 0; max-height: none; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; justify-content: flex-start; column-gap: 60px; row-gap: 8px; overflow: hidden; -webkit-mask-image: none; mask-image: none; }
+.en-latest .en-ghost .en-row:not(#\#):not(#\#) { box-sizing: border-box; width: 100%; flex: none; animation: en-fade .5s ease calc(var(--i) * .1s) backwards, lte-float 7s ease-in-out calc(1.5s + var(--i) * .7s) infinite; transition: border-color .2s, background .2s; }
+.en-latest .en-ghost .en-row:hover { border-color: color-mix(in srgb, var(--mv, var(--accent)) 65%, transparent); background: color-mix(in srgb, var(--mv, var(--accent)) 9%, var(--card)); }
+.en-latest .en-coin { display: none; }
+.en-wrap.en-latest .en-title:not(#\#):not(#\#):not(#\#) { flex: none; margin: auto 0 0; }
+.en-wrap.en-latest .en-btns:not(#\#):not(#\#):not(#\#) { flex: none; margin: 0; }
+.en-latest .en-btns .en-btn { flex: 1 1 130px; justify-content: center; }
+html:not(.pcm) .en-wrap.en-latest:not(#\#):not(#\#):not(#\#) { height: auto; }
+html:not(.pcm) .en-wrap.en-latest .en-ghost:not(#\#):not(#\#):not(#\#) { flex: none; height: 168px; }
+@keyframes lte-float { 50% { transform: translateY(2px); } }
+/* a lista de exemplo não corta a primeira linha nem a última (folga em cima/baixo) e mostra sempre linhas inteiras */
+.en-wrap.en-latest .en-ghost:not(#\#):not(#\#):not(#\#):not(#\#) { padding: 4px 3px; box-sizing: border-box; }
+html:not(.pcm) .en-wrap.en-latest .en-ghost:not(#\#):not(#\#):not(#\#):not(#\#) { height: 190px; }
+@container w (max-height: 190px) { .pco-cell .en-wrap.en-latest .en-title:not(#\#):not(#\#):not(#\#) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .en-latest .en-ghost .en-row:not(#\#):not(#\#) { animation: none; } }
+
+/* últimos movimentos no Resumo do PC: só linhas inteiras (as que não couberem veem-se em "Ver todas") */
+.en-latest .en-ghost .en-row .en-name { text-align: left; align-items: flex-start; }
+.pco-cell .mv-card > .sh-scroll:not(.wr-list):not(:has(> .en-wrap)):not(:has(> .esc)):not(#\#):not(#\#) { display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; column-gap: 60px; overflow: hidden; margin-right: 0; padding-right: 0; }
+.pco-cell .mv-card > .sh-scroll:not(.wr-list):not(:has(> .en-wrap)):not(:has(> .esc)) > *:not(#\#) { box-sizing: border-box; flex: none; width: 100%; }
+@container w (max-height: 235px) { .pco-cell .en-wrap.en-latest .en-ghost:not(#\#):not(#\#):not(#\#) { display: none; } .pco-cell .en-wrap.en-latest:not(#\#):not(#\#):not(#\#) { justify-content: flex-end; } }

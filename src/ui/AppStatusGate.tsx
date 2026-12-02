@@ -4,6 +4,7 @@
 //   closed      → a app deixa de funcionar; só dá para exportar os dados (são da pessoa).
 // A app tem de confirmar o estado online pelo menos de 30 em 30 dias; sem isso pede ligação à internet.
 // O painel de admin (#/admin) nunca é bloqueado, para se poder voltar a ligar a app.
+import { allAccounts } from '../core/accounts';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as XLSX from 'xlsx';
@@ -36,7 +37,7 @@ async function exportMine(kind: 'xlsx' | 'json') {
     a.href = URL.createObjectURL(new Blob([JSON.stringify(await exportBackup(db))], { type: 'application/json' }));
     a.download = `myfuturepal-dados-${day}.json`;
   } else {
-    const [txs, cats, accs, trs] = await Promise.all([db.transactions.toArray(), db.categories.toArray(), db.accounts.toArray(), db.transfers.toArray()]);
+    const [txs, cats, accs, trs] = await Promise.all([db.transactions.toArray(), db.categories.toArray(), allAccounts(db), db.transfers.toArray()]);
     const cat = new Map(cats.map((c) => [c.id, c.name])), acc = new Map(accs.map((x) => [x.id, x.name]));
     const rows = txs.filter((t) => t.deletedAt === null).sort((x, y) => x.date.localeCompare(y.date)).map((t) => ({ Data: t.date, Tipo: t.type === 'income' ? L('Rendimento') : L('Despesa'), Descrição: t.description, Categoria: cat.get(t.categoryId) ?? '', Conta: acc.get(t.accountId ?? '') ?? '', Valor: (t.type === 'income' ? 1 : -1) * t.amountCents / 100, Moeda: t.currency }));
     const tr = trs.filter((t) => t.deletedAt === null).map((t) => ({ Data: t.date, De: acc.get(t.fromAccountId) ?? '', Para: acc.get(t.toAccountId) ?? '', Valor: t.amountCents / 100, Nota: t.note }));

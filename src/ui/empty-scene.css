@@ -1,0 +1,50 @@
+/* cena animada dos widgets sem informações */
+.esc { --ec: var(--mv, var(--accent)); display: flex; flex: 1 1 auto; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-width: 0; box-sizing: border-box; padding: 4px 2px; text-align: center; -webkit-tap-highlight-color: transparent; }
+.esc.tap { cursor: pointer; }
+.esc-art { position: relative; flex: none; width: min(260px, 100%); height: 150px; }
+.esc-art.still { height: 122px; }
+.esc-art > svg { position: absolute; left: 0; top: 0; width: 100%; height: 150px; fill: none; }
+.esc-art.still > svg { height: 150px; }
+.esc-art > svg path { stroke: color-mix(in srgb, var(--ec) 45%, transparent); stroke-width: 1.6; stroke-dasharray: 3 6; stroke-linecap: round; animation: esc-dash 3s linear infinite; }
+.esc-who { --c: #7cc4ff; position: absolute; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; translate: -50% -50%; color: var(--c); background: color-mix(in srgb, var(--c) 18%, var(--card-2)); border: 1.5px solid color-mix(in srgb, var(--c) 60%, transparent); animation: esc-bob 4.5s ease-in-out infinite; transition: scale .25s cubic-bezier(.3,1.7,.5,1); }
+.esc-who.w0 { left: 13%; top: 84px; }
+.esc-who.w1 { left: 87%; top: 84px; --c: #ff8fb1; animation-delay: -1.5s; }
+.esc-who.w2 { left: 50%; top: 15px; width: 28px; height: 28px; --c: #b79cff; animation-delay: -3s; }
+.esc:hover .esc-who { scale: 1.14; }
+.esc-coin { position: absolute; display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; translate: -50% -50%; font-size: 9px; font-weight: 800; font-style: normal; line-height: 1; color: #3a2600; background: #ffd666; opacity: 0; animation: esc-c0 4.5s ease-in-out infinite; }
+.esc-coin.c1 { animation-name: esc-c1; animation-delay: 1.5s; }
+.esc-coin.c2 { animation-name: esc-c2; animation-delay: 3s; }
+.esc-orb { position: absolute; z-index: 1; left: 50%; top: 34px; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; }
+button.esc-orb { cursor: pointer; }
+.esc-core { position: relative; display: grid; place-items: center; width: 68px; height: 68px; transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
+.esc-core > i { position: absolute; inset: 3px; border-radius: 23px; border: 2px solid color-mix(in srgb, var(--ec) 55%, transparent); animation: esc-ring 4s ease-out infinite; }
+.esc-core > i + i { animation-delay: 2s; }
+.esc-tile { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 19px; color: var(--mv-ink, #032a2d); background: linear-gradient(140deg, color-mix(in srgb, var(--ec) 72%, #fff), var(--ec)); box-shadow: 0 16px 28px -12px var(--ec); animation: esc-pot 4.5s ease-in-out infinite; }
+.esc-core em { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 27px; height: 27px; border-radius: 50%; font-style: normal; color: var(--ec); background: var(--card); border: 2px solid var(--ec); transition: transform .35s cubic-bezier(.3,1.7,.5,1); }
+.esc-label { max-width: 240px; padding: 8px 17px; border-radius: 99px; font-size: 13px; font-weight: 850; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--mv-ink, #032a2d); background: var(--ec); box-shadow: 0 12px 22px -14px var(--ec); transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
+.esc.tap:hover .esc-core { transform: translateY(-3px) scale(1.05); }
+.esc.tap:hover .esc-core em { transform: rotate(90deg) scale(1.1); }
+.esc.tap:hover .esc-label { transform: translateY(2px) scale(1.04); }
+.esc-orb:active .esc-core { transform: scale(.9); }
+.esc-orb:focus-visible { outline: none; }
+.esc-orb:focus-visible .esc-label { outline: 2px solid var(--text); outline-offset: 2px; }
+.esc h4 { margin: 2px 0 0; max-width: 320px; font-size: 15px; font-weight: 800; color: var(--text); }
+.esc p { margin: 0; max-width: 300px; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+.esc-second { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border); background: none; color: var(--ec); font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; transition: transform .2s cubic-bezier(.3,1.6,.5,1), border-color .2s; }
+.esc-second:hover { transform: translateY(-2px); border-color: var(--ec); }
+.esc-second:active { transform: scale(.96); }
+/* dentro dos widgets: o cartão passa a coluna e a cena ocupa o espaço livre, centrada */
+.mv-card:has(> .esc, > .sh-scroll > .esc, > .pco-wlist > .esc):not(#\#) { display: flex; flex-direction: column; box-sizing: border-box; }
+.mv-card > .sh-scroll:has(> .esc):not(#\#), .mv-card > .pco-wlist:has(> .esc):not(#\#) { display: flex; flex-direction: column; flex: 1 0 auto; max-height: none; }
+.sh-embed:has(.esc):not(#\#) { height: 100%; }
+/* widgets pequenos no PC: primeiro sai o texto de apoio, depois o desenho encolhe */
+@container w (max-height: 270px) { .pco-cell .esc p { display: none; } .pco-cell .esc { gap: 3px; } }
+@container w (max-height: 215px) { .pco-cell .esc h4 { display: none; } }
+@keyframes esc-dash { to { stroke-dashoffset: -18; } }
+@keyframes esc-bob { 50% { transform: translateY(-4px); } }
+@keyframes esc-pot { 0%, 100% { scale: 1; } 50% { scale: 1.06; } }
+@keyframes esc-ring { from { opacity: .9; transform: scale(.9); } to { opacity: 0; transform: scale(1.45); } }
+@keyframes esc-c0 { 0% { left: 17%; top: 84px; opacity: 0; } 15% { opacity: 1; } 60% { left: 38%; top: 73px; opacity: 1; } 75%, 100% { left: 50%; top: 66px; opacity: 0; } }
+@keyframes esc-c1 { 0% { left: 83%; top: 84px; opacity: 0; } 15% { opacity: 1; } 60% { left: 62%; top: 73px; opacity: 1; } 75%, 100% { left: 50%; top: 66px; opacity: 0; } }
+@keyframes esc-c2 { 0% { left: 50%; top: 18px; opacity: 0; } 15% { opacity: 1; } 60% { left: 50%; top: 40px; opacity: 1; } 75%, 100% { left: 50%; top: 56px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .esc-art > svg path, .esc-who, .esc-coin, .esc-core > i, .esc-tile { animation: none !important; } }

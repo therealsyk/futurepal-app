@@ -7,6 +7,7 @@ import { formatMoney } from '../core/money';
 import { loadSettings } from '../core/settings';
 import { CatIcon, catLabel } from '../ui/fx';
 import { L } from '../i18n/phrases';
+import { pctDelta } from '../core/compare';
 
 const T = L; // protótipo: textos só em português até ser aprovado
 interface Data { txs: Transaction[]; cats: Category[]; budgets: Budget[]; trs: Transfer[]; accs: Account[] }
@@ -32,12 +33,12 @@ export function MonthReview() {
   const drop = [...pm].map(([id, c]) => [id, c - (cm.get(id) ?? 0)] as const).sort((a, b) => b[1] - a[1])[0];
   const bud = d.budgets.filter((b) => b.year === cur.getFullYear() && b.month === cur.getMonth() + 1);
   const within = bud.filter((b) => (cm.get(b.categoryId) ?? 0) <= b.limitCents).length;
-  const pct = spentPrev ? Math.round(((spent - spentPrev) / spentPrev) * 100) : 0;
+  const dv = pctDelta(spent, spentPrev), pct = dv === null ? null : Math.round(dv * 100);
   const cat = (id: string) => d.cats.find((c) => c.id === id);
   const monthName = cur.toLocaleDateString(st.language, { month: 'long' }), prevName = prev.toLocaleDateString(st.language, { month: 'long' });
   const badges = [
     { ok: daysLogged >= 20, emoji: '✍️', title: T('Registo em dia'), text: `${daysLogged} ${T('dias com registos')}`, how: T('Regista em 20 dias do mês') },
-    { ok: spentPrev > 0 && spent < spentPrev, emoji: '📉', title: T('Gastaste menos'), text: spentPrev ? `${Math.abs(pct)}% ${spent < spentPrev ? T('menos que em') : T('mais que em')} ${prevName}` : '—', how: `${T('Gasta menos do que em')} ${prevName}` },
+    { ok: pct !== null && spent < spentPrev, emoji: '📉', title: T('Gastaste menos'), text: pct !== null ?`${Math.abs(pct)}% ${spent < spentPrev ? T('menos que em') : T('mais que em')} ${prevName}` : '—', how: `${T('Gasta menos do que em')} ${prevName}` },
     { ok: bud.length > 0 && within === bud.length, emoji: '🎯', title: T('Dentro dos limites'), text: bud.length ? `${within} ${T('de')} ${bud.length} ${T('limites cumpridos')}` : T('Sem limites definidos'), how: T('Cumpre todos os limites do mês') },
     { ok: saved > 0, emoji: '🐷', title: T('Poupança feita'), text: saved ? `${money(saved)} ${T('postos de lado')}` : T('Nada posto de lado'), how: T('Transfere algum valor para uma poupança') },
     { ok: income > 0 && spent < income * 0.8, emoji: '💪', title: T('Sobrou dinheiro'), text: income ? `${Math.max(0, Math.round((1 - spent / income) * 100))}% ${T('do rendimento sobrou')}` : '—', how: T('Gasta menos de 80% do que recebes') },
@@ -56,7 +57,7 @@ export function MonthReview() {
         <div><b>{won >= 4 ? T('Grande mês!') : won >= 2 ? T('Bom mês, com espaço para melhorar') : T('Um mês para recomeçar com calma')}</b><small>{won} {T('de')} {badges.length} {T('conquistas')}</small></div>
       </div>
       <div className="lab-rev-cards" key={'c' + k}>
-        <div style={{ '--i': 0 } as CSSProperties}><small>{T('Gastaste')}</small><b>{money(spent)}</b>{spentPrev > 0 && (pct === 0 ? <em>{T('Igual a')} {prevName}</em> : <em className={spent < spentPrev ? 'ok' : 'bad'}>{spent < spentPrev ? '▼' : '▲'} {Math.abs(pct)}% {T('vs')} {prevName}</em>)}</div>
+        <div style={{ '--i': 0 } as CSSProperties}><small>{T('Gastaste')}</small><b>{money(spent)}</b>{pct !== null && (pct === 0 ? <em>{T('Igual a')} {prevName}</em> : <em className={spent < spentPrev ? 'ok' : 'bad'}>{spent < spentPrev ? '▼' : '▲'} {Math.abs(pct)}% {T('vs')} {prevName}</em>)}</div>
         <div style={{ '--i': 1 } as CSSProperties}><small>{T('Puseste de lado')}</small><b className="pos">{money(saved)}</b><em>{T('em poupanças')}</em></div>
         {top && <div style={{ '--i': 2 } as CSSProperties}><small>{T('Onde foi mais')}</small><b className="row"><CatIcon cat={cat(top[0]) ?? {}} size={24} />{cat(top[0]) ? catLabel(t, cat(top[0])!) : ''}</b><em>{money(top[1])}</em></div>}
         {drop && drop[1] > 0 && <div style={{ '--i': 3 } as CSSProperties}><small>{T('Onde poupaste mais')}</small><b className="row"><CatIcon cat={cat(drop[0]) ?? {}} size={24} />{cat(drop[0]) ? catLabel(t, cat(drop[0])!) : ''}</b><em className="ok">−{money(drop[1])} {T('que em')} {prevName}</em></div>}

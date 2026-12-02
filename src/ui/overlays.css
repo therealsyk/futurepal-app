@@ -49,3 +49,12 @@ body > .llk-back:not(#\#):not(#\#) { background: color-mix(in srgb, var(--bg, #0
 
 /* "Voltar" do cartão de login: fica sempre no canto (a regra do alvo tocável punha-o em posição relativa, no meio do cartão) */
 .llk-card .llk-back:not(#\#):not(#\#) { position: absolute; top: 14px; left: 14px; }
+
+/* a janela de entrar/criar conta fica sempre por cima de tudo (visita guiada, definições, avisos) */
+.lg-back:not(#\#):not(#\#) { z-index: 470; }
+/* aviso "a conta já tem dados" na janela de juntar dados */
+.md-acct { display: flex; align-items: center; gap: 12px; margin: 2px 0 8px; padding: 11px 14px; border-radius: 16px; text-align: left; background: color-mix(in srgb, var(--amber, #ffb02e) 11%, var(--card)); border: 1px solid color-mix(in srgb, var(--amber, #ffb02e) 40%, transparent); animation: md-acct-in .45s cubic-bezier(.2, 1.1, .3, 1) both; }
+.md-acct-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: #3a2600; background: var(--amber, #ffb02e); animation: md-acct-pop .6s cubic-bezier(.3, 1.6, .5, 1) .2s both; }
+.md-acct > span:last-child { display: flex; flex-direction: column; gap: 1px; min-width: 0; } .md-acct small { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); } .md-acct b { font-size: 14px; overflow-wrap: anywhere; } .md-acct em { font-style: normal; font-size: 13px; font-weight: 750; color: var(--amber, #ffb02e); }
+@keyframes md-acct-in { from { opacity: 0; transform: translateY(8px) scale(.97); } } @keyframes md-acct-pop { from { opacity: 0; transform: scale(.4) rotate(-20deg); } }
+@media (prefers-reduced-motion: reduce) { .md-acct, .md-acct-ic { animation: none !important; } }

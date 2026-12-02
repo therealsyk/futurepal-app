@@ -1,4 +1,5 @@
 // Dicas curtas na primeira visita a cada página (uma de cada vez, no topo, sem tapar nada) e o centro de ajuda.
+import { allAccounts } from '../core/accounts';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { db, DB_CHANGED_EVENT } from '../db/app-db';
@@ -38,7 +39,7 @@ export function PageTip() {
   const [, tick] = useState(0);
   const load = () => {
     if (!tipsOn()) return;
-    Promise.all([db.transactions.toArray(), db.goals.toArray(), db.accounts.toArray(), db.budgets.toArray()]).then(([t, g, a, b]) => {
+    Promise.all([db.transactions.toArray(), db.goals.toArray(), allAccounts(db), db.budgets.toArray()]).then(([t, g, a, b]) => {
       const live = t.filter((x) => x.deletedAt === null);
       growFrom(live.length);
       setS({ n: live.length, exp: live.filter((x) => x.type === 'expense').length, inc: live.filter((x) => x.type === 'income').length, months: new Set(live.map((x) => x.date.slice(0, 7))).size, goals: g.filter((x) => x.deletedAt === null).length, accounts: a.filter((x) => x.deletedAt === null).length, limits: b.filter((x) => x.deletedAt === null).length });

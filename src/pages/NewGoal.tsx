@@ -52,11 +52,12 @@ export function NewGoal({ edit, presetEnd, prefill, current = 0, accounts, balOf
   const pool = accounts.filter((a) => a.type !== 'debt'), byAcc = how === 'accounts';
   const sources = pool.filter((a) => !accs.includes(a.id)), src = sources.some((a) => a.id === from) ? from : sources.find((a) => a.isDefault)?.id ?? sources[0]?.id ?? '';
   const m = hasMonthly ? cents(monthly) : 0, autoOn = hasMonthly && auto && m > 0;
-  const viaTransfer = autoOn && byAcc && !edit && sources.length > 0; // nova meta com contas: o automático é uma transferência de outra conta
+  const xferAmt = cents(initAmt) > 0 ? cents(initAmt) : m, wantsRec = byAcc && !edit && sources.length > 0 && auto;
+  const viaTransfer = wantsRec && xferAmt > 0; // nova meta com contas: o automático é uma transferência recorrente de outra conta (pergunta-se sempre)
   const srcAcc = accounts.find((a) => a.id === src), into = accounts.find((a) => a.id === accs[0]);
   const missing = useMissing();
   const miss = missing([['amount', L('o valor'), cents(target) > 0], ['name', L('o nome'), !!name.trim()], ['monthly', L('quanto juntar por mês'), !hasMonthly || m > 0], ['end', L('a data limite'), !hasEnd || !!end],
-    ['accs', L('as contas'), !byAcc || accs.length > 0], ['from', L('a conta de onde sai o dinheiro'), !viaTransfer || !!src]]);
+    ['accs', L('as contas'), !byAcc || accs.length > 0], ['from', L('a conta de onde sai o dinheiro'), !viaTransfer || !!src], ['xamt', L('quanto transferes de cada vez'), !wantsRec || xferAmt > 0]]);
   const planOf = (): DebtPlan | null => {
     if (!m) return null;
     const base: DebtPlan = { ...(was.plan ?? {}), monthlyCents: m, startCents: 0 };
@@ -79,7 +80,7 @@ export function NewGoal({ edit, presetEnd, prefill, current = 0, accounts, balOf
       const g = await addGoal(db, name.trim(), cents(target), todayISO(), hasEnd && end ? end : null);
       await db.goals.update(g.id, { notes: joinDesc(notes, planOf()) || undefined, accountIds: byAcc ? accs : undefined });
       if (viaTransfer) {
-        await addRecurring(db, { type: 'expense', categoryId: '', description: name.trim(), amountCents: cents(initAmt) > 0 ? cents(initAmt) : m, currency: s.currency, frequency: 'monthly', nextDate: date, endDate: hasEnd && end >= date ? end : null, accountId: src, toAccountId: accs[0] });
+        await addRecurring(db, { type: 'expense', categoryId: '', description: name.trim(), amountCents: xferAmt, currency: s.currency, frequency: 'monthly', nextDate: date, endDate: hasEnd && end >= date ? end : null, accountId: src, toAccountId: accs[0] });
         await materializeDueRecurrings(db, todayISO());
       } else if (autoOn) await materializeGoalAuto(db, todayISO());
       if (byAcc && accs[0] && src && cents(initAmt) > 0 && !viaTransfer) await addTransfer(db, { fromAccountId: src, toAccountId: accs[0], amountCents: cents(initAmt), date: date || todayISO(), note: name.trim(), categoryId: null });
@@ -88,8 +89,8 @@ export function NewGoal({ edit, presetEnd, prefill, current = 0, accounts, balOf
     } finally { setBusy(false); }
   };
   const sec = (_t: string, _i: string, body: ReactNode) => <div className="nac-grp">{body}</div>; // sem títulos de secção, como em "Nova transação"
-  const autoText = !autoOn ? '' : viaTransfer
-    ? fill(L('Todos os meses, a partir de {d}, passam {m} de {a} para {n}.'), { d: new Date(date + 'T12:00:00').toLocaleDateString(s.language, { day: 'numeric', month: 'long' }), m: money(m), a: srcAcc?.name ?? '', n: into?.name ?? '' })
+  const autoText = !autoOn && !viaTransfer ? '' : viaTransfer
+    ? fill(L('Todos os meses, a partir de {d}, passam {m} de {a} para {n}.'), { d: new Date(date + 'T12:00:00').toLocaleDateString(s.language, { day: 'numeric', month: 'long' }), m: money(xferAmt), a: srcAcc?.name ?? '', n: into?.name ?? '' })
     : fill(L('Todos os meses, no dia {d}, juntas {m} a esta meta.'), { d: String(Number(date.slice(8))), m: money(m) }) + (byAcc && into ? ' ' + fill(L('Fica reservado na {a}.'), { a: into.name }) : '');
   const G_KINDS: Array<[string, string]> = [['🏖️', L('Férias')], ['🚗', L('Carro')], ['🏠', L('Casa')], ['🎁', L('Presente')], ['🎓', L('Estudos')], ['📱', L('Tecnologia')]];
   const months = hasEnd && end ? Math.max(1, (new Date(end + 'T12:00:00').getFullYear() - new Date().getFullYear()) * 12 + new Date(end + 'T12:00:00').getMonth() - new Date().getMonth()) : 0;
@@ -151,7 +152,7 @@ export function NewGoal({ edit, presetEnd, prefill, current = 0, accounts, balOf
         <p className="hw-q">{auto ? L('Quanto transferes de cada vez?') : L('Queres já transferir algum valor?')}<small>{L('Se ainda não, deixa a 0.')}</small></p>
         <AmountField bare value={initAmt} onChange={setInitAmt} currency={s.currency} />
         <div className="tx-rows">
-          {hasMonthly && m > 0 && <SwitchRow icon={AUTO_IC} label={auto ? L('Sim, todos os meses') : L('Repetir todos os meses?')} sub={auto ? undefined : L('A transferência passa a repetir-se sozinha')} on={auto} onChange={setAuto} />}
+          <SwitchRow icon={AUTO_IC} label={auto ? L('Sim, todos os meses') : L('Repetir todos os meses?')} sub={auto ? undefined : L('A transferência passa a repetir-se sozinha')} on={auto} onChange={setAuto} />
           <DateRow label={auto ? L('A primeira em') : L('Data')} value={date} onChange={setDate} />
         </div>
       </>}

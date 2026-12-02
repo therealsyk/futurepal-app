@@ -1,0 +1,33 @@
+/* ajustes APK (a) */
+
+/* 1) Transações: ordenação numa só linha, sem texto cortado */
+html:not(.pcm) .txs-fchips:not(#\#) { flex-wrap: nowrap; gap: 4px; }
+html:not(.pcm) .txs-fchips button:not(#\#) { flex: 1 1 0; min-width: 0; padding: 7px 3px; font-size: 11.5px; line-height: 1.2; white-space: nowrap; text-align: center; letter-spacing: -.1px; }
+
+/* 3) Formulário de registo: letras maiores (rótulos ~15px, valores ~15.5px) */
+html:not(.pcm) .fx-field > span:not(#\#) { font-size: 15px; }
+html:not(.pcm) .fx-field .fx-input:not(.big):not(#\#) { font-size: 15.5px; }
+html:not(.pcm) .sh-form > label:not(.bs-amount):not(#\#) { font-size: 15px; }
+html:not(.pcm) .tx-row .tx-val:not(#\#), html:not(.pcm) .tx-row .fx-selectbtn:not(#\#) { font-size: 15.5px; }
+
+/* 4) Janela de escolha (Categoria): mesmas cores que no PC (era card-2 forçado em apk-sizes.css) */
+html:not(.pcm) .fx-pop:not(#\#) { background-color: var(--card) !important; }
+html:not(.pcm) .fx-pop-list:not(#\#) { background-color: transparent !important; }
+
+/* 5) Definições: separador "Preferências" numa linha, ícone e texto alinhados */
+html:not(.pcm) .st2-tabs button:not(#\#) { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; }
+html:not(.pcm) .st2-tabs button b:not(#\#) { display: block; font-size: 11px; line-height: 1.2; letter-spacing: -.2px; white-space: nowrap; overflow: visible; text-align: center; }
+
+/* Visita rápida: "Saltar a visita" junto ao botão principal */
+.tr-intro .tr-skip:not(#\#) { margin-top: -8px; padding-top: 8px; padding-bottom: 8px; }
+
+/* Boas-vindas: por trás da animação desfocada não aparece o aviso (barra do administrador nem avisos a saltar) */
+body:has(.wsp) .ann-bar:not(#\#), body:has(.wsp) .ntt:not(#\#) { display: none !important; }
+
+/* Janelas: um título comprido passa para duas linhas em vez de ficar cortado dos dois lados */
+html:not(.pcm) .bs-head h2:not(#\#):not(#\#) { white-space: normal; overflow: visible; word-break: normal; overflow-wrap: break-word; min-width: 0; text-align: center; }
+
+/* Registar despesa/rendimento: rótulos, valores e o seletor Despesa/Rendimento legíveis (o ajuste automático só encolhe se não couber) */
+html:not(.pcm) .bs-sheet .tx-row > span:first-child:not(#\#) { font-size: 15px; }
+html:not(.pcm) .bs-sheet .tx-row .fx-selectbtn span:not(#\#) { font-size: 15px; }
+html:not(.pcm) .bs-sheet .tx-seg .fx-seg button:not(#\#) { font-size: 15px; }

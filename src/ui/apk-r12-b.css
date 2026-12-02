@@ -1,0 +1,40 @@
+/* ajustes APK (b) */
+
+/* Início sem sessão, widget Grupos: três pessoas juntam moedas na mesma conta; o cartão inteiro abre o login */
+.lgw { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 4px 4px 0; text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.lgw h3 { margin: 4px 0 0; font-size: 16px; font-weight: 800; color: var(--text); }
+.lgw p { margin: 0; max-width: 280px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.lgw-art { position: relative; width: min(240px, 100%); height: 104px; transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
+.lgw:active .lgw-art { transform: scale(.94); }
+.lgw-art > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; }
+.lgw-art > svg path { stroke: color-mix(in srgb, var(--mv, var(--accent)) 45%, transparent); stroke-width: 1.6; stroke-dasharray: 3 6; stroke-linecap: round; animation: lgw-dash 1.4s linear infinite; }
+.lgw-pot, .lgw-who, .lgw-coin { position: absolute; display: grid; place-items: center; transform: translate(-50%, -50%); }
+.lgw-pot { left: 50%; top: 54%; width: 44px; height: 44px; border-radius: 15px; color: var(--mv-ink, #032a2d); background: linear-gradient(140deg, color-mix(in srgb, var(--mv, var(--accent)) 75%, #fff), var(--mv, var(--accent))); box-shadow: 0 10px 22px -8px var(--mv, var(--accent)); animation: lgw-pot 2.4s ease-in-out infinite; }
+.lgw-who { --c: #7cc4ff; width: 36px; height: 36px; border-radius: 50%; color: var(--c); background: color-mix(in srgb, var(--c) 18%, var(--card-2)); border: 1.5px solid color-mix(in srgb, var(--c) 60%, transparent); animation: lgw-bob 3s ease-in-out infinite; }
+.lgw-who.a { left: 18.3%; top: 29%; }
+.lgw-who.b { left: 81.7%; top: 29%; --c: #ff8fb1; animation-delay: -1s; }
+.lgw-who.c { left: 50%; top: 82%; width: 32px; height: 32px; --c: var(--amber, #ffb02e); animation-delay: -2s; }
+.lgw-coin { width: 15px; height: 15px; border-radius: 50%; font: 800 9px/1 inherit; font-style: normal; color: #3a2600; background: #ffd666; opacity: 0; animation: lgw-a 2.4s ease-in infinite; }
+.lgw-coin.b { animation-name: lgw-b; animation-delay: .8s; }
+.lgw-coin.c { animation-name: lgw-c; animation-delay: 1.6s; }
+.lgw-go { display: flex; align-items: center; justify-content: center; gap: 8px; width: min(280px, 100%); min-height: 44px; margin-top: 4px; border: 0; border-radius: 13px; font: inherit; font-size: 14px; font-weight: 800; color: var(--mv-ink, #032a2d); background: var(--mv, var(--accent)); box-shadow: 0 10px 22px -12px var(--mv, var(--accent)); transition: transform .2s; }
+.lgw-go:active { transform: scale(.97); }
+.lgw-new { min-height: 34px; padding: 0 12px; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700; color: var(--mv, var(--accent)); }
+@keyframes lgw-dash { to { stroke-dashoffset: -18; } }
+@keyframes lgw-bob { 50% { translate: 0 -4px; } }
+@keyframes lgw-pot { 0%, 100% { scale: 1; } 40% { scale: 1.09; } 55% { scale: .97; } }
+@keyframes lgw-a { 0% { left: 22%; top: 31%; opacity: 0; } 15% { opacity: 1; } 55% { left: 46%; top: 52%; opacity: 1; } 65%, 100% { left: 50%; top: 54%; opacity: 0; } }
+@keyframes lgw-b { 0% { left: 78%; top: 31%; opacity: 0; } 15% { opacity: 1; } 55% { left: 54%; top: 52%; opacity: 1; } 65%, 100% { left: 50%; top: 54%; opacity: 0; } }
+@keyframes lgw-c { 0% { left: 50%; top: 80%; opacity: 0; } 15% { opacity: 1; } 55% { left: 50%; top: 62%; opacity: 1; } 65%, 100% { left: 50%; top: 54%; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lgw-art > svg path, .lgw-pot, .lgw-who, .lgw-coin { animation: none !important; } }
+
+/* APK, "Bom caminho": tudo numa só coluna centrada (título, alvo, valor, texto e botões) */
+@media (max-width: 560px) {
+  html:not(.pcm) .pco-mhead:has(+ .pl3-cheer):not(#\#) { justify-content: center; }
+  html:not(.pcm) .pco-mhead:has(+ .pl3-cheer) h3:not(#\#) { flex: 0 1 auto; }
+  html:not(.pcm) .pl3-cheer:not(#\#):not(#\#) { display: flex !important; flex-direction: column; align-items: center; gap: 12px !important; width: 100%; padding: 12px 0 4px !important; text-align: center !important; }
+  html:not(.pcm) .pl3-cheer-tx:not(#\#):not(#\#) { align-items: center; width: 100%; text-align: center; }
+  html:not(.pcm) .pl3-cheer-acts:not(#\#):not(#\#) { display: flex; flex-direction: column; align-items: center; width: 100%; }
+  html:not(.pcm) .pl3-cheer-acts .pl3-cta:not(#\#) { justify-content: center; width: min(300px, 100%); text-align: center; }
+  html:not(.pcm) .pl3-cheer-acts .pl3-cta > svg:last-child:not(#\#) { margin-left: 0; }
+}

@@ -1,3 +1,4 @@
+import { allAccounts } from '../core/accounts';
 import { reservedByAccount } from '../core/goalReserve';
 import { isEmergencyAcc } from '../core/accKind';
 import { PC_MOBILE } from '../core/uiMode';
@@ -22,7 +23,7 @@ import { CountText } from '../ui/CountText';
 import { allPayments, inPeriod, isEssential } from '../core/payments';
 import { hasFeature } from '../core/plan';
 import { ignoredList } from './Recurring';
-import { cmpShort } from '../core/compare';
+import { cmpShort, pctDelta } from '../core/compare';
 import { useMissing } from '../ui/missing';
 import { useEffect, useRef, useState } from 'react';
 import { useFitSheet } from '../ui/useFitSheet';
@@ -47,6 +48,9 @@ import { activeLinks, CHALLENGES_ON } from '../core/challenges';
 import { DatePicker } from '../ui/DatePicker';
 import { openTxForm } from '../ui/TxForm';
 import { ChartEmpty } from '../ui/EmptyNudge';
+import { EmptyScene } from '../ui/EmptyScene';
+import { EI } from '../ui/emptyIcons';
+import { commonLimitCats } from '../core/limitDefaults';
 
 // Folha que sobe do fundo do ecrã (resto desfocado). Voltar, tocar fora ou Esc fecham.
 export function BottomSheet({ title, sub, onClose, onBack, children }: { title: string; sub?: string; onClose: () => void; onBack?: () => void; children: ReactNode }) {
@@ -69,7 +73,7 @@ type Data = { txs: Transaction[]; cats: Category[]; accounts: Account[]; transfe
 const live = <T extends { deletedAt: string | null }>(a: T[]) => a.filter((x) => x.deletedAt === null);
 async function loadAll(): Promise<Data> {
   return {
-    txs: live(await db.transactions.toArray()), cats: live(await db.categories.toArray()), accounts: live(await db.accounts.toArray()),
+    txs: live(await db.transactions.toArray()), cats: live(await db.categories.toArray()), accounts: live(await allAccounts(db)),
     transfers: live(await db.transfers.toArray()), salaries: live(await db.salaries.toArray()), budgets: live(await db.budgets.toArray()),
   };
 }
@@ -279,6 +283,7 @@ export function SimpleLimits() {
   // média dos últimos 3 meses por categoria, para ajudar a escolher
   const avg3 = (id: string) => { let sum = 0; for (let k = 1; k <= 3; k++) { const dt = new Date(cur.y, cur.m - k, 1), pre = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`; sum += (d?.txs ?? []).filter((x) => x.type === 'expense' && x.categoryId === id && x.date.startsWith(pre)).reduce((a, x) => a + x.amountCents, 0); } return Math.round(sum / 3); };
   const topCats = expenseCats.map((c) => ({ c, v: avg3(c.id) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 8);
+  const common = topCats.length ? [] : commonLimitCats(expenseCats);
   const round5 = (c: number) => { const st = c < 5000 ? 100 : 500; return Math.max(st, Math.round(c / st) * st); }; // até 50 € arredonda ao euro, acima disso a 5 €
   const miss = missing([['amount', L('o valor'), (parseMoneyToCents(amt) ?? 0) > 0], ['cat', L('a categoria'), !!cat], ['end', L('a data limite'), !hasEnd || !!endM]]);
   const ymOf = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}`;
@@ -419,6 +424,7 @@ export function SimpleLimits() {
               <div className="tx-rows">
                 <CategoryRow required cats={expenseCats} kind="expense" value={cat} onChange={(v) => { setCat(v); if (v) setLStep('amt'); }} cls={miss.cls('cat')} />
               </div>
+              {common.length > 0 && <><p className="lmw-sugt"><Ic d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8L4 8.8h6.1z" size={13} />{L('Sugestões comuns para começar')}</p><div className="lmw-cats">{common.map(({ c, v }, n) => <button key={c.id} type="button" style={{ '--i': n } as CSSProperties} className={cat === c.id ? 'on' : ''} onClick={() => { if (cat !== c.id || !amt) setAmt((round5(v) / 100).toFixed(2).replace('.', ',')); setCat(c.id); setLStep('amt'); }}><CatIcon cat={c} size={30} /><b>{catLabel(t, c)}</b><small>~{money(v)}{L('/mês')}</small></button>)}</div></>}
               {topCats.length > 0 && <><p className="lmw-sugt"><Ic d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8L4 8.8h6.1z" size={13} />{L('Sugestões, pelo que costumas gastar')}</p><div className="lmw-cats">{topCats.map(({ c, v }, n) => <button key={c.id} type="button" style={{ '--i': n } as CSSProperties} className={cat === c.id ? 'on' : ''} onClick={() => { if (cat !== c.id || !amt) setAmt((round5(v) / 100).toFixed(2).replace('.', ',')); setCat(c.id); setLStep('amt'); }}><CatIcon cat={c} size={30} /><b>{catLabel(t, c)}</b><small>{money(v)}{L('/mês')}</small></button>)}</div></>}
             </>}
             {lStep === 'amt' && (() => { const c = catOf(cat), v = avg3(cat); return <>
@@ -601,10 +607,10 @@ export function SimpleGoals() {
           <div className="gdn-hero"><span className="gdn-trophy" aria-hidden="true">🏆<i /><i /><i /><i /></span><div><b><CountText text={String(pastDone.length)} /></b><small>{pastDone.length === 1 ? L('1 meta concluída em meses anteriores') : fill(L('{n} metas concluídas em meses anteriores'), { n: String(pastDone.length) }).replace(/^\d+\s/, '')}</small></div></div>
           {months.length > 1 && <div className="mv-hero-top gdn-nav">
             <button type="button" className="mv-chev" disabled={i >= months.length - 1} onClick={() => setDoneIdx(i + 1)} aria-label={L('Mês anterior')}><Ic d={ICON.left} size={18} /></button>
-            <span className="mv-month" key={ym}>{label}</span>
+            <span className="mv-month gdn-month" key={ym}>{label}<em>{list.length}</em></span>
             <button type="button" className="mv-chev" disabled={i <= 0} onClick={() => setDoneIdx(i - 1)} aria-label={L('Mês seguinte')}><Ic d={ICON.right} size={18} /></button>
           </div>}
-          {months.length === 1 && <p className="gdn-one">{label}</p>}
+          {months.length === 1 && <div className="gdn-nav one"><span className="mv-month gdn-month">{label}<em>{list.length}</em></span></div>}
           <div className="gl-grid gdn-grid" key={ym}>{list.map((x, k) => <GoalCard key={x.id} g={x} info={info(x)} money={money} i={k} onOpen={() => { setShowDone(false); setCongrats(x.id); }} />)}</div>
         </div></BottomSheet>;
       })()}
@@ -670,8 +676,9 @@ export function SimpleOverview({ yearly = false, embed }: { yearly?: boolean; em
     : new Intl.DateTimeFormat(loadSettings().language, { month: 'long' }).format(new Date(cur.m === 0 ? cur.y - 1 : cur.y, (cur.m + 11) % 12, 1));
   // etiqueta com a % ao lado do valor; ao tocar mostra "Em comparação com outubro"
   const cmp = (id: string, now_: number, before: number, upIsGood: boolean) => {
-    if (before === 0 || m.rows.length === 0) return null; // sem movimentos neste período: não há com que comparar
-    const pctv = Math.round(((now_ - before) / Math.abs(before)) * 100);
+    const dv = m.rows.length === 0 || pm.rows.length === 0 ? null : pctDelta(now_, before);
+    if (dv === null) return null; // falta informação num dos períodos: não há com que comparar
+    const pctv = Math.round(dv * 100);
     if (pctv === 0) return null; // igual: não mostra nada
     const tone = pctv === 0 ? 'same' : (pctv > 0) === upIsGood ? 'good' : 'bad';
     const label = `${L('Em comparação com')} ${prevName}`;
@@ -832,7 +839,21 @@ export function SimpleOverview({ yearly = false, embed }: { yearly?: boolean; em
       </Link>
     );
   })();
-  if (embed) return <div className="mv sh sh-embed">{{ chart: chartEl, totals: totalsEl, lines: linesEl, cal: yearly ? yearCal() : monthCal(), cats: catsEl }[embed.part]}</div>;
+  // widgets do Resumo sem nada para desenhar: a cena animada no lugar das barras ou do calendário em branco
+  const noBars = !!d && bars.every((b) => !b.income && !b.expense);
+  const noCal = !!d && !(yearly ? bars.some((b) => b.expense) : m.rows.some((x) => x.type === 'expense'));
+  const barsEmpty = (
+    <section className="mv-card">
+      <EmptyScene icon={EI.bars} around={[EI.up, EI.down, EI.cal]} color="#7cc4ff" title={L('Ainda sem barras para comparar')} text={L('Rendimentos e despesas de cada mês aparecem lado a lado.')} />
+    </section>
+  );
+  const calEmpty = (
+    <section className="mv-card">
+      <div className="mv-card-head"><h2>{yearly ? t('blk.perMonth') : t('blk.perDay')}</h2></div>
+      <EmptyScene icon={EI.cal} around={[EI.food, EI.bag, EI.sun]} color="#b79cff" title={yearly ? L('Ainda sem gastos neste ano') : L('Ainda sem gastos neste mês')} text={yearly ? L('Os meses com gastos ganham cor aqui.') : L('Os dias com gastos ganham cor aqui.')} />
+    </section>
+  );
+  if (embed) return <div className="mv sh sh-embed">{{ chart: noBars ? barsEmpty : chartEl, totals: totalsEl, lines: linesEl, cal: noCal ? calEmpty : yearly ? yearCal() : monthCal(), cats: catsEl }[embed.part]}</div>;
 
   return (
     <div className="fx-page mv sh">

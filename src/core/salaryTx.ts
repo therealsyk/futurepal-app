@@ -4,6 +4,7 @@
 //
 // Os cálculos que já somam os salários à parte (Painel, saldos das contas, resumo do período…) ignoram estas
 // transações com isSalaryTx, para o salário não contar a dobrar.
+import { allAccounts } from './accounts';
 import type { WalletDB, Transaction, Salary } from '../db/database';
 import { defaultAccountId } from './accounts';
 import { loadSettings } from './settings';
@@ -74,7 +75,7 @@ export async function syncSalaryTransactions(db: WalletDB, currency?: string, de
   currency = currency ?? st.currency;
   description = description ?? SALARY_WORD[st.language] ?? 'Salary';
   await adoptSalaryTransactions(db);
-  const [salaries, cats, accounts] = await Promise.all([db.salaries.toArray(), db.categories.toArray(), db.accounts.toArray()]);
+  const [salaries, cats, accounts] = await Promise.all([db.salaries.toArray(), db.categories.toArray(), allAccounts(db)]);
   const cat = cats.find((c) => c.deletedAt === null && c.nameKey === 'catSalary') ?? cats.find((c) => c.deletedAt === null && c.nameKey === 'catOtherIncome');
   if (!cat) return;
   const accountId = defaultAccountId(accounts.filter((a) => a.deletedAt === null)) ?? undefined;

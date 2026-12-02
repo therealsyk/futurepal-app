@@ -1,3 +1,4 @@
+import { allAccounts as readAccounts } from '../core/accounts';
 import { joinDesc, splitDesc } from '../core/debtPlan';
 import { moneyIn } from '../ui/formFields';
 import { L } from '../i18n/phrases';
@@ -38,7 +39,7 @@ const blankDraft = (): Draft => ({
 async function saveAccountRecurrence(draft: Draft) {
   const acc = draft.id ? await db.accounts.get(draft.id) : null;
   if (!acc) return;
-  const allAccounts = await db.accounts.toArray();
+  const allAccounts = await readAccounts(db);
   const src = suggestedSource(allAccounts, acc.id);
   const amount = parseMoneyToCents(draft.recAmount || '0') ?? 0;
   const day = Math.min(31, Math.max(1, parseInt(draft.recDay || '1', 10) || 1));

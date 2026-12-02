@@ -11,3 +11,14 @@
 .gdn-grid > *:hover { transform: translateY(-3px); box-shadow: 0 14px 34px color-mix(in srgb, #ffd666 22%, transparent); }
 @keyframes gdn-in { from { opacity: 0; transform: translateY(14px) scale(.97); } } @keyframes gdn-card { from { opacity: 0; transform: translateY(16px) scale(.95); } } @keyframes gdn-sheen { 55%, 100% { transform: translateX(130%); } } @keyframes gdn-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-4px) rotate(-4deg); } } @keyframes gdn-spark { 0%, 20% { opacity: 0; transform: scale(.3); } 50% { opacity: 1; transform: scale(1.2); } 100% { opacity: 0; transform: scale(.3) translateY(-8px); } }
 @media (prefers-reduced-motion: reduce) { .gdn-hero, .gdn-hero::after, .gdn-trophy, .gdn-trophy i, .gdn-grid > * { animation: none !important; } }
+
+/* separação entre meses bem destacada; tudo centrado na caixa */
+.gdn-hero:not(#\#) { justify-content: center; text-align: center; }
+.gdn-hero:not(#\#) > div { align-items: center; }
+.gdn-nav:not(#\#) { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 16px; padding: 6px; border-radius: 20px; background: linear-gradient(120deg, color-mix(in srgb, #ffd666 14%, var(--card-2)), var(--card-2)); border: 1px solid color-mix(in srgb, #ffd666 38%, var(--border)); box-shadow: 0 8px 24px color-mix(in srgb, #ffd666 10%, transparent); }
+.gdn-nav.one:not(#\#) { justify-content: center; }
+.gdn-month:not(#\#) { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 18px; font-weight: 900; letter-spacing: -.01em; text-transform: capitalize; color: var(--text); animation: gdn-in .35s ease both; }
+.gdn-month em { display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 99px; font-style: normal; font-size: 13px; font-weight: 900; color: #3a2c00; background: #ffd666; box-shadow: 0 0 16px color-mix(in srgb, #ffd666 40%, transparent); }
+.gdn-nav .mv-chev:not(:disabled):hover { transform: scale(1.1); background: color-mix(in srgb, #ffd666 22%, var(--card)); }
+.gdn-grid:not(#\#) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); justify-content: center; justify-items: stretch; gap: 12px; }
+.gdn-pop:not(#\#) { display: flex; flex-direction: column; align-items: stretch; }

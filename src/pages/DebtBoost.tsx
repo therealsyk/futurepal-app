@@ -312,7 +312,11 @@ export function DebtBoost({ a, left, txs, accounts, transfers, balOf, money, lan
           : base <= 0 ? <p className="dbx-empty">{L('Define quanto abates por mês em "Ver conta" para veres sugestões.')}</p>
           : <>
             <MonthFlow b={b} room={room} base={base} money={money} cats={cats} />
-            {opts.length === 0 && !lumpEffect && <p className="sh-alert">{fill(L('Num mês normal sobram-te cerca de {m}. Por agora não convém abater mais: mantém o valor atual.'), { m: money(b.freeCents) })}</p>}
+            {opts.length === 0 && !lumpEffect && <div className="dbx-hold" role="status">
+              <span className="dbx-hold-ic" aria-hidden="true"><i /><Ic d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4" size={22} /></span>
+              <div className="dbx-hold-tx"><b>{L('Por agora, mantém o valor atual')}</b><small>{L('Pagar mais agora deixava o teu mês apertado.')}</small></div>
+              <div className="dbx-hold-n"><small>{L('Sobra num mês normal')}</small><strong>{money(b.freeCents)}</strong><i aria-hidden="true"><em style={{ width: `${Math.max(4, Math.min(100, (b.freeCents / Math.max(1, b.incomeCents)) * 100))}%` }} /></i></div>
+            </div>}
             {opts.length > 0 && <>
               <div className="dbx-pick">
                 <span className="dbx-pick-ic" aria-hidden="true"><Ic d="M12 19V5M5 12l7-7 7 7" size={16} /></span>
@@ -369,7 +373,7 @@ export function DebtBoost({ a, left, txs, accounts, transfers, balOf, money, lan
             <small>{L('Plano atual')}</small>
             <b>{base > 0 ? money(base) : '—'}<i>/{L('mês')}</i></b>
             <span>{nowEnd ? <>{L('Acabas em')} <strong>{endDate(nowEnd.months, lang)}</strong></> : L('Sem valor por mês definido')}</span>
-            {nowEnd && <span className="dbx-pm2"><span><small>{L('Faltam')}</small><b>{duration(nowEnd.months)}</b></span>{interestNow > 0 && <span className="int"><small>{L('Juros')}</small><b>{money(interestNow)}</b></span>}</span>}
+            {nowEnd && <span className="dbx-pm1">{L('Faltam')} <strong>{duration(nowEnd.months)}</strong>{interestNow > 0 && <> · {L('Juros')} <strong>{money(interestNow)}</strong></>}</span>}
           </div>
           <span className="dbx-vs" aria-hidden="true"><Ic d="M5 12h14M13 6l6 6-6 6" size={16} /></span>
           <div className={'dbx-plan new' + (diff > 0 ? ' better' : diff < 0 ? ' worse' : '')}>

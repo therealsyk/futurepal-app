@@ -1,4 +1,5 @@
 // Planeamento: lê os dados que já existem (nada é copiado nem guardado à parte) e as opções da previsão.
+import { allAccounts } from './accounts';
 import type { WalletDB } from '../db/database';
 import { getSupabase } from '../auth/supabase';
 import { loadSettings } from './settings';
@@ -46,7 +47,7 @@ const live = <T extends { deletedAt: string | null }>(r: T[]) => r.filter((x) =>
 
 export async function loadPlanInput(db: WalletDB, options = loadPlanOptions(), withGroups = true): Promise<PlanInput> {
   const [accounts, txs, transfers, salaries, recurrings, budgets, goals] = await Promise.all([
-    db.accounts.toArray(), db.transactions.toArray(), db.transfers.toArray(), db.salaries.toArray(), db.recurrings.toArray(), db.budgets.toArray(), db.goals.toArray(),
+    allAccounts(db), db.transactions.toArray(), db.transfers.toArray(), db.salaries.toArray(), db.recurrings.toArray(), db.budgets.toArray(), db.goals.toArray(),
   ]);
   return {
     today: todayISO(), currency: loadSettings().currency,

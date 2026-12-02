@@ -9,6 +9,12 @@ export type CmpRef =
   | { kind: 'prevMonth' }               // "no mês anterior"
   | { kind: 'prevYear' };               // "no ano anterior"
 
+/** Variação face ao período anterior (0.15 = +15%). null = não há com que comparar:
+ *  sem valor num dos dois períodos sairia um -100% (ou uma divisão por zero) que não diz nada. */
+export function pctDelta(cur: number, prev: number): number | null {
+  return cur === 0 || prev === 0 ? null : (cur - prev) / Math.abs(prev);
+}
+
 /** "em outubro", "em 2025", "nos 3 meses anteriores"… no idioma escolhido. */
 export function refText(t: TFunction, lang: string, r: CmpRef): string {
   if (r.kind === 'month') return t('cmp.refMonth', { name: r.date.toLocaleDateString(lang, { month: 'long' }) });

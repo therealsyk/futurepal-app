@@ -1,31 +1,35 @@
-// Análise de rendimentos sem dados: convite a importar o extrato do banco, com as vantagens e a garantia de privacidade.
+// Análise de rendimentos sem dados: um gráfico que se desenha, o convite a importar o extrato e a garantia de privacidade.
 import type { CSSProperties } from 'react';
 import { L } from '../i18n/phrases';
 import { Ic } from './fx';
 import { openImport } from './ImportHost';
-import { openTxForm } from './TxForm';
 
 export function ImportNudge() {
-  const perks: Array<[string, string, string]> = [
-    ['M13 2 4 14h7l-1 8 9-12h-7z', L('Poupas tempo'), L('Centenas de movimentos entram de uma vez.')],
-    ['M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z', L('Tudo organizado'), L('As categorias e os repetidos são tratados por ti.')],
-    ['M3 17l6-6 4 4 8-8M14 7h7v7', L('Gráficos logo prontos'), L('Vês a evolução e o planeamento sem esperar semanas.')],
-  ];
+  const bars = [22, 34, 29, 46, 39, 57, 50, 68, 63, 84, 77, 96];
+  const line = 'M26 98C60 95 70 78 112 80S168 90 204 70s52-5 92-18 54 14 96-4 56-31 98-26 44-14 72-16';
   return (
     <div className="in-wrap">
-      <div className="in-art" aria-hidden="true">
-        <span className="in-doc"><Ic d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6" size={26} /></span>
-        <span className="in-flow"><i /><i /><i /></span>
-        <span className="in-dev"><Ic d="M7 3h10a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2" size={26} /><em><Ic d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3" size={11} /></em></span>
+      <div className="inx-art" aria-hidden="true">
+        <svg viewBox="0 0 600 124" preserveAspectRatio="xMidYMid meet">
+          <defs><linearGradient id="inx-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--mv, var(--accent))" stopOpacity=".34" /><stop offset="1" stopColor="var(--mv, var(--accent))" stopOpacity="0" /></linearGradient></defs>
+          {[24, 51, 78, 105].map((y) => <path key={y} className="inx-grid" d={`M14 ${y}H586`} />)}
+          {bars.map((h, i) => <rect key={i} className="inx-bar" x={30 + i * 47} y={116 - h} width="18" height={h} rx="9" style={{ '--i': i } as CSSProperties} />)}
+          <path className="inx-area" d={line + 'V116H26Z'} fill="url(#inx-fill)" />
+          <path className="inx-line" d={line} pathLength={1} />
+          <g className="inx-dot"><circle r="13" /><circle r="5.5" /><animateMotion dur="14s" repeatCount="indefinite" path={line} keyPoints="0;1;0" keyTimes="0;.5;1" calcMode="linear" /></g>
+        </svg>
+        {['a', 'b', 'c'].map((k) => <i key={k} className={'inx-coin ' + k}>€</i>)}
       </div>
-      <h4 className="in-title">{L('Importa o teu extrato e começa já')}</h4>
-      <p className="in-sub">{L('Podes importar um extrato do banco ou um documento (CSV, Excel ou PDF).')}</p>
-      <ul className="in-perks">{perks.map(([d, t, x], i) => <li key={t} style={{ '--i': i } as CSSProperties}><span><Ic d={d} size={16} /></span><div><b>{t}</b><small>{x}</small></div></li>)}</ul>
-      <p className="in-priv"><Ic d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4" size={16} />{L('Tudo o que importares fica só e apenas no teu aparelho. Nada é enviado para fora.')}</p>
-      <div className="en-btns">
-        <button type="button" className="en-btn inc" onClick={openImport}><span><Ic d="M12 4v12M7 11l5 5 5-5M4 20h16" size={16} /></span>{L('Importar extrato')}</button>
-        <button type="button" className="en-btn exp" onClick={() => openTxForm({ type: 'expense' })}><span><Ic d="M12 5v14M5 12h14" size={16} /></span>{L('Prefiro registar à mão')}</button>
+      <div className="inx-copy">
+        <h4 className="in-title">{L('Importa o teu extrato e começa já')}</h4>
+        <p className="inx-formats">{['CSV', 'Excel', 'PDF'].map((f, i) => <span key={f} style={{ '--i': i } as CSSProperties}>{f}</span>)}</p>
       </div>
+      <button type="button" className="inx-go" onClick={openImport}>
+        <span className="inx-go-ic" aria-hidden="true"><Ic d="M12 4v11M7 11l5 5 5-5M5 20h14" size={17} /></span>
+        <span>{L('Importar extrato')}</span>
+        <Ic d="M5 12h14M13 6l6 6-6 6" size={16} />
+      </button>
+      <p className="inx-priv"><Ic d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4" size={13} />{L('Tudo o que importares fica só e apenas no teu aparelho. Nada é enviado para fora.')}</p>
     </div>
   );
 }

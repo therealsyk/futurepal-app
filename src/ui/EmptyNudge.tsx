@@ -1,17 +1,19 @@
-// Estados vazios do Início: em vez de frases soltas, uma animação que mostra o que vai aparecer e convida a registar.
+// Estados vazios do Início e do Calendário: em vez de frases soltas, uma animação que mostra o que vai aparecer.
 import type { CSSProperties } from 'react';
 import { L } from '../i18n/phrases';
 import { Ic } from './fx';
+import { EmptyScene } from './EmptyScene';
+import { EI } from './emptyIcons';
 import { formatMoney } from '../core/money';
 import { loadSettings } from '../core/settings';
 import { openTxForm } from './TxForm';
 
-/** "Últimos movimentos" sem nada: linhas de exemplo que entram e saem, e dois botões para registar. */
+/** "Últimos movimentos" sem nada: movimentos de exemplo (só aparecem linhas inteiras) e os dois botões sempre no fundo. */
 export function LatestEmpty() {
   const s = loadSettings(), m = (c: number) => formatMoney(c, s.currency, s.language);
-  const rows: Array<[string, string, string, boolean]> = [['🍔', L('Almoço'), m(1250), false], ['💼', L('Salário'), m(120000), true], ['☕', L('Café'), m(140), false]];
+  const rows: Array<[string, string, string, boolean]> = [['🍔', L('Almoço'), m(1250), false], ['💼', L('Salário'), m(120000), true], ['☕', L('Café'), m(140), false], ['🛒', L('Supermercado'), m(5380), false], ['🚌', L('Transportes'), m(3500), false], ['🎬', L('Cinema'), m(1200), false]];
   return (
-    <div className="en-wrap">
+    <div className="en-wrap en-latest">
       <div className="en-ghost" aria-hidden="true">{rows.map(([e, n, v, inc], i) => (
         <div key={n} className="en-row" style={{ '--i': i } as CSSProperties}><span className="en-emo">{e}</span><span className="en-name">{n}<i /></span><b className={inc ? 'fx-pos' : 'fx-neg'}>{inc ? '+' : '−'}{v}</b></div>))}
         <span className="en-coin c1">€</span><span className="en-coin c2">€</span><span className="en-coin c3">€</span>
@@ -25,22 +27,22 @@ export function LatestEmpty() {
   );
 }
 
-/** "Despesas" / "Rendimentos" sem dados: um círculo que se desenha por categorias e um botão. */
+/** "Despesas" / "Rendimentos" por categoria sem dados (sem botão: registar fica nos Últimos movimentos). */
 export function ChartEmpty({ kind }: { kind: 'expense' | 'income' }) {
-  const exp = kind === 'expense', arcs = [38, 27, 20, 15], cols = exp ? ['#7cc4ff', '#ffd666', '#ff8fb1', '#b69cff'] : ['#5ee0a0', '#7cc4ff', '#ffd666', '#b69cff'];
-  const R = 38, C = 2 * Math.PI * R;
-  let off = 0;
+  const exp = kind === 'expense';
   return (
-    <div className="en-wrap en-chart">
-      <div className="en-donut" aria-hidden="true">
-        <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r={R} className="en-track" />
-          {arcs.map((a, i) => { const len = (a / 100) * C - 4, o = off; off += (a / 100) * C; return <circle key={i} cx="50" cy="50" r={R} className="en-arc" stroke={cols[i]} strokeDasharray={`${len} ${C}`} strokeDashoffset={-o} style={{ '--i': i } as CSSProperties} />; })}
-        </svg>
-        <span className="en-plus"><Ic d="M12 5v14M5 12h14" size={26} /></span>
-      </div>
-      <div className="en-leg" aria-hidden="true">{cols.map((c, i) => <span key={c} style={{ '--i': i, '--c': c } as CSSProperties}><i /><u /></span>)}</div>
-      <button type="button" className={'en-btn ' + (exp ? 'exp' : 'inc')} onClick={() => openTxForm({ type: kind })}><span><Ic d={exp ? 'M12 5v14M5 12l7 7 7-7' : 'M12 19V5M5 12l7-7 7 7'} size={16} /></span>{exp ? L('Registar a primeira despesa') : L('Registar o primeiro rendimento')}</button>
+    <div className="en-wrap">
+      <EmptyScene icon={EI.pie} around={exp ? [EI.food, EI.car, EI.home] : [EI.briefcase, EI.gift, EI.coins]} color={exp ? 'var(--red, #ff6b6b)' : 'var(--pos, #5ee0a0)'}
+        title={exp ? L('Para onde vai o dinheiro?') : L('De onde vem o dinheiro?')} text={exp ? L('As despesas aparecem aqui divididas por categoria.') : L('Os rendimentos aparecem aqui divididos por categoria.')} />
     </div>
   );
 }
 
+/** Calendário sem gastos: no lugar das caixas de totais. */
+export function CalEmpty({ year }: { year?: boolean }) {
+  return (
+    <div className="ce-wrap">
+      <EmptyScene icon={EI.cal} around={[EI.cart, EI.cup, EI.sun]} title={year ? L('Ainda sem gastos neste ano') : L('Ainda sem gastos neste mês')} text={L('Cada despesa acende o dia em que aconteceu.')} action={{ label: L('Registar despesa'), onClick: () => openTxForm({ type: 'expense' }) }} />
+    </div>
+  );
+}

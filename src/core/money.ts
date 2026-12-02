@@ -18,7 +18,7 @@ export function formatMoney(cents: number, currency: string, locale: string): st
     currency,
     minimumFractionDigits: noFraction ? 0 : 2,
     maximumFractionDigits: noFraction ? 0 : 2,
-  }).format(cents / 100);
+  }).format((cents + 0) / 100); // +0 transforma -0 em 0: nunca aparece "-0,00 €"
 }
 
 // Parses user input like "12,50" or "1 234.56" to integer cents WITHOUT float.

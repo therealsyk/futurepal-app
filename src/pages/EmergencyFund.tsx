@@ -1,3 +1,4 @@
+import { allAccounts } from '../core/accounts';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { isEmergencyAcc } from '../core/accKind';
 import { db } from '../db/app-db';
@@ -32,7 +33,7 @@ export function EmergencyFund({ onDone, embed }: { onDone?: () => void; embed?: 
   const [done, setDone] = useState<{ accId: string; perMonth: number } | null>(null);
   const [d, setD] = useState<Data | null>(null), [months, setMonths] = useState(3), [inMonths, setIn] = useState(12), [pick, setPick] = useState<string[] | null>(null), [made, setMade] = useState(false), [busy, setBusy] = useState(false);
   const mobile = useIsMobile(), [essOpen, setEssOpen] = useState(!mobile);
-  useEffect(() => { Promise.all([db.accounts.toArray(), db.transactions.toArray(), db.transfers.toArray(), db.categories.toArray(), db.recurrings.toArray()]).then(([accs, txs, trs, cats, recs]) => setD({ accs: accs.filter((a) => a.deletedAt === null), txs: txs.filter((t) => t.deletedAt === null), trs: trs.filter((t) => t.deletedAt === null), cats, recs })).catch(() => {}); }, []);
+  useEffect(() => { Promise.all([allAccounts(db), db.transactions.toArray(), db.transfers.toArray(), db.categories.toArray(), db.recurrings.toArray()]).then(([accs, txs, trs, cats, recs]) => setD({ accs: accs.filter((a) => a.deletedAt === null), txs: txs.filter((t) => t.deletedAt === null), trs: trs.filter((t) => t.deletedAt === null), cats, recs })).catch(() => {}); }, []);
   if (done) return <EfExplain accId={done.accId} perMonth={done.perMonth} onDone={() => onDone?.()} />;
   if (!d) return <section className="pef-card pef-ef skel" />;
   const st = loadSettings(), money = (c: number) => formatMoney(c, st.currency, st.language);
@@ -123,7 +124,7 @@ export function EmergencyFund({ onDone, embed }: { onDone?: () => void; embed?: 
 /** Quanto tempo o dinheiro de lado cobre as despesas essenciais (usado nas Metas, na Poupança e no aviso do sino). */
 export interface EfGroup { emoji: string; label: string; cents: number }
 export function emergencyInfo(): Promise<{ covered: number; essential: number; hasGoal: boolean; have: number; groups: EfGroup[] }> {
-  return Promise.all([db.accounts.toArray(), db.transactions.toArray(), db.transfers.toArray(), db.categories.toArray()]).then(([accs0, txs0, trs0, cats]) => {
+  return Promise.all([allAccounts(db), db.transactions.toArray(), db.transfers.toArray(), db.categories.toArray()]).then(([accs0, txs0, trs0, cats]) => {
       const accs = accs0.filter((a) => a.deletedAt === null), txs = txs0.filter((t) => t.deletedAt === null), trs = trs0.filter((t) => t.deletedAt === null);
       const now = new Date(), keys = [1, 2, 3].map((k) => ym(new Date(now.getFullYear(), now.getMonth() - k, 1)));
       const ck = new Map(cats.map((c) => [c.id, c.nameKey ?? ''])), all = GROUPS.flatMap((g) => g.keys);

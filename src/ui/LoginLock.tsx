@@ -65,21 +65,22 @@ export function LoginGate({ children, back = true, ...t }: LockText & { children
   );
 }
 
-/** Caixa (ex.: widget do início) que precisa de conta: o conteúdo fica por trás, desfocado, com um cadeado e "Entrar" num toque. */
-export function LockedBox({ children, text, icon }: { children: ReactNode; text: string; icon?: string }) {
-  const need = useNeedsLogin();
-  if (!need) return <>{children}</>;
+const PERSON = 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0';
+
+/** Widget "Grupos" do início no telemóvel, sem sessão: três pessoas a juntar moedas na mesma conta. Tocar em qualquer sítio abre o login. */
+export function GroupsLoginWidget() {
   return (
-    <div className="llk-box">
-      <div className="llk-behind sm" aria-hidden="true" inert>{children}</div>
-      <div className="llk-boxfront">
-        <span className="llk-boxlock"><span className="llk-ring" /><Ic d={LOCK} size={18} />{icon && <em><Ic d={icon} size={10} /></em>}</span>
-        <p>{text}</p>
-        <div className="llk-boxacts">
-          <button type="button" className="llk-go sm" onClick={() => openLogin('signin')}><Ic d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" size={15} />{L('Entrar')}</button>
-          <button type="button" className="llk-new sm" onClick={() => openLogin('signup')}>{L('Criar conta grátis')}</button>
-        </div>
+    <div className="lgw" onClick={() => openLogin('signin')}>
+      <div className="lgw-art" aria-hidden="true">
+        <svg viewBox="0 0 240 104" preserveAspectRatio="none"><path d="M44 30Q84 30 120 56M196 30Q156 30 120 56M120 94V66" /></svg>
+        <span className="lgw-pot"><Ic d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" size={22} /></span>
+        {['a', 'b', 'c'].map((k) => <span key={k} className={'lgw-who ' + k}><Ic d={PERSON} size={17} /></span>)}
+        {['a', 'b', 'c'].map((k) => <i key={k} className={'lgw-coin ' + k}>€</i>)}
       </div>
+      <h3>{L('Dividam as despesas juntos')}</h3>
+      <p>{L('Entra para criares grupos e veres quem pagou o quê.')}</p>
+      <button type="button" className="lgw-go"><Ic d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" size={17} />{L('Iniciar sessão')}</button>
+      <button type="button" className="lgw-new" onClick={(e) => { e.stopPropagation(); openLogin('signup'); }}>{L('Criar conta grátis')}</button>
     </div>
   );
 }

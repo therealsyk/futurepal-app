@@ -1,0 +1,65 @@
+/* Painel "Adicionar widget" do dashboard do PC */
+.pco-addw .wm:not(#\#) { position: absolute; top: calc(100% + 10px); right: 0; z-index: 60; width: min(600px, calc(100vw - 48px)); max-height: min(72vh, 620px); display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--border); border-radius: 20px; box-shadow: 0 24px 60px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.03) inset; overflow: hidden; transform-origin: top right; animation: wm-in .26s cubic-bezier(.2,.9,.3,1.1) both; }
+.wm .wm-top { display: flex; align-items: center; gap: 12px; padding: 14px 16px 10px; }
+.wm .wm-title { display: flex; flex-direction: column; min-width: 0; margin-right: auto; }
+.wm .wm-title b { font-size: 16px; color: var(--text); }
+.wm .wm-title small { color: var(--muted); font-size: 12px; }
+.wm .wm-search { display: flex; align-items: center; gap: 7px; padding: 0 11px; height: 34px; border-radius: 11px; background: var(--card-2); border: 1px solid var(--border); color: var(--muted); transition: border-color .2s, box-shadow .2s; }
+.wm .wm-search:focus-within { border-color: var(--mv, var(--accent)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mv, var(--accent)) 25%, transparent); }
+.wm .wm-search input { all: unset; width: 150px; color: var(--text); font-size: 13.5px; }
+.wm .wm-search input::placeholder { color: var(--muted); }
+.wm .wm-x { all: unset; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: var(--muted); cursor: pointer; transition: background .15s, color .15s, transform .2s; }
+.wm .wm-x:hover { background: var(--card-2); color: var(--text); transform: rotate(90deg); }
+.wm .wm-tabs { position: relative; display: flex; gap: 2px; padding: 0 12px 10px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
+.wm .wm-tabs::-webkit-scrollbar { display: none; }
+.wm .wm-bar { position: absolute; left: 12px; top: 0; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--mv, var(--accent)) 20%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--mv, var(--accent)) 55%, transparent) inset; transition: transform .32s cubic-bezier(.3,1.2,.4,1), width .32s cubic-bezier(.3,1.2,.4,1); pointer-events: none; }
+.wm .wm-tabs button { all: unset; position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 8px; border-radius: 10px; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--muted); cursor: pointer; transition: color .2s; }
+.wm .wm-tabs button:hover, .wm .wm-tabs button.on { color: var(--text); }
+.wm .wm-tabs button:focus-visible, .wm .wm-x:focus-visible, .wm .wm-card:focus-visible { outline: 2px solid var(--mv, var(--accent)); outline-offset: 2px; }
+.wm .wm-tabs em { font-style: normal; font-size: 11px; min-width: 18px; padding: 1px 5px; border-radius: 99px; text-align: center; background: var(--card-2); color: var(--muted); }
+.wm .wm-body { overflow-y: auto; padding: 8px 16px 16px; }
+.wm .wm-sec h4 { display: flex; align-items: center; gap: 7px; margin: 14px 0 8px; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.wm .wm-sec h4 svg { color: var(--mv, var(--accent)); }
+.wm .wm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.wm .wm-empty { text-align: center; color: var(--muted); padding: 28px 0; }
+.wm .wm-card { all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 11px; padding: 12px 44px 12px 12px; border-radius: 16px; background: var(--card-2); border: 1px solid var(--border); cursor: pointer; min-width: 0; animation: wm-card .38s cubic-bezier(.2,.9,.3,1.1) both; animation-delay: calc(var(--i, 0) * 28ms); transition: transform .2s cubic-bezier(.3,1.4,.5,1), border-color .2s, box-shadow .2s, background .2s; }
+.wm .wm-card:hover:not(:disabled) { transform: translateY(-3px); border-color: var(--mv, var(--accent)); box-shadow: 0 10px 24px rgba(0,0,0,.35); }
+.wm .wm-card:active:not(:disabled) { transform: scale(.96); }
+.wm .wm-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: var(--mv, var(--accent)); background: color-mix(in srgb, var(--mv, var(--accent)) 16%, transparent); transition: transform .25s; }
+.wm .wm-card:hover:not(:disabled) .wm-ic { transform: scale(1.1) rotate(-6deg); }
+.wm .wm-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wm .wm-tx b { font-size: 13.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wm .wm-tx small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wm .wm-plus { position: absolute; right: 11px; top: 50%; margin-top: -14px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; background: var(--mv, var(--accent)); transition: transform .25s cubic-bezier(.3,1.5,.5,1); }
+.wm .wm-card:hover:not(:disabled) .wm-plus { transform: rotate(90deg) scale(1.1); }
+.wm .wm-card.added { cursor: default; opacity: .6; background: transparent; border-style: dashed; }
+.wm .wm-card.added .wm-plus { background: var(--pos, #2fb67c); }
+.wm .wm-tx small.wm-in { font-weight: 700; color: var(--pos, #2fb67c); }
+.wm .wm-card.pop { animation: wm-pop .6s cubic-bezier(.3,1.5,.5,1); opacity: 1; }
+.wm .wm-card.pop::after { content: ''; position: absolute; inset: -1px; border-radius: 16px; border: 2px solid var(--pos, #2fb67c); animation: wm-ring .8s ease-out both; pointer-events: none; }
+.wm .wm-card.pop .wm-plus { animation: wm-check .6s cubic-bezier(.3,1.6,.5,1); }
+@keyframes wm-in { from { opacity: 0; transform: translateY(-8px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes wm-card { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes wm-pop { 0% { transform: scale(1); } 30% { transform: scale(.94); } 60% { transform: scale(1.05) translateY(-4px); } 100% { transform: scale(1); } }
+@keyframes wm-ring { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.12); } }
+@keyframes wm-check { 0% { transform: scale(.3) rotate(-90deg); } 100% { transform: scale(1) rotate(0); } }
+@media (max-width: 1100px) { .pco-addw .wm:not(#\#) { width: min(560px, calc(100vw - 40px)); } .wm .wm-search input { width: 110px; } }
+@media (max-width: 640px) { .wm .wm-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) {
+  .wm, .wm *, .wm *::after { animation: none !important; transition: none !important; }
+}
+
+/* separadores: cabem no painel (contadores só no ativo) e, se faltar espaço, desvanecem à direita */
+.wm .wm-tabs:not(#\#) { -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent); mask-image: linear-gradient(90deg, #000 92%, transparent); }
+.wm .wm-tabs button:not(#\#) { padding: 0 7px; gap: 4px; font-size: 12px; }
+.wm .wm-tabs button:not(.on):not(#\#) em { display: none; }
+.wm .wm-bar:not(#\#) { left: 0; }
+/* separadores em duas linhas se for preciso (nada cortado); cartões todos com a mesma altura e alinhados */
+.wm .wm-tabs:not(#\#):not(#\#) { flex-wrap: wrap; gap: 4px; overflow: visible; -webkit-mask-image: none; mask-image: none; padding-bottom: 12px; }
+.wm .wm-bar:not(#\#) { top: 0; }
+.wm .wm-grid:not(#\#) { align-items: stretch; grid-auto-rows: minmax(64px, auto); }
+.wm .wm-card:not(#\#) { height: 100%; min-height: 64px; }
+/* painel mais largo: todos os separadores lado a lado, nenhum em baixo */
+.pco-addw .wm:not(#\#):not(#\#) { width: min(730px, calc(100vw - 150px)); }
+.wm .wm-tabs:not(#\#):not(#\#):not(#\#) { flex-wrap: nowrap; gap: 3px; overflow: visible; }
+.wm .wm-tabs button:not(#\#):not(#\#) { flex: 0 0 auto; }

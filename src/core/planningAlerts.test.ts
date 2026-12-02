@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Account, Budget, Recurring, Transaction } from '../db/database';
 import { DEFAULT_PLAN_OPTIONS, type PlanInput } from './planning';
-import { buildAlerts, DEFAULT_ALERT_PREFS, visibleNote } from './planningAlerts';
+import { alertParts, buildAlerts, DEFAULT_ALERT_PREFS, partsText, visibleNote, type AlertFmt, type PlanAlert } from './planningAlerts';
 
 const S = { createdAt: '', updatedAt: '', deletedAt: null };
 const main: Account = { id: 'main', name: 'main', description: '', type: 'spending', currency: 'EUR', initialBalanceCents: 20000, includeInNetWorth: true, isDefault: true, showOnHome: true, order: 0, ...S };
@@ -60,5 +60,27 @@ describe('alertas do planeamento', () => {
     expect(visibleNote('b', st, '2026-11-10')).toBe(false);
     expect(visibleNote('c', st, '2026-11-10')).toBe(false);
     expect(visibleNote('c', st, '2026-11-11')).toBe(true);
+  });
+});
+
+describe('texto curto dos avisos (título + detalhe + destaque)', () => {
+  const f: AlertFmt = { money: (c) => (c / 100).toFixed(2).replace('.', ',') + ' €', day: (d) => d ?? '', month: () => 'dezembro' };
+  const A = (id: string, priority: 1 | 2 | 3, p: PlanAlert['p']): PlanAlert => ({ id, kind: 'payment', priority, date: '2026-11-25', to: '/', p });
+  it('pagamento recorrente: nome, quando e valor em destaque', () => {
+    const x = alertParts(A('pay:x', 2, { cents: 4500, name: 'Netflix', days: 1, rec: 1, ratio: 15000 }), f);
+    expect(x).toMatchObject({ title: 'Netflix', detail: 'Amanhã · recorrente', chip: '−45,00 €', tone: 'amber' });
+    expect(x.more?.[0]).toContain('150,00'); // a poupança só aparece ao expandir
+  });
+  it('limites: ultrapassado é urgente e destaca a percentagem', () => {
+    const x = alertParts(A('budget:c:2026-11:100', 1, { name: 'Mercearia', tier: 100, ratio: 1.12 }), f);
+    expect(x).toMatchObject({ title: 'Limite de Mercearia ultrapassado', chip: '112%', tone: 'red' });
+  });
+  it('meta concluída: tom positivo sem destaque', () => {
+    expect(alertParts(A('goalDone:g', 3, { name: 'Férias' }), f)).toMatchObject({ title: 'Meta concluída 🎉', detail: 'Férias', tone: 'pos' });
+  });
+  it('títulos curtos (até 6 palavras, sem o nome) e detalhes até 12', () => {
+    const all: PlanAlert[] = [A('low:1', 1, { cents: -500, date: '2026-12-01' }), A('pay:1', 2, { cents: 100, days: 0 }), A('trRem:1', 2, { cents: 100, name: 'Poupança', from: 'Conta', days: 2 }), A('annual:1', 2, { cents: 100, days: 40 }), A('budgetFc:1', 3, { name: 'X', ratio: 1.2 }), A('goalDue:1', 2, { name: 'X', days: 5, cents: 100 }), A('debtEnd:1', 3, { name: 'X', cents: 100 }), A('plan:1', 2, { date: '2026-12-01' }), A('grpOwe:1', 3, { cents: 100 })];
+    for (const a of all) { const x = alertParts(a, f); expect(x.title.split(/\s+/).length, x.title).toBeLessThanOrEqual(6); expect((x.detail ?? '').split(/\s+/).length, x.detail).toBeLessThanOrEqual(12); expect(partsText(x)).toContain(x.title); }
+    expect(alertParts(all[0], f)).toMatchObject({ title: 'Saldo pode ficar negativo', chip: '-5,00 €' });
   });
 });

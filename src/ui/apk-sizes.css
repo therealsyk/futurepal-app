@@ -22,7 +22,7 @@
 
 @media (max-width: 768px) {
   /* texto >= 12px nos informativos que ficavam em 10.5 a 11.5 */
-  html:not(.pcm) .sal-page .fx-salary-cell > span:not(#\#), .sal-hstats em:not(#\#), .sal-hhead .fx-chip:not(#\#), .sal-hhead .fx-chip small:not(#\#), .sal-xtot small:not(#\#), .sal-xmonth em:not(#\#), .crl-rule small:not(#\#), .crl-rules-sugg small:not(#\#), .fx-switch-name:not(#\#), .fit1:not(#\#), .fit1-wrap small:not(#\#) { font-size: 12px !important; }
+  html:not(.pcm) .sal-page .fx-salary-cell > span:not(#\#), .sal-hstats em:not(#\#), .sal-hhead .fx-chip:not(#\#), .sal-hhead .fx-chip small:not(#\#), .sal-xtot small:not(#\#), .sal-xmonth em:not(#\#), .crl-rule small:not(#\#), .crl-rules-sugg small:not(#\#), .fx-switch-name:not(#\#), .fit1-wrap small:not(#\#) { font-size: 12px !important; }
   .fx-grid2.wide .pco-metric .pco-delta:not(#\#), .fx-grid2.wide .pco-metric .pco-corner:not(#\#) { font-size: 12px !important; }
   /* alvos tocáveis: campos das linhas, salários e interruptores */
   .tx-rows .tx-val.fx-selectbtn:not(#\#), .tx-rows .fx-selectbtn:not(#\#), .tx-rows .fx-input.tx-val:not(#\#) { min-height: 36px; }

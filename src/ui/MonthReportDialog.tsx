@@ -10,6 +10,7 @@ import { buildMonthReport, type Achievement, type ActionRec, type Advice, type A
 import { loadPlanInput } from '../core/planningData';
 import type { PlanInput } from '../core/planning';
 import { formatMoney } from '../core/money';
+import { pctDelta } from '../core/compare';
 import { loadSettings } from '../core/settings';
 import { L } from '../i18n/phrases';
 import { CatIcon, catLabel, Ic } from './fx';
@@ -341,7 +342,7 @@ function Spark({ vals, go, tone }: { vals: number[]; go: boolean; tone: string }
 
 // ───────────────────────── ecrã inicial: o resumo do mês
 function Home({ r, tx, money, go, catName, catOf, keyName, setView }: ViewProps) {
-  const c = r.core, pv = r.prev, prevName = pv ? keyName(pv.key) : '', pct = (a: number, b: number) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
+  const c = r.core, pv = r.prev, prevName = pv ? keyName(pv.key) : '', pct = (a: number, b: number) => { const d = pctDelta(a, b); return d === null ? null : Math.round(d * 100); };
   const pl = r.plans, comp = pl.total ? pl.met / pl.total : null, up = r.net >= 0;
   const incPct = pv ? pct(c.income, pv.income) : null, spPct = pv ? pct(c.spent, pv.spent) : null;
   const top = r.catRank[0], sv = r.topSaved, rate = c.rate ?? 0, prevRate = pv?.rate ?? r.avg3?.rate ?? null;

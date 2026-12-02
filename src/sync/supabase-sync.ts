@@ -115,7 +115,8 @@ export async function syncNow(client: SupabaseClient, db: WalletDB, userId: stri
     pulled += fromRemote.length;
 
     // 3) Enviar o que o servidor não tem ou tem mais antigo
-    const dirty = merged.filter((r) => { const rr = remoteById.get(r.id); return !rr || r.updatedAt > rr.updatedAt; });
+    // contas de um tipo que o servidor não aceita (de outra compilação) não sobem: uma linha recusada travava a sincronização
+    const dirty = merged.filter((r) => { const rr = remoteById.get(r.id); return (!rr || r.updatedAt > rr.updatedAt) && (table !== 'accounts' || ['spending', 'savings', 'debt'].includes((r as { type?: string }).type ?? 'spending')); });
     for (let i = 0; i < dirty.length; i += CHUNK) {
       const rows = dirty.slice(i, i + CHUNK).map((r) => toRemote(table, r, userId));
       // ids fixos ('acc-default', 'cat-…') repetem-se entre utilizadores: a chave é (user_id, id) — ver supabase/per_user_ids.sql
@@ -134,4 +135,16 @@ export async function syncNow(client: SupabaseClient, db: WalletDB, userId: stri
   }
 
   return { pushed, pulled, lastSync: now };
+}
+
+/** Quantos registos (sem contar a conta de gastos de origem) a conta já tem na nuvem: serve para avisar antes de juntar os dados feitos sem conta. */
+export async function remoteDataCount(client: SupabaseClient, userId: string): Promise<number> {
+  const tables = ['transactions', 'transfers', 'salaries', 'budgets', 'goals', 'recurrings', 'groups', 'accounts'] as const;
+  let n = 0;
+  for (const t of tables) {
+    const r = await client.from(t).select('id', { count: 'exact', head: true }).eq('user_id', userId).is('deleted_at', null);
+    if (r.error) continue;
+    n += t === 'accounts' ? Math.max(0, (r.count ?? 0) - 1) : r.count ?? 0; // a conta principal nasce sozinha
+  }
+  return n;
 }

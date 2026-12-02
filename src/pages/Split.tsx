@@ -1,5 +1,6 @@
 // Grupo dividido: todas as transações do grupo são divididas por todos. Uma só lista, com as fotos de quem já pagou
 // e, ao tocar, quanto deve cada um. Os dados vêm do Supabase (supabase/split.sql).
+import { allAccounts } from '../core/accounts';
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -151,7 +152,7 @@ export function SplitGroup({ splitId, groupId, createdAt, color, pic, local, cat
   useEffect(() => {
     (async () => {
       const live = <T extends { deletedAt: string | null }>(r: T[]) => r.filter((x) => x.deletedAt === null);
-      const all = live(await db.accounts.toArray()), txs = live(await db.transactions.toArray()), trs = live(await db.transfers.toArray()), n = new Date();
+      const all = live(await allAccounts(db)), txs = live(await db.transactions.toArray()), trs = live(await db.transfers.toArray()), n = new Date();
       const sal = live(await db.salaries.toArray()).filter((x) => x.year * 100 + x.month <= n.getFullYear() * 100 + n.getMonth() + 1).reduce((a, x) => a + x.amountCents, 0);
       setAccs(all.filter((a) => a.type !== 'debt'));
       setBals(Object.fromEntries(all.map((a) => [a.id, accountBalanceCents(a, txs, all, sal, trs)])));

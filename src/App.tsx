@@ -57,6 +57,7 @@ import { getSupabase } from './auth/supabase';
 import { applyServerPlan, setPlanOwner } from './core/plan';
 import { applyPendingAvatar } from './core/avatar';
 import { syncAll, startAutoSync, SYNC_DONE_EVENT, type SyncDone } from './sync/syncHub';
+import { remoteDataCount } from './sync/supabase-sync';
 import { mirrorSettings } from './core/settingsSync';
 import { SETTINGS_EVENT } from './core/settings';
 import { syncSalaryTransactions } from './core/salaryTx';
@@ -86,6 +87,8 @@ export default function App() {
   const [mergeCount, setMergeCount] = useState(0); // dados feitos sem conta, à espera da decisão da pessoa
   const [merging, setMerging] = useState(false);
   const [mergeSure, setMergeSure] = useState(false); // segundo passo: confirmar que quer levar os dados
+  const [mergeRemote, setMergeRemote] = useState(0); // registos que a conta onde entrou já tem (0 = conta vazia)
+  const [mergeMail, setMergeMail] = useState(''); // só para a pré-visualização de teste
   const userId = auth.user?.id ?? null;
 
   const syncNowSilently = (uid: string) => {
@@ -129,11 +132,23 @@ export default function App() {
       setDbName(r.name);
       if (!userId) { setMergeCount(0); return; }
       const pending = r.firstTime ? await guestDataCount() : 0;
-      if (pending > 0) setMergeCount(pending); // pergunta antes de sincronizar
+      if (pending > 0) {
+        const sb2 = getSupabase();
+        const remote = sb2 ? await remoteDataCount(sb2, userId).catch(() => 0) : 0; // a conta já tem dados? então avisa e pergunta se junta
+        if (!alive) return;
+        setMergeRemote(remote); setMergeCount(pending); // pergunta antes de sincronizar
+      }
       else syncNowSilently(userId);
     })().catch(() => setDbName(currentDbName()));
     return () => { alive = false; };
   }, [auth.ready, userId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Pré-visualização (Admin > Janelas): wallet:test-merge com {n, remote, email}
+  useEffect(() => {
+    const on = (e: Event) => { const d = (e as CustomEvent<{ n?: number; remote?: number; email?: string }>).detail ?? {}; setMergeRemote(d.remote ?? 0); setMergeMail(d.email ?? 'ana@exemplo.pt'); setMergeSure(false); setMergeCount(d.n ?? 12); };
+    window.addEventListener('wallet:test-merge', on);
+    return () => window.removeEventListener('wallet:test-merge', on);
+  }, []);
 
   // Sincronização automática (de minuto a minuto, ao voltar à app e quando outro aparelho avisa).
   useEffect(() => {
@@ -164,6 +179,7 @@ export default function App() {
   }, []);
 
   async function decideMerge(bring: boolean) {
+    if (mergeMail) { setMergeCount(0); setMergeSure(false); setMergeMail(''); return; } // pré-visualização: não mexe em dados
     setMerging(true);
     try {
       if (bring) await moveGuestDataIntoCurrent();
@@ -307,17 +323,21 @@ export default function App() {
                 <button type="button" className="md-yes" disabled={merging} onClick={() => decideMerge(true)} data-testid="merge-confirm">{merging ? <span className="md-spin" /> : <Ic d="M20 6 9 17l-5-5" size={17} />}{L('Sim, levar os dados')}</button>
               </div>
             </div> : <>
-            <h2 id="md-title">{t('accountData.title')}</h2>
-            <p className="md-text">{L('Encontrámos {n} registos feitos sem conta neste aparelho.').replace('{n}', String(mergeCount))}<br /><b>{auth.user?.email ?? ''}</b></p>
+            <h2 id="md-title">{mergeRemote > 0 ? L('Esta conta já tem dados') : L('Queres manter e sincronizar os teus dados?')}</h2>
+            {mergeRemote > 0 && <div className="md-acct" role="status">
+              <span className="md-acct-ic" aria-hidden="true"><Ic d="M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M17 11l2 2 4-4" size={18} /></span>
+              <span><small>{L('A conta com que entraste')}</small><b>{auth.user?.email ?? mergeMail}</b><em>{L('já tem {n} registos guardados.').replace('{n}', String(mergeRemote))}</em></span>
+            </div>}
+            <p className="md-text">{mergeRemote > 0 ? L('Neste aparelho tens {n} registos feitos sem conta. Queres juntá-los aos da conta?').replace('{n}', String(mergeCount)) : <>{L('Encontrámos {n} registos feitos sem conta neste aparelho.').replace('{n}', String(mergeCount))}<br /><b>{auth.user?.email ?? mergeMail}</b></>}</p>
             <div className="md-opts">
               <button type="button" className="md-opt main" disabled={merging} onClick={() => setMergeSure(true)} data-testid="merge-yes" style={{ '--i': 0 } as CSSProperties}>
                 <span className="md-ic"><Ic d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" size={20} /></span>
-                <span className="md-txt"><b>{t('accountData.bring')}</b><small>{L('Ficam na tua conta e sincronizam em todos os aparelhos.')}</small></span>
+                <span className="md-txt"><b>{mergeRemote > 0 ? L('Juntar com os dados da conta') : L('Manter e sincronizar')}</b><small>{mergeRemote > 0 ? L('Ficam todos juntos e sincronizam em todos os aparelhos.') : L('Ficam na tua conta e sincronizam em todos os aparelhos.')}</small></span>
                 <span className="md-go"><Ic d="M5 12h14M13 6l6 6-6 6" size={18} /></span>
               </button>
               <button type="button" className="md-opt" disabled={merging} onClick={() => decideMerge(false)} data-testid="merge-no" style={{ '--i': 1 } as CSSProperties}>
                 <span className="md-ic"><Ic d="M7 3h10v18H7zM11 18h2" size={20} /></span>
-                <span className="md-txt"><b>{t('accountData.keepApart')}</b><small>{L('Ficam só neste aparelho, para quando usares a app sem conta.')}</small></span>
+                <span className="md-txt"><b>{mergeRemote > 0 ? L('Não juntar') : L('Começar sem dados')}</b><small>{mergeRemote > 0 ? L('Ficam só neste aparelho. A conta mantém os dados que já tem.') : L('A conta começa vazia. Os dados ficam só neste aparelho, para quando usares a app sem conta.')}</small></span>
                 <span className="md-go"><Ic d="M5 12h14M13 6l6 6-6 6" size={18} /></span>
               </button>
             </div>

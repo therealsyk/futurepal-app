@@ -1,0 +1,108 @@
+/* ajustes APK (c) */
+
+/* ── Contas com a cor do tipo (widget de contas, "As tuas contas" e "Total nas contas"): APK e PC ──
+   As mesmas cores da página Contas: gastos, poupança, fundo de emergência e dívida. */
+.sh-accrow.acx.t-spending, .pco-acc.acx.t-spending, .wr:has(> .wr-pic > .acx.t-spending) { --kc: var(--mv, var(--accent)); }
+.sh-accrow.acx.t-savings, .pco-acc.acx.t-savings, .wr:has(> .wr-pic > .acx.t-savings) { --kc: var(--teal); }
+.sh-accrow.acx.t-emergency, .pco-acc.acx.t-emergency, .wr:has(> .wr-pic > .acx.t-emergency) { --kc: #f5a524; }
+.sh-accrow.acx.t-debt, .pco-acc.acx.t-debt, .wr:has(> .wr-pic > .acx.t-debt) { --kc: var(--amber); }
+
+.sh-accrow.acx:not(#\#):not(#\#), .pco-acc.acx:not(#\#):not(#\#), .wr:has(> .wr-pic > .acx):not(#\#) {
+  position: relative; overflow: hidden; isolation: isolate; color: var(--text); text-decoration: none;
+  border: 1px solid color-mix(in srgb, var(--kc) 26%, var(--border)) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--kc) 13%, var(--card-2)), var(--card-2) 68%) !important;
+  transition: transform .2s cubic-bezier(.3,1.5,.5,1), border-color .25s, box-shadow .25s; }
+/* brilho suave que respira no canto */
+.sh-accrow.acx::before, .pco-acc.acx::before, .wr:has(> .wr-pic > .acx)::before {
+  content: ''; position: absolute; z-index: -1; right: -34px; top: -42px; width: 110px; height: 110px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--kc) 30%, transparent), transparent 68%);
+  animation: acx-breathe 5s ease-in-out infinite; animation-delay: calc(var(--i, 0) * .45s); }
+/* passagem de luz uma vez à entrada e ao tocar */
+.sh-accrow.acx::after, .pco-acc.acx::after, .wr:has(> .wr-pic > .acx)::after {
+  content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none; transform: translateX(-110%);
+  background: linear-gradient(105deg, transparent 32%, color-mix(in srgb, var(--kc) 24%, transparent) 50%, transparent 68%);
+  animation: acx-sweep .9s ease-out calc(.25s + var(--i, 0) * .09s); }
+.sh-accrow.acx:hover, .pco-acc.acx:hover, .wr:has(> .wr-pic > .acx):hover {
+  border-color: color-mix(in srgb, var(--kc) 60%, var(--border)) !important; box-shadow: 0 10px 24px -16px var(--kc); transform: translateY(-1px); }
+.sh-accrow.acx:active:not(#\#):not(#\#), .pco-acc.acx:active:not(#\#):not(#\#), .wr:has(> .wr-pic > .acx):active:not(#\#) { transform: scale(.97); }
+.sh-accrow.acx:focus-visible, .pco-acc.acx:focus-visible { outline: 2px solid var(--kc); outline-offset: 1px; }
+.sh-accrow.acx .sh-accic:not(#\#), .wr-ic.acx:not(#\#):not(#\#) {
+  color: var(--kc); background: color-mix(in srgb, var(--kc) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kc) 30%, transparent);
+  transition: transform .3s cubic-bezier(.3,1.6,.5,1); }
+.sh-accrow.acx:hover .sh-accic, .sh-accrow.acx:active .sh-accic { transform: scale(1.1) rotate(-6deg); }
+.pco-acc.acx .pco-acc-dot:not(#\#):not(#\#) { background: var(--kc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--kc) 18%, transparent); transition: transform .3s cubic-bezier(.3,1.6,.5,1); }
+.pco-acc.acx:hover .pco-acc-dot { transform: scale(1.3); }
+.pco-acc.acx:not(#\#) { flex: none; animation: acx-in .35s cubic-bezier(.2,.8,.2,1) calc(var(--i, 0) * .05s) backwards; }
+@keyframes acx-in { from { opacity: 0; transform: translateX(-12px); } }
+@keyframes acx-breathe { 0%, 100% { opacity: .55; transform: scale(1); } 50% { opacity: 1; transform: scale(1.18); } }
+@keyframes acx-sweep { to { transform: translateX(110%); } }
+
+/* ── Calendário (só telemóvel) ── */
+/* sem gastos: o convite para adicionar despesas ocupa a largura toda, como o calendário */
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-none:not(#\#) { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; width: 100%; }
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-none > .ce-wrap:not(#\#) { grid-column: 1 / -1; width: 100%; box-sizing: border-box; }
+
+/* caixas de resumo compactas, todas na mesma linha (mês: 2, ano: 3) */
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum:not(#\#) { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px !important; align-items: stretch; }
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum.three:not(#\#) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px !important; }
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum > .pco-metric:not(#\#) {
+  --kc: var(--mv, var(--accent)); grid-column: auto !important; position: relative; overflow: hidden; isolation: isolate; container-type: inline-size; min-width: 0; margin: 0;
+  display: grid !important; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; align-content: stretch; align-items: center; column-gap: 7px; row-gap: 5px !important;
+  padding: 10px !important; border-radius: 16px !important;
+  border: 1px solid color-mix(in srgb, var(--kc) 24%, var(--border)); background: linear-gradient(160deg, color-mix(in srgb, var(--kc) 12%, var(--card)), var(--card) 70%);
+  animation: cal-sum-in .42s cubic-bezier(.2,.9,.3,1.15) backwards; transition: transform .2s cubic-bezier(.3,1.5,.5,1), border-color .25s; }
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum > .pco-metric.exp:not(#\#) { --kc: var(--red, #ff6b6b); }
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum > .pco-metric.inc:not(#\#) { --kc: var(--amber); }
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum > .pco-metric:nth-child(2):not(#\#) { animation-delay: .07s; }
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum > .pco-metric:nth-child(3):not(#\#) { animation-delay: .14s; }
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum > .pco-metric:active:not(#\#) { transform: scale(.96); border-color: color-mix(in srgb, var(--kc) 65%, var(--border)); }
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum > .pco-metric.tap:not(#\#) { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum > .pco-metric.tap:focus-visible:not(#\#) { outline: 2px solid var(--kc); outline-offset: 1px; }
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum > .pco-metric:not(#\#)::before {
+  content: ''; position: absolute; z-index: -1; right: -30px; top: -36px; width: 90px; height: 90px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--kc) 26%, transparent), transparent 68%); animation: acx-breathe 5s ease-in-out infinite; }
+html:not(.pcm) .cal-sum.cal-sum > .pco-metric .pco-mhead:not(#\#) { display: contents !important; }
+html:not(.pcm) .cal-sum.cal-sum > .pco-metric .pco-mic:not(#\#) { grid-area: 1 / 1; width: 26px !important; height: 26px !important; margin: 0; border-radius: 9px; color: var(--kc); background: color-mix(in srgb, var(--kc) 17%, transparent); }
+html:not(.pcm) .cal-sum.cal-sum > .pco-metric .pco-mhead h3:not(#\#) { grid-area: 1 / 2; margin: 0; min-width: 0; font-size: 11.5px !important; line-height: 1.2; color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
+html:not(.pcm) .cal-sum.cal-sum > .pco-metric .pco-value:not(#\#) { grid-area: 2 / 1 / 3 / -1; min-width: 0; margin: 2px 0 0; line-height: 1.2; white-space: nowrap; overflow: visible; font-variant-numeric: tabular-nums;
+  font-size: 19px !important; font-size: clamp(10px, calc(100cqi / (var(--vlen, 9) * .62)), 21px) !important; }
+html:not(.pcm) .cal-sum.cal-sum > .pco-metric .pco-mhead .pco-delta:not(#\#) { grid-area: 3 / 1 / 4 / -1; align-self: start; justify-self: start; display: block; width: auto !important; max-width: 100% !important; min-width: 0; margin: 0 !important; padding: 2px 7px; border-radius: 9px; font-size: 10.5px !important; line-height: 1.35; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+html:not(.pcm) .cal-sum.cal-sum > .pco-metric .pco-delta small:not(#\#) { font-size: 10.5px; }
+html:not(.pcm) .cal-sum.cal-sum > .pco-metric .pco-bar:not(#\#) { grid-area: 4 / 1 / 5 / -1; align-self: end; height: 4px !important; margin: 2px 0 0; }
+html:not(.pcm) .cal-sum.cal-sum > .pco-metric .pco-bar i:not(#\#) { display: block; height: 100% !important; background: var(--kc); transform-origin: left; animation: cal-sum-bar .8s .2s cubic-bezier(.2,.8,.2,1) backwards; }
+/* três caixas: ícone em cima, título por baixo (há pouca largura) */
+html:not(.pcm) .cal-sum.three > .pco-metric:not(#\#):not(#\#) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 1fr auto; padding: 9px 7px !important; }
+html:not(.pcm) .cal-sum.three > .pco-metric .pco-mic:not(#\#):not(#\#) { grid-area: 1 / 1; justify-self: start; }
+html:not(.pcm) .cal-sum.three > .pco-metric .pco-mhead h3:not(#\#):not(#\#) { grid-area: 2 / 1; min-height: 2.4em; font-size: 11px !important; }
+html:not(.pcm) .cal-sum.three > .pco-metric .pco-value:not(#\#):not(#\#) { grid-area: 3 / 1; }
+html:not(.pcm) .cal-sum.three > .pco-metric .pco-mhead .pco-delta:not(#\#):not(#\#) { grid-area: 4 / 1; padding: 2px 5px; font-size: 10px !important; }
+html:not(.pcm) .cal-sum.three > .pco-metric .pco-bar:not(#\#):not(#\#) { grid-area: 5 / 1; }
+@keyframes cal-sum-in { from { opacity: 0; transform: translateY(10px) scale(.94); } }
+@keyframes cal-sum-bar { from { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sh-accrow.acx:not(#\#):not(#\#), .pco-acc.acx:not(#\#):not(#\#), .wr:has(> .wr-pic > .acx):not(#\#), .sh-accrow.acx::before, .pco-acc.acx::before, .wr:has(> .wr-pic > .acx)::before,
+  html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum > .pco-metric:not(#\#), html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum > .pco-metric:not(#\#)::before, html:not(.pcm) .cal-sum.cal-sum > .pco-metric .pco-bar i:not(#\#) { animation: none !important; transition: none !important; }
+  .sh-accrow.acx::after, .pco-acc.acx::after, .wr:has(> .wr-pic > .acx)::after { display: none; }
+}
+
+/* ── Calendário (telemóvel): os resumos juntos numa só caixa, em colunas separadas por um traço ── */
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum.cal-sum:not(#\#):not(#\#):not(#\#) {
+  position: relative; overflow: hidden; isolation: isolate; gap: 0 !important; padding: 4px; border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--mv, var(--accent)) 24%, var(--border));
+  background: radial-gradient(70% 120% at 0% 0%, color-mix(in srgb, var(--red, #ff6b6b) 13%, transparent), transparent 70%),
+    radial-gradient(70% 120% at 100% 0%, color-mix(in srgb, var(--amber) 13%, transparent), transparent 70%), var(--card);
+  animation: cal-sum-in .45s cubic-bezier(.2,.9,.3,1.15) backwards; }
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum.cal-sum > .pco-metric.pco-metric:not(#\#):not(#\#):not(#\#) {
+  border: 0 !important; border-radius: 15px !important; background: transparent !important; box-shadow: none !important; padding: 10px 9px !important; transition: background .25s, transform .2s cubic-bezier(.3,1.5,.5,1); }
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum.cal-sum > .pco-metric.pco-metric:active:not(#\#):not(#\#):not(#\#) { transform: scale(.97); background: color-mix(in srgb, var(--kc) 14%, transparent) !important; }
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum.cal-sum > .pco-metric::before { display: none; }
+/* traço entre colunas */
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum.cal-sum > .pco-metric + .pco-metric::after {
+  content: ''; position: absolute; left: 0; top: 16%; bottom: 16%; width: 1px; background: linear-gradient(transparent, color-mix(in srgb, var(--text) 18%, transparent), transparent); }
+@media (prefers-reduced-motion: reduce) { html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum.cal-sum:not(#\#):not(#\#):not(#\#) { animation: none; } }
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum.cal-sum > .pco-metric .pco-mhead .pco-delta.pco-delta:not(#\#):not(#\#):not(#\#) { padding-left: 0 !important; padding-right: 0 !important; background: none !important; }
+
+/* resumo do calendário (telemóvel): caixa neutra, sem barras em baixo nem brilho vermelho */
+html:not(.pcm) .fx-grid2.wide > .fx-col.cal-sum.cal-sum.cal-sum:not(#\#):not(#\#):not(#\#) { background: var(--card); border-color: var(--border); }
+html:not(.pcm) .cal-sum.cal-sum.cal-sum > .pco-metric .pco-bar.pco-bar:not(#\#):not(#\#):not(#\#) { display: none !important; }

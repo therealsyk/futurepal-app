@@ -13,11 +13,6 @@ export function WidgetRow({ to, pic, title, value, tone = '', sub, when, i = 0 }
   );
 }
 
-/** Nada para mostrar: frase curta e um botão que leva à página certa. */
-export function WidgetEmpty({ pic, text, to, label }: { pic: ReactNode; text: string; to: string; label: string }) {
-  return <div className="wr-empty"><span>{pic}</span><p>{text}</p><Link to={to} className="sh-pill">{label}</Link></div>;
-}
-
 /** Número principal do widget, com uma barra animada. */
 export function WidgetTop({ label, value, tone = '', ratio, barTone = '' }: { label: string; value: ReactNode; tone?: string; ratio?: number; barTone?: string }) {
   return <div className="wr-top"><small>{label}</small><strong className={tone}>{value}</strong>{ratio !== undefined && <i className={'wr-bar ' + barTone}><i style={{ width: `${Math.max(0, Math.min(1, ratio)) * 100}%` }} /></i>}</div>;

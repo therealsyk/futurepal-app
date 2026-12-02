@@ -17,6 +17,7 @@ import { L } from '../i18n/phrases';
 import { AmountField, moneyIn } from '../ui/formFields';
 import { CountText } from '../ui/CountText';
 import { PC_MOBILE } from '../core/uiMode';
+import { pctDelta } from '../core/compare';
 
 const IC = {
   income: 'M12 19V5M5 12l7-7 7 7',
@@ -80,7 +81,7 @@ export const Salaries = () => {
   const saved = income - expense;
   const prevSaved = prev.income - prev.expense;
   const rate = income > 0 ? saved / income : 0, prevRate = prev.income > 0 ? prevSaved / prev.income : 0;
-  const dl = (n: number, b: number) => (b === 0 ? null : (n - b) / Math.abs(b));
+  const dl = pctDelta;
   const cmp = { prevName: String(year - 1), vsLabel: t('pco.vs') };
 
   const commit = async (month: number, raw: string) => {

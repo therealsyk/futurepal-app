@@ -1,0 +1,24 @@
+/* Notificações: tudo centrado e com a mesma altura/respiração (vertical nos cartões, horizontal no conteúdo aberto) */
+.nt-item.nc.hasmore:not(#\#) { display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: stretch; }
+.nt-item.nc.hasmore:not(#\#) .nt-card { grid-column: 1; grid-row: 1; padding-right: 4px !important; }
+.nt-item.nc.hasmore:not(#\#) .nt-mb { position: static; grid-column: 2; grid-row: 1; align-self: center; justify-self: center; margin: 0; width: 34px; height: 34px; }
+.nt-item.nc.hasmore:not(#\#) .nt-mx { grid-column: 1 / -1; grid-row: 2; }
+.nt-item.nc:not(#\#) .nt-card, .nt-xp-h:not(#\#), .ntt .ntt-main:not(#\#) { align-items: center; min-height: 52px; box-sizing: border-box; }
+.nt-item.nc .nt-body:not(#\#), .nt-xp-tt:not(#\#), .ntt .ntt-txt:not(#\#) { justify-content: center; align-self: center; margin: 0; }
+.nt-item.nc .nt-ic:not(#\#), .nt-xp-h .nt-ask-ic:not(#\#), .ntt .ntt-ic:not(#\#) { display: grid; place-items: center; align-self: center; margin: 0; }
+.nt-chip:not(#\#), .nt-xp-chip:not(#\#) { align-self: center; display: inline-flex; align-items: center; justify-content: center; text-align: center; margin-top: 0; margin-bottom: 0; }
+.nt-item.nc .nt-card > svg:last-child, .nt-xp-chev { align-self: center; margin: 0; }
+/* conteúdo aberto: texto e botão ao centro, sem recuos nem espaço sobrante */
+.nt-item.nc .nt-mx-in:not(#\#) { text-align: center; padding-left: 12px; padding-right: 12px; display: flex; flex-direction: column; align-items: center; }
+.nt-item.nc.open .nt-mx-in:not(#\#) { padding: 0 12px 10px; }
+.nt-item.nc .nt-mx-in p:not(#\#) { margin: 0 0 4px !important; max-width: 34em; }
+.nt-item.nc .nt-mx-go:not(#\#) { justify-content: center; margin: 4px auto 0; }
+/* perguntas e convites: ícone alinhado ao centro do texto */
+.ab-pop-bell .nt-ask:not(.nt-xp):not(#\#) { align-items: center; }
+.ab-pop-bell .nt-ask:not(.nt-xp) .nt-ask-ic { align-self: center; }
+.ab-pop-bell .nt-ask:not(.nt-xp) .nt-ask-body { justify-content: center; align-items: center; text-align: center; min-width: 0; }
+.ab-pop-bell .nt-ask:not(.nt-xp) .nt-ask-meta { justify-content: center; }
+/* sem notificações */
+.ab-pop-bell .nt-empty:not(#\#) { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; padding: 18px 10px; }
+.ab-pop-bell .nt-empty p { margin: 0; }
+.ab-pop-bell .nt-list { align-items: stretch; }

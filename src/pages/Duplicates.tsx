@@ -1,4 +1,5 @@
 // Possíveis repetidos (Transações): um botão pequeno que só aparece quando há pares parecidos; abre uma janela para decidir cada um.
+import { allAccounts } from '../core/accounts';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Category } from '../db/database';
@@ -29,6 +30,7 @@ function findPairs(txs: Transaction[]): Pair[] {
   return out;
 }
 const DUP_EVENT = 'wallet:dups';
+const LOG_MS = 5000;
 /** Pares por rever (para o aviso no sino). */
 export async function dupPairs(): Promise<string[]> { return findPairs(await db.transactions.toArray()).map((p) => p.id); }
 function usePairs() {
@@ -55,9 +57,9 @@ export function DupButton() {
 
 function DupReview() {
   const { t: tt } = useTranslation();
-  const pairs = usePairs(), [accs, setAccs] = useState<Account[]>([]), [done, setDone] = useState<Record<string, { c: Choice; undo: () => Promise<void> }>>({});
+  const pairs = usePairs(), [accs, setAccs] = useState<Account[]>([]), [done, setDone] = useState<Record<string, { c: Choice; undo: () => Promise<void>; t: number }>>({}), [, tick] = useState(0);
   const [at, setAt] = useState(0), [list, setList] = useState<Pair[] | null>(null), [cats, setCats] = useState<Category[]>([]), [open, setOpen] = useState<Record<string, boolean>>({}); // as duas caixas abrem de forma independente, para as poderes comparar
-  useEffect(() => { db.accounts.toArray().then(setAccs).catch(() => {}); db.categories.toArray().then(setCats).catch(() => {}); }, []);
+  useEffect(() => { allAccounts(db).then(setAccs).catch(() => {}); db.categories.toArray().then(setCats).catch(() => {}); }, []);
   useEffect(() => { if (pairs && !list) setList(pairs); }, [pairs, list]);
   if (!list) return <div className="dup-skel" />;
   const st = loadSettings(), money = (c: number) => formatMoney(c, st.currency, st.language);
@@ -74,7 +76,7 @@ function DupReview() {
       await db.transactions.update(drop.id, { deletedAt: now, updatedAt: now });
       undo = async () => { const t2 = new Date().toISOString(); await db.transactions.update(drop.id, { deletedAt: null, updatedAt: t2 }); if (c === 'merge') await db.transactions.update(keep.id, { description: oldDesc, updatedAt: t2 }); };
     }
-    setDone({ ...done, [p.id]: { c, undo } });
+    setDone({ ...done, [p.id]: { c, undo, t: Date.now() } }); setTimeout(() => tick((v) => v + 1), LOG_MS + 150);
     window.dispatchEvent(new Event('wallet:tx-saved'));
   };
   const catName = (t: Transaction) => { const c = cats.find((x) => x.id === t.categoryId); return c ? catLabel(tt, c) : '—'; };
@@ -94,17 +96,17 @@ function DupReview() {
       </dl></div></div>
     </button>;
   };
-  const pending = list.filter((p) => !done[p.id]), pos = Math.min(at, Math.max(0, pending.length - 1)), cur = pending[pos], total = list.length, decided = total - pending.length;
+  const recent = list.filter((p) => done[p.id] && Date.now() - done[p.id].t < LOG_MS); // as decisões somem passados uns segundos
+  const pending = list.filter((p) => !done[p.id]), pos = Math.min(at, Math.max(0, pending.length - 1)), cur = pending[pos];
   const go = (d: number) => setAt(Math.max(0, Math.min(pending.length - 1, pos + d)));
   const same = (p: Pair) => [L('Mesmo valor'), L('Mesma descrição'), p.a.date === p.b.date ? L('Mesmo dia') : L('Datas próximas')];
   const undo = async (id: string) => { await done[id].undo(); const n = { ...done }; delete n[id]; setDone(n); window.dispatchEvent(new Event('wallet:tx-saved')); };
 
   return (
     <div className="dup">
-      <div className="dup-prog" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={decided}><i><em style={{ width: `${(decided / Math.max(1, total)) * 100}%` }} /><span>{pending.length ? fill(L('{a} de {b} por rever'), { a: String(decided + 1), b: String(total) }) : L('Tudo revisto')}</span></i></div>
       {cur && pending.length > 1 && <div className="dup-nav" role="group" aria-label={L('Navegar entre repetidos')}>
         <button type="button" onClick={() => go(-1)} disabled={pos === 0} aria-label={L('Anterior')}><Ic d="M15 18l-6-6 6-6" size={18} /></button>
-        <span><b>{pos + 1}</b> / {pending.length}<small>{L('Possíveis repetidos')}</small></span>
+        <span><span className="n"><b>{pos + 1}</b> / {pending.length}</span><small>{L('Possíveis repetidos')}</small></span>
         <button type="button" onClick={() => go(1)} disabled={pos >= pending.length - 1} aria-label={L('Seguinte')}><Ic d="M9 18l6-6-6-6" size={18} /></button>
       </div>}
       {cur ? <article className="dup-focus" key={cur.id}>
@@ -117,8 +119,7 @@ function DupReview() {
         </div>
         <button type="button" className="dup-merge" onClick={() => { act(cur, 'merge').catch(() => {}); }}>{L('Juntar num só, com a descrição mais completa')}</button>
       </article> : <div className="dup-alldone"><span>✨</span><b>{L('Tudo arrumado!')}</b><small>{L('Não há mais repetidos para rever.')}</small></div>}
-      {decided > 0 && <div className="dup-log"><small>{L('Já decidiste')}</small>{list.filter((p) => done[p.id]).map((p) => <p key={p.id}><span className={done[p.id].c}>{done[p.id].c === 'both' ? '=' : '✓'}</span><b>{p.a.description}</b><em>{L(LBL[done[p.id].c][0])}</em><button type="button" onClick={() => { undo(p.id).catch(() => {}); }}>{L('Desfazer')}</button></p>)}</div>}
+      {recent.length > 0 && <div className="dup-log"><small>{L('Já decidiste')}</small>{recent.map((p) => <p key={p.id}><span className={done[p.id].c}>{done[p.id].c === 'both' ? '=' : '✓'}</span><b>{p.a.description}</b><em>{L(LBL[done[p.id].c][0])}</em><button type="button" onClick={() => { undo(p.id).catch(() => {}); }}>{L('Desfazer')}</button></p>)}</div>}
     </div>
   );
 }
-const fill = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');

@@ -4,6 +4,7 @@
 // subscrições (detectSubscriptions) e o mês seguinte (monthFree). Devolve números e códigos; o texto é da interface.
 import type { Account, Goal, Transaction, Transfer } from '../db/database';
 import { accountBalanceCents, salariesUntil } from './accounts';
+import { pctDelta } from './compare';
 import { isEmergencyAcc } from './accKind';
 import { payoff, planInfo, splitDesc, goalValueCents } from './debtPlan';
 import { goalEtaMonths, goalMonthlyIn, type GoalData } from './goalEta';
@@ -422,7 +423,7 @@ function insightsOf(ix: Idx, y: number, m0: number, c: MonthCore, pc: MonthCore,
     return { catId, cents, share: c.spent > 0 ? cents / c.spent : 0, prev, delta: cents - prev, pct: prev > 0 ? Math.round(((cents - prev) / prev) * 100) : null, avg, over: !!c.base && cents > avg * 1.15 && cents - avg >= 1000 };
   });
   let topSaved: { catId: string; cents: number } | null = null;
-  for (const [catId, prev] of pm) { const d = prev - (cm.get(catId) ?? 0); if (d >= 1000 && (!topSaved || d > topSaved.cents)) topSaved = { catId, cents: d }; }
+  if (c.spent > 0) for (const [catId, prev] of pm) { const d = prev - (cm.get(catId) ?? 0); if (d >= 1000 && (!topSaved || d > topSaved.cents)) topSaved = { catId, cents: d }; } // sem despesas no mês não há "gastaste menos"
   const split: Split = { spent: c.spent, saved: Math.max(0, c.saved), debt: c.debtPaid, left: Math.max(0, c.leftover) };
   // para onde foi o dinheiro posto de lado
   const dest: Dest[] = [], trs = ix.tr.get(k) ?? [], nameOf = (id: string) => inp.accounts.find((a) => a.id === id)?.name ?? '', debtIds = new Set(ix.debt.map((a) => a.id));
@@ -430,7 +431,9 @@ function insightsOf(ix: Idx, y: number, m0: number, c: MonthCore, pc: MonthCore,
   agg((t) => ix.sav.has(t.toAccountId) && !ix.sav.has(t.fromAccountId), 'save');
   for (const g of goals) if (g.added > 0 && !inp.goals.find((x) => x.id === g.id)?.accountIds?.length) dest.push({ kind: 'goal', name: g.name, cents: g.added });
   agg((t) => debtIds.has(t.toAccountId) && !debtIds.has(t.fromAccountId), 'debt');
-  const net = c.income - c.spent, prevNet = pc.hasData ? pc.income - pc.spent : null, netPct = prevNet !== null && prevNet > 0 ? Math.round(((net - prevNet) / prevNet) * 100) : null;
+  // só se compara quando os dois meses têm rendimentos ou despesas
+  const moves = (x: MonthCore) => x.income > 0 || x.spent > 0;
+  const net = c.income - c.spent, prevNet = moves(c) && moves(pc) ? pc.income - pc.spent : null, dNet = prevNet !== null && prevNet > 0 ? pctDelta(net, prevNet) : null, netPct = dNet === null ? null : Math.round(dNet * 100);
   const hasEmergency = inp.accounts.some((a) => a.deletedAt === null && isEmergencyAcc(a));
   // parabéns
   const cheers: Cheer[] = [];

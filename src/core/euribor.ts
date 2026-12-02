@@ -2,6 +2,7 @@
 // URL: https://data-api.ecb.europa.eu/service/data/FM/M.U2.EUR.RT.MM.EURIBOR3MD_+EURIBOR6MD_+EURIBOR1YD_.HSTA?lastNObservations=1&format=jsondata
 // Validado em 2026-11-30 (curl + fetch com Origin localhost): último mês fechado 2026-10 = 3M 2,635 / 6M 2,975 / 12M 3,239.
 // Série mensal (média do mês); o BPstat do Banco de Portugal não tem séries Euribor (só LISBOR antigas), por isso não serve.
+import { allAccounts } from './accounts';
 import type { WalletDB } from '../db/database';
 import { joinDesc, splitDesc, variableRate } from './debtPlan';
 
@@ -51,7 +52,7 @@ const dayDiff = (a: string, b: string) => Math.round((new Date(b + 'T12:00:00').
 /** Atualiza a Euribor das dívidas de taxa variável (se mudou ou passou mais de 1 dia). Silenciosa; devolve quantas mudou. */
 export async function refreshVariableDebts(db: WalletDB, today: string): Promise<number> {
   try {
-    const debts = (await db.accounts.toArray()).filter((a) => a.type === 'debt' && !a.deletedAt && splitDesc(a.description).plan?.rateKind === 'variable');
+    const debts = (await allAccounts(db)).filter((a) => a.type === 'debt' && !a.deletedAt && splitDesc(a.description).plan?.rateKind === 'variable');
     if (!debts.length) return 0;
     const data = await fetchEuribor();
     if (!data) return 0;

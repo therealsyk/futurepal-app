@@ -1,0 +1,127 @@
+/* cenas animadas únicas por widget vazio (EmptyArt.tsx) */
+.ea { display: block; flex: none; width: min(260px, 100%); height: clamp(56px, 27cqh, 130px); max-width: 100%; overflow: visible; transition: transform .3s cubic-bezier(.3, 1.5, .5, 1); }
+.ea * { transform-box: fill-box; transform-origin: center; }
+.ea .ea-pv { transform-box: view-box; transform-origin: 130px 108px; }
+.esc:hover .ea { transform: scale(1.05); } .esc:active .ea { transform: scale(.97); }
+.ea-sh { fill: color-mix(in srgb, var(--text) 10%, transparent); animation: ea-shadow 4s ease-in-out infinite; }
+.ea-f { fill: color-mix(in srgb, var(--ec) 20%, var(--card-2)); stroke: var(--ec); stroke-width: 2; stroke-linejoin: round; }
+.ea-f.dim { fill: color-mix(in srgb, var(--ec) 10%, var(--card-2)); stroke: color-mix(in srgb, var(--ec) 55%, transparent); }
+.ea-fs { fill: var(--ec); stroke: none; }
+.ea-l { fill: none; stroke: var(--ec); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.ea-trk { fill: none; stroke: color-mix(in srgb, var(--text) 12%, transparent); stroke-width: 9; stroke-linecap: round; }
+.ea-base { stroke: color-mix(in srgb, var(--text) 18%, transparent); stroke-width: 2; stroke-linecap: round; }
+.ea-tx { font-size: 10px; font-weight: 800; fill: var(--muted); letter-spacing: 1px; }
+.ea-ln2 { fill: color-mix(in srgb, var(--text) 22%, transparent); animation: ea-shimmer 3s ease-in-out infinite; animation-delay: calc(var(--d, 0) * 1s); }
+.ea-dot { fill: none; stroke: var(--ec); stroke-width: 2; }
+.ea-ring2 { fill: var(--ec); }
+.ea-spk { fill: #ffd666; opacity: .2; animation: ea-twinkle 3.2s ease-in-out infinite; animation-delay: calc(var(--d, 0) * 1s); }
+/* interação ao passar o rato (grupos externos: não chocam com a animação em ciclo) */
+.ea-hv { transition: transform .45s cubic-bezier(.3, 1.6, .5, 1); }
+.esc:hover .ea-hv.w1 { transform: rotate(-9deg) translate(-16px, 3px); } .esc:hover .ea-hv.w2 { transform: rotate(9deg) translate(16px, 3px); }
+.esc:hover .ea-hv.pig { transform: rotate(-4deg) translateY(-3px); }
+.esc:hover .ea-hv.sun { transform: scale(1.14); }
+.esc:hover .ea-hv.sh, .esc:hover .ea-hv.grp, .esc:hover .ea-hv.tg, .esc:hover .ea-hv.pc { transform: scale(1.1); }
+.esc:hover .ea-hv.rc { transform: translateY(-4px); }
+.esc:active .ea-hv { transform: scale(.92); }
+/* carteira */
+.ea-k1 { animation: ea-k1 4.5s ease-in-out infinite; } .ea-k2 { animation: ea-k2 4.5s ease-in-out infinite; } .ea-k3 { animation: ea-bobs 4.5s ease-in-out infinite; }
+.ea-pop { animation: ea-pop 3.6s ease-in-out infinite; animation-delay: calc(var(--d, 0) * 1.8s); }
+/* limites */
+.ea-arc { fill: none; stroke: var(--ec); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 100; animation: ea-arc 5s ease-in-out infinite; }
+.ea-tick { stroke: color-mix(in srgb, var(--text) 30%, transparent); stroke-width: 2; stroke-linecap: round; }
+.ea-needle { animation: ea-needle 5s cubic-bezier(.45, 0, .25, 1) infinite; }
+/* mealheiro */
+.ea-pig { animation: ea-pig 3.9s ease-in-out infinite; transform-origin: 50% 100%; }
+.ea-drop { animation: ea-drop 3.9s ease-in infinite; animation-delay: calc(var(--d, 0) * 1.3s); opacity: 0; }
+/* lupa */
+.ea-bar { fill: color-mix(in srgb, var(--ec) 30%, var(--card-2)); animation: ea-barpulse 5s ease-in-out infinite; animation-delay: calc(var(--d, 0) * 1s); }
+.ea-scan { animation: ea-scan 5s ease-in-out infinite; }
+.ea-lens { fill: color-mix(in srgb, var(--ec) 12%, transparent); stroke: var(--ec); stroke-width: 4; }
+.ea-handle { stroke: var(--ec); stroke-width: 7; stroke-linecap: round; fill: none; }
+.ea-glint { stroke: #fff; stroke-opacity: .6; stroke-width: 3; stroke-linecap: round; fill: none; }
+/* sol */
+.ea-dash { fill: none; stroke: color-mix(in srgb, var(--ec) 50%, transparent); stroke-width: 1.8; stroke-dasharray: 3 7; stroke-linecap: round; animation: esc-dash 3s linear infinite; }
+.ea-spin { transform-origin: 130px 62px !important; animation: ea-spin 18s linear infinite; }
+.esc:hover .ea-spin { animation-duration: 4s; }
+.ea-ray { stroke: #ffd666; stroke-width: 4; stroke-linecap: round; animation: ea-ray 2.4s ease-in-out infinite; }
+.ea-glow { fill: #fff; opacity: .22; animation: ea-blink 3.2s ease-in-out infinite; }
+.ea-bob { animation: ea-bobs 4s ease-in-out infinite; }
+.ea-cloud { fill: color-mix(in srgb, var(--text) 16%, var(--card-2)); animation: ea-cloud 9s ease-in-out infinite alternate; }
+/* agenda */
+.ea-chk { fill: none; stroke: var(--ec); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 30; animation: ea-chk 4.5s ease-in-out infinite; animation-delay: calc(var(--d, 0) * .55s); }
+.ea-chk.big { stroke-width: 7; stroke: #fff; stroke-dasharray: 80; animation: ea-chk 4s ease-in-out infinite; }
+.ea-ring { transform-origin: 196px 24px !important; animation: ea-ring 4.5s ease-in-out infinite; }
+/* escudo */
+.ea-rip { fill: none; stroke: var(--ec); stroke-width: 2; opacity: 0; animation: ea-rip 3.4s ease-out infinite; animation-delay: calc(var(--d, 0) * 1s); }
+.ea-beat { animation: esc-pot 3s ease-in-out infinite; }
+.ea-f.ea-beat { fill: color-mix(in srgb, var(--ec) 70%, var(--card-2)); }
+/* saco */
+.ea-swing { transform-origin: 130px 4px !important; animation: ea-swing 4s ease-in-out infinite; }
+.ea-tag { transform-origin: 0 50% !important; animation: ea-tag 4s ease-in-out infinite; }
+/* recibo / grupo */
+.ea-sway { animation: ea-sway 4s ease-in-out infinite; }
+.ea-split { opacity: 0; animation: ea-split 3.3s ease-in-out infinite; animation-delay: calc(var(--d, 0) * 1s); }
+.ea-orb { fill: none; stroke: color-mix(in srgb, var(--ec) 40%, transparent); stroke-width: 1.6; stroke-dasharray: 3 6; }
+.ea-orbit { transform-origin: 130px 64px !important; animation: ea-spin 18s linear infinite; }
+.esc:hover .ea-orbit { animation-duration: 6s; }
+.ea-link { stroke: color-mix(in srgb, var(--ec) 50%, transparent); stroke-width: 2; stroke-dasharray: 2 5; stroke-linecap: round; }
+/* alvo */
+.ea-tgt { animation: ea-tgt 4.5s ease-out infinite; }
+.ea-arrow { opacity: 0; animation: ea-arrow 4.5s cubic-bezier(.2, .9, .3, 1) infinite; }
+.ea-hit { fill: none; stroke: var(--ec); stroke-width: 3; opacity: 0; animation: ea-hit 4.5s ease-out infinite; }
+/* barras */
+.ea-gro { transform-origin: 50% 100% !important; animation: ea-grow 4s ease-in-out infinite; animation-delay: calc(var(--d, 0) * 1s); }
+.ea-gro.pos { fill: var(--pos, #5ee0a0); } .ea-gro.neg { fill: var(--red, #ff6b6b); }
+/* calendário de calor */
+.ea-cell { fill: color-mix(in srgb, var(--text) 9%, var(--card-2)); animation: ea-lit 5s ease-in-out infinite; animation-delay: calc(var(--d, 0) * 1s); }
+.ea-today { fill: none; stroke: var(--ec); stroke-width: 2.5; animation: ea-blink 2.4s ease-in-out infinite; }
+/* donut */
+.ea-seg { fill: none; stroke-width: 17; stroke-dasharray: 0 100; animation: ea-draw 5s ease-in-out infinite; animation-delay: calc(var(--d, 0) * 1s); }
+.ea-pie { transform-origin: 130px 62px !important; animation: ea-spin 30s linear infinite; } .ea-pie.rev { animation-direction: reverse; }
+.ea-arr { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; animation: ea-bobs 2.6s ease-in-out infinite; }
+.ea-out { opacity: 0; animation: ea-out 3.6s ease-in-out infinite; } .ea-in { opacity: 0; animation: ea-in 3.6s ease-in-out infinite; }
+@keyframes ea-shadow { 50% { transform: scaleX(.86); opacity: .6; } }
+@keyframes ea-bobs { 50% { transform: translateY(-5px); } }
+@keyframes ea-shimmer { 50% { opacity: .45; } }
+@keyframes ea-twinkle { 0%, 100% { opacity: .2; transform: scale(.65); } 50% { opacity: 1; transform: scale(1.1); } }
+@keyframes ea-pop { 0%, 100% { opacity: 0; transform: translateY(6px) scale(.5); } 30%, 70% { opacity: 1; transform: none; } }
+@keyframes ea-k1 { 0%, 100% { transform: rotate(-3deg) translate(-3px, -1px); } 50% { transform: rotate(-14deg) translate(-24px, 2px); } }
+@keyframes ea-k2 { 0%, 100% { transform: rotate(3deg) translate(3px, -3px); } 50% { transform: rotate(10deg) translate(22px, -1px); } }
+@keyframes ea-arc { 0%, 100% { stroke-dashoffset: 85; } 45% { stroke-dashoffset: 25; } 70% { stroke-dashoffset: 48; } }
+@keyframes ea-needle { 0%, 100% { transform: rotate(-62deg); } 45% { transform: rotate(38deg); } 55% { transform: rotate(32deg); } 70% { transform: rotate(-8deg); } }
+@keyframes ea-pig { 0%, 100% { transform: none; } 82% { transform: scale(1, 1); } 86% { transform: scale(1.04, .94); } 92% { transform: scale(.98, 1.03); } }
+@keyframes ea-drop { 0% { opacity: 0; transform: translateY(-4px); } 16% { opacity: 1; transform: translateY(6px); } 66%, 100% { opacity: 1; transform: translateY(54px); } }
+@keyframes ea-barpulse { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
+@keyframes ea-scan { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(96px); } }
+@keyframes ea-spin { to { transform: rotate(360deg); } }
+@keyframes ea-ray { 50% { stroke-opacity: .35; } }
+@keyframes ea-cloud { to { transform: translateX(120px); } }
+@keyframes ea-chk { 0%, 10% { stroke-dashoffset: 30; } 30%, 80% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 30; } }
+@keyframes ea-ring { 0%, 55%, 100% { transform: rotate(0); } 60% { transform: rotate(16deg); } 66% { transform: rotate(-14deg); } 72% { transform: rotate(10deg); } 78% { transform: rotate(-6deg); } 84% { transform: rotate(0); } }
+@keyframes ea-rip { 0% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(1.4); } }
+@keyframes ea-swing { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes ea-tag { 0%, 100% { transform: rotate(10deg); } 50% { transform: rotate(-12deg); } }
+@keyframes ea-sway { 0%, 100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
+@keyframes ea-split { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 15% { opacity: 1; transform: scale(1); } 85% { opacity: 1; transform: translate(var(--dx), 20px); } 100% { opacity: 0; transform: translate(var(--dx), 24px); } }
+@keyframes ea-tgt { 0%, 26%, 44%, 100% { transform: none; } 30% { transform: scale(1.07); } 36% { transform: scale(.98); } }
+@keyframes ea-arrow { 0% { opacity: 0; transform: translate(70px, -56px); } 8% { opacity: 1; } 26% { opacity: 1; transform: translate(0, 0); } 30% { transform: translate(-3px, 3px); } 38%, 80% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(0, 0); } }
+@keyframes ea-hit { 0%, 22% { opacity: 0; transform: scale(.5); } 28% { opacity: .85; transform: scale(1); } 60%, 100% { opacity: 0; transform: scale(2.6); } }
+@keyframes ea-blink { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@keyframes ea-grow { 0%, 100% { transform: scaleY(.18); } 35%, 70% { transform: scaleY(1); } }
+@keyframes ea-lit { 0%, 100% { opacity: .55; } 45% { opacity: 1; fill: var(--ec); transform: scale(1.1); } 60% { opacity: .8; fill: color-mix(in srgb, var(--ec) 45%, var(--card-2)); } }
+@keyframes ea-draw { 0% { stroke-dasharray: 0 100; } 30%, 80% { stroke-dasharray: var(--l) var(--r); } 100% { stroke-dasharray: 0 100; } }
+@keyframes ea-out { 0% { opacity: 0; transform: translate(-30px, 20px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(10px, -14px); } }
+@keyframes ea-in { 0% { opacity: 0; transform: translate(30px, -16px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(-10px, 16px); } }
+/* cartão com cena única: sem botão cheio, só uma ligação discreta */
+.esc-link { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; margin-top: 4px; padding: 0 15px; border-radius: 99px; border: 1.5px solid color-mix(in srgb, var(--ec) 55%, transparent); background: color-mix(in srgb, var(--ec) 15%, transparent); font: inherit; font-size: 13px; font-weight: 800; color: var(--ec); cursor: pointer; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1), background .25s, color .25s, box-shadow .25s; }
+.esc-link:hover, .esc.tap:hover .esc-link { transform: translateY(-2px); background: var(--ec); color: var(--mv-ink, #032a2d); box-shadow: 0 12px 22px -14px var(--ec); }
+.esc-link:active { transform: scale(.96); }
+.esc-link:focus-visible { outline: 2px solid var(--ec); outline-offset: 2px; border-radius: 6px; }
+.esc.has-art { gap: 2px; }
+/* adapta-se a qualquer tamanho de widget: o desenho encolhe com a altura, o botão e os textos arrumam-se por ordem de importância */
+@media (max-width: 400px) { .ea { height: clamp(56px, 27cqh, 112px); } }
+@container w (max-height: 200px) { .pco-cell .esc-link { min-height: 28px; margin-top: 0; padding: 0 11px; font-size: 12px; } .pco-cell .esc.has-art { gap: 0; } }
+@container w (max-height: 140px) { .pco-cell .ea { display: none; } }
+@container w (max-width: 230px) { .pco-cell .esc-link { padding: 0 11px; font-size: 12px; } .pco-cell .esc h4 { font-size: 13.5px; } .pco-cell .ea { width: 100%; } }
+.esc-link { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { .ea *, .ea { animation: none !important; } .ea-split, .ea-drop, .ea-arrow, .ea-rip, .ea-out, .ea-in { opacity: 0 !important; } .ea-seg { stroke-dasharray: var(--l) var(--r) !important; } .ea-chk { stroke-dashoffset: 0 !important; } .ea-gro { transform: none !important; } }

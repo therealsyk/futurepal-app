@@ -1,5 +1,6 @@
+import { allAccounts } from '../core/accounts';
 import { reservedByAccount } from '../core/goalReserve';
-import { accKindLabel } from '../core/accKind';
+import { accKind, accKindLabel } from '../core/accKind';
 import { ImportNudge } from '../ui/ImportNudge';
 // Início simplificado — só o essencial, para qualquer pessoa.
 //  1. Quanto ainda tenho este mês  2. Adicionar gasto / dinheiro recebido  3. A minha poupança  4. Últimos movimentos
@@ -11,7 +12,10 @@ import { LatestEmpty } from '../ui/EmptyNudge';
 import { CountMoney } from '../ui/CountMoney';
 import { goalEtaMonths } from '../core/goalEta';
 import { fill } from '../ui/AccountPlan';
-import { WidgetEmpty, WidgetRow } from '../ui/WidgetRow';
+import { WidgetRow } from '../ui/WidgetRow';
+import { EmptyScene } from '../ui/EmptyScene';
+import { EI } from '../ui/emptyIcons';
+import { openLogin } from '../ui/LoginWindow';
 import { GroupPic } from './Groups';
 import { goalValueCents, splitDesc } from '../core/debtPlan';
 import { cmpShort, cmpText, refText } from '../core/compare';
@@ -26,13 +30,13 @@ import { loadSettings } from '../core/settings';
 import { Ic, ICON, CatIcon, catLabel } from '../ui/fx';
 import { L } from '../i18n/phrases';
 import { useReserved } from './PlanDayWeek';
-import { LockedBox } from '../ui/LoginLock';
+import { GroupsLoginWidget, useNeedsLogin } from '../ui/LoginLock';
 import { PeriodFilter, initialPeriod, periodRange, previousRange, type Period } from '../ui/PeriodFilter';
 
 
 // só as metas criadas à parte: as das contas acompanham-se na própria conta
 async function ownGoals(): Promise<Goal[]> {
-  const mine = new Set((await db.accounts.toArray()).filter((a) => a.deletedAt === null).map((a) => splitDesc(a.description).plan?.goalId).filter(Boolean));
+  const mine = new Set((await allAccounts(db)).filter((a) => a.deletedAt === null).map((a) => splitDesc(a.description).plan?.goalId).filter(Boolean));
   return (await db.goals.toArray()).filter((g) => g.deletedAt === null && !mine.has(g.id));
 }
 const ACC_IC: Record<string, string> = { spending: ICON.wallet, savings: 'M19 7a3 3 0 0 0-3-2H9a6 6 0 0 0-6 6c0 2 1 3.5 2 4.5V19h3v-2h5v2h3v-3a6 6 0 0 0 2-3h2V9h-2z', debt: 'M3 10l9-6 9 6M5 10v9h14v-9M9 19v-5h6v5' };
@@ -41,6 +45,7 @@ export type HomePart = 'hero' | 'latest' | 'groups' | 'goals';
 export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: number; m: number; part: HomePart; range?: { from: string; to: string }; seeAll?: string } } = {}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const needLogin = useNeedsLogin();
   const s = loadSettings();
   const money = (c: number) => formatMoney(c, s.currency, s.language);
   const [data, setData] = useState<{ txs: Transaction[]; cats: Category[]; accounts: Account[]; transfers: Transfer[]; salaries: Salary[]; groups: Group[]; goals: Goal[] } | null>(null);
@@ -49,7 +54,7 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
     (async () => {
       const live = <T extends { deletedAt: string | null }>(a: T[]) => a.filter((x) => x.deletedAt === null);
       setData({
-        txs: live(await db.transactions.toArray()), cats: live(await db.categories.toArray()), accounts: live(await db.accounts.toArray()),
+        txs: live(await db.transactions.toArray()), cats: live(await db.categories.toArray()), accounts: live(await allAccounts(db)),
         transfers: live(await db.transfers.toArray()), salaries: live(await db.salaries.toArray()),
         groups: live(await db.groups.toArray()), goals: await ownGoals(),
       });
@@ -115,14 +120,13 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
           );
         })()}
       </section>
+      <Link to={ranged && pr ? `/transacoes?de=${pr.from}&ate=${pr.to}` : mode === 'month' ? '/visao-mensal' : `/resumo-ano?ano=${cur.y}`} className="sh-link">{ranged ? L('Ver movimentos do período') : mode === 'month' ? L('Ver resumo do mês') : L('Ver resumo do ano')} <Ic d={ICON.right} size={14} /></Link>
       {/* ano: só o total e a média por mês; as comparações estão no resumo completo */}
       {mode === 'year' && <div className="yr-two">
         {([['exp', "M12 5v14M5 12l7 7 7-7", ranged ? L('Despesas') : L('Despesas do ano'), spent, 'fx-neg'], ['sav', "M19 7a3 3 0 0 0-3-2H9a6 6 0 0 0-6 6c0 2 1 3.5 2 4.5V19h3v-2h5v2h3v-3a6 6 0 0 0 2-3h2V9h-2zM15 10h.01", ranged ? L('Poupança') : L('Poupança do ano'), left, left < 0 ? 'fx-neg' : 'fx-pos']] as const).map(([k, d, label, v, tone], i) => (
           <div key={k} className={'mv-card yr-box ' + k} style={{ '--i': i } as CSSProperties}><span className="pco-mic"><Ic d={d} size={18} /></span><small>{label}</small><b className={tone}>{money(v)}</b>{!ranged && <em>{money(Math.round(v / (cur.y === now.getFullYear() ? now.getMonth() + 1 : 12)))}/{L('mês')}</em>}</div>
         ))}
       </div>}
-
-      <Link to={ranged && pr ? `/transacoes?de=${pr.from}&ate=${pr.to}` : mode === 'month' ? '/visao-mensal' : `/resumo-ano?ano=${cur.y}`} className="sh-link">{ranged ? L('Ver movimentos do período') : mode === 'month' ? L('Ver resumo do mês') : L('Ver resumo do ano')} <Ic d={ICON.right} size={14} /></Link>
 
       {/* 2. As duas ações (só no mês; no ano o foco é o balanço) */}
       {mode === 'month' && !embed && <div className="sh-actions" data-tour="quick">
@@ -132,9 +136,9 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
 
       {/* 3. As contas da pessoa e quanto tem em cada uma */}
       {!embed && accRows.length > 0 && <section className="mv-card sh-accs" data-tour="accounts">
-        <div className="mv-card-head"><h2>{L('As tuas contas')}</h2><Link to="/contas" className="mv-link">{L('Ver todas')}</Link></div>
+        <div className="mv-card-head"><h2>{L('As tuas contas')}</h2>{accRows.length > 2 && <Link to="/contas" className="mv-link">{L('Ver todas')}</Link>}</div>
         <div className="sh-accscroll">{accRows.map(({ a, bal }, i) => (
-          <Link key={a.id} to="/contas" className={'sh-accrow t-' + a.type} style={{ '--i': i } as CSSProperties}>
+          <Link key={a.id} to="/contas" className={'sh-accrow acx t-' + accKind(a)} style={{ '--i': i } as CSSProperties}>
             <span className="sh-accic"><Ic d={ACC_IC[a.type] ?? ICON.wallet} size={19} /></span>
             <span className="sh-tx-main"><b>{a.name}</b><small>{accKindLabel(a)}</small></span>
             <b className={a.type === 'debt' || bal - (reserved.get(a.id) ?? 0) < 0 ? 'fx-neg' : 'fx-pos'}>{money(a.type === 'debt' ? -Math.abs(bal) : bal - (reserved.get(a.id) ?? 0))}</b>
@@ -148,7 +152,7 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
   const latestEl = (<>
       {/* 4. Últimos movimentos, em linguagem simples */}
       <section className="mv-card">
-        <div className="mv-card-head">{embed && <span className="pco-mic"><Ic d="M4 7h13l-3-3M20 17H7l3 3" size={18} /></span>}<h2>{t('blk.latest')}{rng && <small className="sh-count">{t('blk.txCount', { count: inRange.length })}</small>}</h2><Link to={embed?.seeAll ?? (rng ? `/transacoes?de=${rng.from}&ate=${rng.to}` : '/transacoes')} className="mv-link">{t('blk.seeAll')}</Link></div>
+        <div className="mv-card-head">{embed && <span className="pco-mic"><Ic d="M4 7h13l-3-3M20 17H7l3 3" size={18} /></span>}<h2>{t('blk.latest')}{rng && <small className="sh-count">{t('blk.txCount', { count: inRange.length })}</small>}</h2>{(embed || inRange.length > latest.length) && <Link to={embed?.seeAll ?? (rng ? `/transacoes?de=${rng.from}&ate=${rng.to}` : '/transacoes')} className="mv-link">{t('blk.seeAll')}</Link>}</div>
         <div className="sh-scroll">{!data ? null : latest.length === 0 ? <LatestEmpty /> : latest.map((x) => {
           const c = catOf(x.categoryId);
           return (
@@ -164,14 +168,14 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
   const groupsEl = (<>
       {/* 5. Grupos: juntar despesas de uma coisa só (férias, obras...) */}
       <section className="mv-card">
-        <div className="mv-card-head">{embed && <span className="pco-mic"><Ic d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" size={18} /></span>}<h2>{L('Os teus grupos')}</h2><Link to="/grupos" className="mv-link">{L('Ver todos')}</Link></div>
-        <LockedBox icon="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" text={L('Os grupos precisam de conta: entra para juntares despesas de uma coisa só e as dividires com outras pessoas.')}><div className="sh-scroll wr-list">
-          {data && data.groups.length === 0 && <WidgetEmpty pic={<Ic d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" size={28} />} text={L('Junta despesas de uma coisa só e vê quanto custou no total.')} to="/grupos" label={L('Novo grupo')} />}
+        <div className="mv-card-head">{embed && <span className="pco-mic"><Ic d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" size={18} /></span>}<h2>{L('Os teus grupos')}</h2>{(embed || (!needLogin && (data?.groups.length ?? 0) > 3)) && <Link to="/grupos" className="mv-link">{L('Ver todos')}</Link>}</div>
+        {needLogin ? (!embed ? <GroupsLoginWidget /> : <EmptyScene icon={EI.receipt} around={[EI.person, EI.person, EI.person]} title={L('Dividam as despesas juntos')} text={L('Entra para criares grupos e veres quem pagou o quê.')} action={{ label: L('Iniciar sessão'), onClick: () => openLogin('signin'), icon: EI.login }} second={{ label: L('Criar conta grátis'), onClick: () => openLogin('signup') }} />) : <div className="sh-scroll wr-list">
+          {data && data.groups.length === 0 && <EmptyScene icon={EI.layers} around={[EI.plane, EI.tool, EI.gift]} color="#7cc4ff" title={L('Contas a meias, sem confusões')} text={L('Junta despesas de uma coisa só e vê quanto custou no total.')} action={{ label: L('Novo grupo'), onClick: () => navigate('/grupos') }} />}
           {(data?.groups ?? []).slice(0, embed ? 40 : 3).map((g, i) => {
             const gt = (data?.txs ?? []).filter((x) => x.groupId === g.id);
             return <WidgetRow key={g.id} i={i} to={`/grupos/${g.id}`} title={g.name} sub={`${gt.length} ${gt.length === 1 ? L('movimento') : L('movimentos')}`} value={money(gt.reduce((a, x) => a + (x.type === 'expense' ? x.amountCents : -x.amountCents), 0))} pic={<span style={{ '--g': g.color } as CSSProperties}><GroupPic name={g.name} image={g.image} /></span>} />;
           })}
-        </div></LockedBox>
+        </div>}
       </section>
 
   </>);
@@ -185,7 +189,7 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
   const goalsEl = (<>
       {/* 6. Metas: só a principal, com a barra */}
       <section className="mv-card">
-        <div className="mv-card-head">{embed && <span className="pco-mic"><Ic d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z" size={18} /></span>}<h2>{L('Metas')}</h2>{(data?.goals.length ?? 0) > 0 && <Link to="/metas" className="mv-link">{L('Ver todas')}</Link>}</div>
+        <div className="mv-card-head">{embed && <span className="pco-mic"><Ic d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z" size={18} /></span>}<h2>{L('Metas')}</h2>{(data?.goals.length ?? 0) > (embed ? 0 : 3) && <Link to="/metas" className="mv-link">{L('Ver todas')}</Link>}</div>
         {!embed && <div className="hm-goals">{(data?.goals ?? []).slice(0, 3).map((g, i) => {
           const gc = g.accountIds?.length && accRows.some((x) => splitDesc(x.a.description).plan?.goalId === g.id) ? accRows.filter((x) => g.accountIds!.includes(x.a.id)).reduce((x, y) => x + goalValueCents(y.a, y.bal), 0) : g.currentCents;
           const r = g.targetCents > 0 ? Math.max(0, Math.min(1, gc / g.targetCents)) : 0;
@@ -199,7 +203,7 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
             <WidgetRow key={g.id} i={i} to="/metas" title={g.name} sub={`${money(gc)} ${L('de')} ${money(g.targetCents)}`} value={r >= 1 ? '🎉' : <CountMoney cents={Math.max(0, g.targetCents - gc)} money={money} />} when={r >= 1 ? undefined : goalWhen(g, gc)} pic={<GoalRing r={r} size={58} />} />
           );
         })}
-        {data && data.goals.length === 0 && <WidgetEmpty pic={<Ic d="M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8z" size={28} />} text={L('Define um objetivo (ex.: 1000 € para férias) e acompanha quanto falta.')} to="/metas" label={L('Criar meta')} />}</div>
+        {data && data.goals.length === 0 && <EmptyScene icon={EI.target} around={[EI.plane, EI.car, EI.star]} color="#ffd666" title={L('Qual é o teu próximo objetivo?')} text={L('Define um objetivo (ex.: 1000 € para férias) e acompanha quanto falta.')} action={{ label: L('Criar meta'), onClick: () => navigate('/metas') }} />}</div>
       </section>
   </>);
   if (embed) return <div className="mv sh sh-embed">{{ hero: heroEl, latest: latestEl, groups: groupsEl, goals: goalsEl }[embed.part]}</div>;
@@ -214,7 +218,7 @@ export function SimpleHome({ embed }: { embed?: { mode: 'month' | 'year'; y: num
       {data && data.txs.length === 0 && <section className="mv-card"><ImportNudge /></section>}
       {groupsEl}
       {goalsEl}
-      {<LimitsWidget money={money} y={now.getFullYear()} m={now.getMonth()} />}
+      {<LimitsWidget money={money} y={now.getFullYear()} m={now.getMonth()} allShown />}
     </div>
   );
 }

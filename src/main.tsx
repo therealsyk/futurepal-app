@@ -24,6 +24,8 @@ import './ui/apk-goals.css';
 import './ui/goal-sugg.css';
 import './ui/lim-sugg.css';
 import './ui/notif-compact.css';
+import './ui/notif-clean.css';
+import './ui/notif-center.css';
 import './ui/apk-edit.css';
 import './ui/rate-card.css';
 import './ui/aura-buttons.css'; // efeito "aura" igual em todos os botões principais
@@ -40,7 +42,11 @@ import './ui/pc-fixes.css';
 import './ui/cat-rules-ui.css';
 import './ui/apk-sizes.css'; // visita guiada em missões
 import './ui/empty-states.css';
+import './ui/widget-menu.css';
 import './ui/import-nudge.css'; // estados vazios animados
+import './ui/apk-r12-a.css';
+import './ui/apk-r12-b.css';
+import './ui/apk-r12-c.css';
 import { loadSettings, setTheme } from './core/settings';
 import { prepareDemo } from './demo/demo';
 import { setupAndroidBack } from './core/androidBack';

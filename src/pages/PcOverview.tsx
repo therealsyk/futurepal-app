@@ -1,8 +1,10 @@
+import { LeftFill, SalaryNudge, SpentCalm } from '../ui/MetricEmpty';
+import { allAccounts } from '../core/accounts';
 import { ImportNudge } from '../ui/ImportNudge';
 import { CountText } from '../ui/CountText';
 // Resumo do PC: Mensal | Anual | Período, caixas de rendimento/gastos/poupança, gráfico, contas,
 // últimos movimentos do período, categorias e calendário. Os widgets podem ir para qualquer sítio e mudar de tamanho (Personalizar).
-import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type JSX, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { db } from '../db/app-db';
@@ -20,8 +22,10 @@ import { AccountsWidget, AssistantWidget, EmergencyWidget, LimitsWidget, PlansWi
 import { FreeGrid } from '../ui/FreeGrid';
 import { addCell, fromOrder, validLayout, type Cell } from '../core/widgetGrid';
 import { L } from '../i18n/phrases';
+import { WidgetMenu } from './WidgetMenu';
 import { useReserved } from './PlanDayWeek';
-import { cmpShort, cmpText } from '../core/compare';
+import { cmpShort, cmpText, pctDelta } from '../core/compare';
+import { accKind, accKindLabel } from '../core/accKind';
 
 const IC = {
   income: 'M12 19V5M5 12l7-7 7 7',
@@ -37,7 +41,8 @@ export function CmpWords({ t, pct, name }: { t: ReturnType<typeof useTranslation
   return full.startsWith(short) ? <><CountText text={short} /> <small>{full.slice(short.length).trim()}</small></> : <small>{full}</small>;
 }
 
-export function Metric({ icon, tone, title, value, valueClass, delta, deltaGoodUp, prevName, vsLabel, sub, bar, corner, extra, aside }: {
+export function Metric({ icon, tone, title, value, valueClass, delta, deltaGoodUp, prevName, vsLabel, sub, bar, corner, extra, aside, onTap }: {
+  onTap?: () => void; // caixa tocável (ex.: no telemóvel, abrir o dia do maior gasto)
   aside?: ReactNode; // ao lado do valor (ex.: atalho pequeno "Gastar por dia"), sem aumentar a caixa
   extra?: ReactNode; // conteúdo extra no fim da caixa (ex.: atalho "Hoje podes gastar")
   corner?: string; // texto no canto superior direito (ex.: o dia do maior gasto)
@@ -48,7 +53,8 @@ export function Metric({ icon, tone, title, value, valueClass, delta, deltaGoodU
   const pct = delta === null ? null : Math.round(delta * 100);
   const good = pct === null || pct === 0 ? null : (pct > 0) === deltaGoodUp;
   return (
-    <section className={'mv-card pco-metric ' + tone}>
+    <section className={'mv-card pco-metric ' + tone + (onTap ? ' tap' : '')} style={{ '--vlen': Math.max(7, value.length) } as CSSProperties}
+      {...(onTap ? { role: 'button', tabIndex: 0, onClick: onTap, onKeyDown: (e: { key: string; preventDefault: () => void }) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(); } } } : {})}>
       <div className="pco-mhead">
         <span className="pco-mic"><Ic d={icon} size={18} /></span>
         <h3>{title}</h3>
@@ -94,7 +100,7 @@ function AccountsChip({ money }: { money: (c: number) => string }) {
   useEffect(() => {
     (async () => {
       const live = <T extends { deletedAt: string | null }>(r: T[]) => r.filter((x) => x.deletedAt === null);
-      const accs = live(await db.accounts.toArray()), txs = live(await db.transactions.toArray());
+      const accs = live(await allAccounts(db)), txs = live(await db.transactions.toArray());
       const trs = live(await db.transfers.toArray()) as Transfer[], sals = live(await db.salaries.toArray());
       const n = new Date();
       const salaryToDate = sals.filter((x) => x.year * 100 + x.month <= n.getFullYear() * 100 + n.getMonth() + 1).reduce((a, x) => a + x.amountCents, 0);
@@ -117,12 +123,12 @@ function AccountsChip({ money }: { money: (c: number) => string }) {
         <div className="pco-accpop" role="dialog" aria-label={t('pco.accounts')}>
           <h4>{t('pco.accounts')}</h4>
           {rows.length === 0 && <p className="fx-muted">{t('pco.noAccounts')}</p>}
-          {rows.map(({ a, bal }) => (
-            <div key={a.id} className={'pco-acc ' + a.type}>
+          {rows.map(({ a, bal }, i) => (
+            <Link key={a.id} to="/contas" className={'pco-acc acx t-' + accKind(a) + ' ' + a.type} style={{ '--i': Math.min(i, 8) } as CSSProperties}>
               <span className="pco-acc-dot" />
-              <span className="pco-acc-main"><b>{a.name}</b><small>{t('pco.accType_' + a.type)}</small></span>
+              <span className="pco-acc-main"><b>{a.name}</b><small>{accKindLabel(a)}</small></span>
               <b className={a.type === 'debt' || bal < 0 ? 'fx-neg' : ''}>{money(a.type === 'debt' ? -Math.abs(bal) : bal)}</b>
-            </div>
+            </Link>
           ))}
           <Link to="/contas" className="mv-link pco-accall">{t('blk.seeAll')}</Link>
         </div>
@@ -156,7 +162,7 @@ export function PcOverview() {
   const isNowMonth = per.mode === 'month' && per.y === now.getFullYear() && per.m === now.getMonth();
   const resv = useReserved(isNowMonth);
   const left = a.inc - a.exp - (isNowMonth ? resv?.total ?? 0 : 0), prevLeft = p.inc - p.exp;
-  const delta = (n: number, b: number) => (b === 0 || a.n === 0 ? null : (n - b) / Math.abs(b));
+  const delta = (n: number, b: number) => (a.n === 0 || p.n === 0 ? null : pctDelta(n, b));
   const todayIso = key(now.getFullYear(), now.getMonth()) + '-' + String(now.getDate()).padStart(2, '0');
   const spanEnd = range.to > todayIso ? todayIso : range.to;
   const days = Math.max(1, Math.round((new Date(spanEnd + 'T00:00:00').getTime() - new Date(range.from + 'T00:00:00').getTime()) / 864e5) + 1);
@@ -196,11 +202,11 @@ export function PcOverview() {
     metrics: (
       <div className="pco-metrics">
         <Metric icon={IC.income} tone="inc" title={t('pco.inc_' + vm)} value={money(a.inc)} valueClass="fx-pos"
-          delta={delta(a.inc, p.inc)} deltaGoodUp prevName={prevName} vsLabel={t('pco.vs')} bar={a.inc > 0 ? 1 : 0} sub={long ? avg(a.inc) : undefined} />
+          delta={delta(a.inc, p.inc)} deltaGoodUp prevName={prevName} vsLabel={t('pco.vs')} bar={a.inc > 0 ? 1 : 0} sub={long ? avg(a.inc) : undefined} aside={txsReady && a.inc === 0 ? <SalaryNudge /> : undefined} />
         <Metric icon={IC.spent} tone="exp" title={t('pco.spent_' + vm)} value={money(a.exp)} valueClass={a.exp > 0 ? 'fx-neg' : ''}
-          delta={delta(a.exp, p.exp)} deltaGoodUp={false} prevName={prevName} vsLabel={t('pco.vs')} bar={ratio(a.exp)} sub={avg(a.exp)} />
+          delta={delta(a.exp, p.exp)} deltaGoodUp={false} prevName={prevName} vsLabel={t('pco.vs')} bar={ratio(a.exp)} sub={avg(a.exp)} extra={txsReady && a.exp === 0 ? <SpentCalm /> : undefined} />
         <Metric icon={IC.saved} tone="sav" title={isNowMonth ? t('pco.leftMonth') : t('pco.saved_' + vm)} value={money(left)} valueClass={left < 0 ? 'fx-neg' : 'fx-pos'}
-          delta={delta(left, prevLeft)} deltaGoodUp prevName={prevName} vsLabel={t('pco.vs')} bar={ratio(Math.max(0, left))} sub={long ? avg(left) : isNowMonth && resv && resv.total > 0 ? `${L('Já sem')} ${money(resv.total)} ${resv.other > 0 ? L('reservados para metas e outros compromissos') : L('reservados para metas')}` : undefined} />
+          delta={delta(left, prevLeft)} extra={txsReady && a.inc === 0 && a.exp === 0 ? <LeftFill /> : undefined} deltaGoodUp prevName={prevName} vsLabel={t('pco.vs')} bar={ratio(Math.max(0, left))} sub={long ? avg(left) : isNowMonth && resv && resv.total > 0 ? `${L('Já sem')} ${money(resv.total)} ${resv.other > 0 ? L('reservados para metas e outros compromissos') : L('reservados para metas')}` : undefined} />
       </div>
     ),
     latest: <SimpleHome key={'l' + ek} embed={{ mode: yearly ? 'year' : 'month', ...em, part: 'latest', range, seeAll: ranged ? `/transacoes?de=${range.from}&ate=${range.to}&p=${per.preset}` : yearly ? `/transacoes?ano=${per.y}` : `/transacoes?mes=${key(per.y, per.m)}` }} />,
@@ -212,7 +218,7 @@ export function PcOverview() {
     limits: <LimitsWidget money={money} y={em.y} m={em.m} />,
     accounts: <AccountsWidget money={money} />,
     assistant: <AssistantWidget />,
-    plans: <PlansWidget rows={plans ?? []} money={money} />,
+    plans: <PlansWidget rows={plans} money={money} />,
     today: <TodayWidget />,
     upcoming: <UpcomingWidget money={money} />,
     emergency: <EmergencyWidget money={money} />,
@@ -222,10 +228,9 @@ export function PcOverview() {
   const save = (next: Cell[]) => { setCells(next); try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(next)); } catch { /* sem storage */ } };
   const reset = () => { setCells(fromOrder(DEFAULT_ORDER)); try { localStorage.removeItem(LAYOUT_KEY); localStorage.removeItem(ORDER_KEY); } catch { /* sem storage */ } };
   const has = (id: string) => cells.some((c) => c.id === id);
-  const hidden = ALL_WIDGETS.filter((w) => w !== 'plans' && !has(w));
   const planOf = (id: string) => (plans ?? []).find((r) => 'plan:' + r.a.id === id);
   const nameOf = (id: string) => planOf(id)?.a.name ?? L(WNAME[id as WidgetId] ?? 'Conta');
-  const addW = (id: string, h?: number) => { save(addCell(cells, id, 8, h)); setAddOpen(false); };
+  const addW = (id: string, h?: number) => { save(addCell(cells, id, 8, h)); };
 
   return (
     <div className={'fx-page pco' + (shown ? ' pg-ready' : ' pg-wait')}>
@@ -236,12 +241,8 @@ export function PcOverview() {
         <div className="pco-right">
           {editing && <>
             <div className="pco-addw">
-              <button type="button" className="pf-chip on" onClick={() => setAddOpen(!addOpen)}>+ {L('Adicionar widget')}</button>
-              {addOpen && <div className="pf-menu pco-addmenu" role="menu">
-                {hidden.map((w) => <button key={w} type="button" role="menuitem" onClick={() => addW(w)}>{L(WNAME[w])}</button>)}
-                <div className="pco-addsub"><button type="button" role="menuitem" disabled={has('plans')} onClick={() => addW('plans')}>{L('Poupanças e dívidas')} <small>{has('plans') ? L('já está no Resumo') : L('todas')}</small></button>
-                  {(plans ?? []).map(({ a }) => <button key={a.id} type="button" role="menuitem" className="sub" disabled={has('plan:' + a.id)} onClick={() => addW('plan:' + a.id, 9)}>{a.name} <small>{has('plan:' + a.id) ? L('já está no Resumo') : a.type === 'debt' ? L('Dívida') : L('Poupança')}</small></button>)}</div>
-              </div>}
+              <button type="button" className="pf-chip on" aria-expanded={addOpen} aria-haspopup="dialog" onClick={() => setAddOpen(!addOpen)}>+ {L('Adicionar widget')}</button>
+              {addOpen && <WidgetMenu has={has} plans={(plans ?? []).map(({ a }) => ({ id: a.id, name: a.name, kind: a.type === 'debt' ? 'debt' : 'savings' }))} onAdd={addW} onClose={() => setAddOpen(false)} />}
             </div>
             <button type="button" className="pf-chip" onClick={reset}>{t('pco.reset')}</button>
             <button type="button" className="pf-chip on" onClick={() => { setEditing(false); setAddOpen(false); }}>{t('pco.done')}</button>

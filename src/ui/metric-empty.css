@@ -1,0 +1,28 @@
+/* caixas Rendimento / Gastos / Sobra sem dados */
+.pco-metric:has(.mte) .pco-bar:not(#\#) { display: none; }
+.pco-metric .pco-vrow:has(.mte-sal) { justify-content: space-between; align-items: center; gap: 10px; min-width: 0; margin-top: auto; }
+.pco-vrow .mte-sal { flex: 0 1 auto; width: auto; margin: 0; }
+.mte { display: flex; align-items: center; gap: 9px; min-width: 0; margin-top: auto; flex: none; }
+.mte small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--muted); }
+.mte-sal { width: 100%; box-sizing: border-box; justify-content: flex-start; padding: 4px 10px 4px 5px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--pos, #5ee0a0) 35%, transparent); background: linear-gradient(100deg, color-mix(in srgb, var(--pos, #5ee0a0) 18%, transparent), transparent 80%); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; transition: transform .2s cubic-bezier(.3,1.6,.5,1), border-color .2s, box-shadow .25s; }
+.mte-sal > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.mte-sal:hover { border-color: var(--pos, #5ee0a0); background: linear-gradient(100deg, color-mix(in srgb, var(--pos, #5ee0a0) 30%, transparent), color-mix(in srgb, var(--pos, #5ee0a0) 6%, transparent) 85%); box-shadow: 0 0 0 3px color-mix(in srgb, var(--pos, #5ee0a0) 18%, transparent); }
+.mte-sal:active { transform: scale(.98); }
+.mte-sal { max-width: 100%; overflow: visible; } .mte-wallet i { top: -6px; }
+.mte-sal > svg:last-child { flex: none; color: var(--pos, #5ee0a0); animation: mte-nudge 2.8s ease-in-out infinite; }
+.mte-wallet { position: relative; flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--pos, #5ee0a0); background: color-mix(in srgb, var(--pos, #5ee0a0) 18%, transparent); }
+.mte-wallet i { position: absolute; left: 7px; top: -9px; display: grid; place-items: center; width: 11px; height: 11px; border-radius: 50%; font: 900 7px/1 sans-serif; font-style: normal; color: #4a3500; background: #ffd666; opacity: 0; animation: mte-coin 4s ease-in-out infinite; }
+.mte-wallet i + i { left: 13px; animation-delay: 2s; }
+.mte-calm svg { flex: 1; min-width: 40px; height: 18px; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); }
+.mte-calm path { fill: none; stroke: color-mix(in srgb, var(--red, #ff6b6b) 70%, var(--muted)); stroke-width: 2; stroke-linecap: round; vector-effect: non-scaling-stroke; animation: mte-wave 6s linear infinite; }
+.mte-jar { position: relative; flex: 1; min-width: 40px; height: 12px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--mv, var(--accent)) 12%, transparent); }
+.mte-jar i { position: absolute; inset: 0; width: 100%; border-radius: 99px; background: linear-gradient(90deg, color-mix(in srgb, var(--mv, var(--accent)) 25%, transparent), color-mix(in srgb, var(--mv, var(--accent)) 80%, transparent)); transform-origin: left; animation: mte-fill 8s ease-in-out infinite; }
+.mte-jar b { position: absolute; top: 4px; left: 20%; width: 4px; height: 4px; border-radius: 50%; background: #fff; opacity: 0; animation: mte-bubble 8s ease-in-out infinite; }
+.mte-jar b:nth-of-type(2) { left: 42%; animation-delay: .5s; }
+.mte-jar b:nth-of-type(3) { left: 62%; animation-delay: 1s; }
+@keyframes mte-nudge { 50% { transform: translateX(3px); } }
+@keyframes mte-coin { 0% { transform: translateY(-3px); opacity: 0; } 25% { opacity: 1; } 60% { transform: translateY(14px); opacity: 1; } 78%, 100% { transform: translateY(17px); opacity: 0; } }
+@keyframes mte-wave { to { transform: translateX(-40px); } }
+@keyframes mte-fill { 0%, 100% { transform: scaleX(.12); } 50% { transform: scaleX(.82); } }
+@keyframes mte-bubble { 0%, 20% { opacity: 0; } 45% { opacity: .8; } 80%, 100% { opacity: 0; transform: translateX(14px); } }
+@media (prefers-reduced-motion: reduce) { .mte-sal > svg:last-child, .mte-wallet i, .mte-calm path, .mte-jar i, .mte-jar b { animation: none !important; } }

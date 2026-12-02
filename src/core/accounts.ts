@@ -17,8 +17,13 @@ export function setActiveAccountId(id: string): void {
   try { localStorage.setItem(ACTIVE_KEY, id); } catch { /* sem armazenamento */ }
 }
 
+// Só os tipos que esta versão conhece. Uma base local pode ter contas de um tipo de outra compilação:
+// ficam guardadas, mas não aparecem.
+const KNOWN_TYPES: string[] = ['spending', 'savings', 'debt'];
+export const allAccounts = (db: WalletDB): Promise<Account[]> => db.accounts.toArray().then((rows) => rows.filter((a) => KNOWN_TYPES.includes(a.type)));
+
 export async function listAccounts(db: WalletDB): Promise<Account[]> {
-  const rows = await db.accounts.filter((a) => a.deletedAt === null).toArray();
+  const rows = await db.accounts.filter((a) => a.deletedAt === null && KNOWN_TYPES.includes(a.type)).toArray();
   return rows.sort((a, b) => a.order - b.order);
 }
 

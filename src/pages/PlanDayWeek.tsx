@@ -392,7 +392,7 @@ function WeekView({ d, txs, cats, events, accs }: { d: SpendInfo; txs: Transacti
   const lastSame = sumRange(addDaysISO(mon, -7), addDaysISO(today, -7));
   const vsLast = pctTxt(spentWeek, lastSame);
   const due = events.filter((e) => e.kind !== 'estimate' && e.cents < 0 && e.date > today && e.date <= sun);
-  const dueTotal = -due.reduce((a, e) => a + e.cents, 0);
+  const dueTotal = 0 - due.reduce((a, e) => a + e.cents, 0);
   // últimas 6 semanas completas + a atual
   const weeks = Array.from({ length: 6 }, (_, i) => { const a = addDaysISO(mon, -7 * (6 - i)); return { a, cents: sumRange(a, addDaysISO(a, 6)) }; });
   const avgWeek = Math.round(weeks.reduce((a, w) => a + w.cents, 0) / Math.max(1, weeks.filter((w) => w.cents > 0).length || 1));

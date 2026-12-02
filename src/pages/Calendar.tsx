@@ -11,7 +11,10 @@ import { L } from '../i18n/phrases';
 import { Metric } from './PcOverview';
 import { previousRange } from '../ui/PeriodFilter';
 import { useIsMobile } from '../ui/useIsMobile';
+import { CalEmpty } from '../ui/EmptyNudge';
 import { Sponsored } from '../ui/Sponsored';
+import { pctDelta } from '../core/compare';
+import { PC_MOBILE } from '../core/uiMode';
 
 // SPEC §6.5: grelha por dia com o gasto sob o número; clicar abre o detalhe do dia.
 /** "November 1st" em inglês (com st/nd/rd/th); nas outras línguas, o formato normal ("1 de novembro"). */
@@ -72,7 +75,7 @@ export default function Calendar() {
   // média por mês do ano anterior (só meses com gastos), para a comparação na vista anual
   const prevMonths = Array.from({ length: 12 }, (_, i) => sumBetween(`${calYear - 1}-${String(i + 1).padStart(2, '0')}-01`, `${calYear - 1}-${String(i + 1).padStart(2, '0')}-31`));
   const prevAvg = prevMonths.filter((v) => v > 0).length ? prevMonths.reduce((x, y) => x + y, 0) / prevMonths.filter((v) => v > 0).length : 0;
-  const dl = (n: number, b: number) => (b === 0 ? null : (n - b) / b);
+  const dl = pctDelta;
   const vs = t('pco.vs');
   const prevMonthName = pm.toLocaleDateString(settings.language, { month: 'long' });
   const IC_SPENT = 'M12 5v14M5 12l7 7 7-7', IC_CAL = 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', IC_TOP = 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z';
@@ -116,11 +119,11 @@ export default function Calendar() {
               </button>
             ))}
           </div>
-          <div className="fx-col">
+          {yearTotal === 0 ? <div className="fx-col cal-none"><CalEmpty year /></div> : <div className="fx-col cal-sum three">
             <Metric icon={IC_SPENT} tone="exp" title={t('calendar.yearTotal')} value={money(yearTotal)} valueClass={yearTotal > 0 ? 'fx-neg' : ''} delta={dl(yearTotal, prevYearTotal)} deltaGoodUp={false} prevName={String(calYear - 1)} vsLabel={vs} bar={yearTotal > 0 ? 1 : 0} />
             <Metric icon={IC_CAL} tone="sav" title={t('calendar.monthAverage')} value={monthsWithSpend ? money(Math.round(yearTotal / monthsWithSpend)) : '—'} delta={monthsWithSpend && prevAvg ? dl(yearTotal / monthsWithSpend, prevAvg) : null} deltaGoodUp={false} prevName={String(calYear - 1)} vsLabel={vs} bar={yearMax > 0 && monthsWithSpend ? Math.min(1, (yearTotal / monthsWithSpend) / Math.max(1, topMonth?.total ?? 1)) : 0} />
-            <Metric icon={IC_TOP} tone="inc" title={t('calendar.topMonth')} value={topMonth && topMonth.total > 0 ? money(topMonth.total) : '—'} delta={null} deltaGoodUp={false} prevName="" vsLabel="" corner={topMonth && topMonth.total > 0 ? monthNames[topMonth.i] : t('calendar.yearHint')} bar={topMonth && yearTotal > 0 ? topMonth.total / yearTotal : 0} />
-          </div>
+            <Metric icon={IC_TOP} tone="inc" title={t('calendar.topMonth')} value={topMonth && topMonth.total > 0 ? money(topMonth.total) : '—'} delta={null} deltaGoodUp={false} prevName="" vsLabel="" corner={topMonth && topMonth.total > 0 ? monthNames[topMonth.i] : t('calendar.yearHint')} bar={topMonth && yearTotal > 0 ? topMonth.total / yearTotal : 0} onTap={!PC_MOBILE && topMonth && topMonth.total > 0 ? () => openMonth(topMonth.i + 1) : undefined} />
+          </div>}
         </div>
       ) : (
       <div className="fx-grid2 wide">
@@ -140,10 +143,10 @@ export default function Calendar() {
             })}
           </div>
         </div>
-        <div className="fx-col">
+        {(ranged ? rangeTotal : monthTotal) === 0 && !best ? <div className="fx-col cal-none"><CalEmpty /></div> : <div className="fx-col cal-sum">
           <Metric icon={IC_SPENT} tone="exp" title={ranged ? L('Gasto no período') : t('calendar.monthTotal')} value={money(ranged ? rangeTotal : monthTotal)} valueClass={(ranged ? rangeTotal : monthTotal) > 0 ? 'fx-neg' : ''} delta={ranged ? dl(rangeTotal, prevRangeTotal) : dl(monthTotal, prevMonthTotal)} deltaGoodUp={false} prevName={ranged ? t('pco.prev_' + per.preset) : prevMonthName} vsLabel={vs} bar={(ranged ? rangeTotal : monthTotal) > 0 ? 1 : 0} />
-          <Metric icon={IC_TOP} tone="inc" title={t('calendar.topDay')} value={best ? money(best[1]) : '—'} delta={null} deltaGoodUp={false} prevName="" vsLabel="" corner={best ? dayLong(best[0], settings.language) : t('calendar.dayPanelHint')} bar={best && monthTotal > 0 ? best[1] / monthTotal : 0} />
-        </div>
+          <Metric icon={IC_TOP} tone="inc" title={t('calendar.topDay')} value={best ? money(best[1]) : '—'} delta={null} deltaGoodUp={false} prevName="" vsLabel="" corner={best ? dayLong(best[0], settings.language) : t('calendar.dayPanelHint')} bar={best && monthTotal > 0 ? best[1] / monthTotal : 0} onTap={!PC_MOBILE && best ? () => navigate(`/dia/${best[0]}`) : undefined} />
+        </div>}
       </div>
       )}
       <Sponsored place="Calendar" />

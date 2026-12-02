@@ -1,6 +1,7 @@
 // Desafios: catálogo, medição automática, progressão (pontos, níveis, escudos, mimos) e avisos ocasionais.
 // Os pontos e as recompensas calculam-se SEMPRE a partir do que a pessoa fez (movimentos, transferências, metas):
 // não há contador guardado à parte, por isso nunca fica dessincronizado. Só as corridas (que desafio, quando começou) ficam guardadas.
+import { allAccounts } from './accounts';
 import { currentDbName, db } from '../db/app-db';
 import type { Account, Category, Goal, Transaction, Transfer } from '../db/database';
 import { NOTES_EVENT } from './planningAlerts';
@@ -129,7 +130,7 @@ export const dayDiff = (a: string, b: string) => Math.round((Date.parse(b + 'T12
 
 export interface ChData { txs: Transaction[]; cats: Category[]; trs: Transfer[]; accs: Account[]; goals: Goal[] }
 export async function loadChData(): Promise<ChData> {
-  const [txs, cats, trs, accs, goals] = await Promise.all([db.transactions.toArray(), db.categories.toArray(), db.transfers.toArray(), db.accounts.toArray(), db.goals.toArray()]);
+  const [txs, cats, trs, accs, goals] = await Promise.all([db.transactions.toArray(), db.categories.toArray(), db.transfers.toArray(), allAccounts(db), db.goals.toArray()]);
   return { txs: txs.filter((t) => t.deletedAt === null), cats: cats.filter((c) => c.deletedAt === null), trs: trs.filter((t) => t.deletedAt === null), accs: accs.filter((a) => a.deletedAt === null), goals: goals.filter((g) => g.deletedAt === null) };
 }
 

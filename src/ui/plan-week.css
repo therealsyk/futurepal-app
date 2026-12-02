@@ -35,10 +35,29 @@ html.pcm .pl3-top:not(#\#) .pl3-topcol .pl3-view button { flex: none; padding-le
 .pl3-kpis .pl3-metric:not(#\#) { display: flex; flex-direction: column; }
 .pl3-kpis .pl3-metric:not(#\#) .pco-mhead { align-items: flex-start; }
 .pl3-kpis .pl3-metric:not(#\#) .pco-mhead .pco-delta { margin-top: 3px; flex: none; white-space: nowrap; max-width: none; }
-.pl3-kpis .pl3-metric:not(#\#) > .pco-value { margin-top: auto; }
+.pl3-kpis .pl3-metric:not(#\#) > .pco-value { margin-top: 2px; }
 
 /* "Últimas semanas": a média passa a legenda por cima do gráfico (já não fica a atravessar os valores) */
 .pdw-avgleg { display: inline-flex; align-items: center; gap: 7px; margin: 0 0 4px; font-size: 12px; font-weight: 750; color: var(--muted); } .pdw-avgleg i { width: 18px; border-top: 2px dashed color-mix(in srgb, var(--muted) 70%, transparent); } .pdw-avgleg b { color: var(--text); font-variant-numeric: tabular-nums; }
 .pdw-weeks .v:not(#\#) { position: relative; z-index: 2; padding: 0 3px; border-radius: 5px; background: var(--card); font-size: 11px; }
 .pdw-weeks .pdw-dd-line.avg { z-index: 1; }
 .pdw-weeks > div:not(#\#) { min-width: 0; }
+
+/* Planeamento: valores no topo das caixas, estado (Month/Week status) alinhado com os números das caixas do lado */
+.pl3-kpis .pl3-metric:not(#\#) { justify-content: flex-start; }
+.pl3-kpis .pl3-metric:not(#\#) .pco-mhead { min-height: 40px; align-items: flex-start; }
+@media (max-width: 768px) { .pl3-kpis .pl3-metric:not(#\#) .pco-mhead { min-height: 0; } }
+.pl3-kpis .pl3-state:not(#\#) .pl3-statev { margin-top: 6px; display: flex; align-items: center; gap: 8px; line-height: 1.1; }
+.pl3-kpis .pl3-state:not(#\#) .pl3-statet2 { margin-top: 8px; align-self: flex-start; }
+/* "Bom caminho": conteúdo centrado na caixa */
+.pl3-cheer:not(#\#) { justify-content: center; justify-items: center; text-align: center; margin: 0 auto; width: 100%; }
+.pl3-cheer-tx:not(#\#) { align-items: center; text-align: center; }
+.pl3-cheer-acts:not(#\#) { justify-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; grid-column: 1 / -1; width: 100%; }
+@media (min-width: 560px) { .pl3-cheer:not(#\#) { grid-template-columns: auto auto; } }
+
+/* percentagem curta no canto (o texto "do rendimento" fica no tooltip): os títulos não passam de 2 linhas e o espaço até ao valor diminui */
+.pl3-kpis .pl3-metric:not(#\#) .pco-mhead .pl3-delta small { display: none; }
+.pl3-kpis .pl3-metric:not(#\#) .pco-mhead h3 { line-height: 1.2; }
+/* PC: Mês | Semana — a aura do separador ativo volta a alinhar com o botão (colunas iguais, sem espaço entre elas) */
+html.pcm .pl3-top:not(#\#) .pl3-topcol .pl3-view { display: inline-grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; box-sizing: border-box; width: auto !important; }
+html.pcm .pl3-top:not(#\#) .pl3-topcol .pl3-view button { width: 100%; justify-content: center; }

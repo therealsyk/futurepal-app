@@ -10,6 +10,7 @@ import { activeCategories, setBudget, budgetUsage } from '../core/finance';
 import { formatMoney, parseMoneyToCents } from '../core/money';
 import { loadSettings } from '../core/settings';
 import { FREE_LIMITS, withinFreeLimit } from '../core/plan';
+import { commonLimitCats } from '../core/limitDefaults';
 import { catLabel, catFitsKind, CategorySelect, CatIcon, Field, PageHead, MonthNav, EmptyState, Ic, ICON, Sheet } from '../ui/fx';
 
 type Usage = { limitCents: number; spentCents: number; remainingCents: number; overBudget: boolean };
@@ -104,7 +105,8 @@ export function Budgets() {
   };
   const round5 = (c: number) => { const st = c < 5000 ? 100 : 500; return Math.max(st, Math.round(c / st) * st); };
   const toAmt = (c: number) => (c / 100).toFixed(2).replace('.', ',');
-  const topFree = free.map((c) => ({ c, v: avg[c.id] ?? 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 8);
+  const topFree0 = free.map((c) => ({ c, v: avg[c.id] ?? 0 })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 8);
+  const topFree = topFree0, commonFree = topFree0.length ? [] : commonLimitCats(free);
   const pickCat = (id: string) => { if (id !== newCat || !newAmount) setNewAmount(avg[id] ? toAmt(round5(avg[id])) : ''); setNewCat(id); if (id) setAStep('amt'); };
   const missing = useMissing();
   const miss = missing([['cat', L('a categoria'), !!newCat], ['amount', L('o valor'), (parseMoneyToCents(newAmount) ?? 0) > 0]]);
@@ -180,6 +182,7 @@ export function Budgets() {
             <Field label={t('transactions.category')} miss={miss.cls('cat')}>
               <CategorySelect cats={free} value={newCat} onChange={pickCat} ariaLabel={t('transactions.category')} />
             </Field>
+            {commonFree.length > 0 && <><p className="lmw-sugt"><Ic d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8L4 8.8h6.1z" size={13} />{L('Sugestões comuns para começar')}</p><div className="lmw-cats">{commonFree.map(({ c, v }, n) => <button key={c.id} type="button" style={{ '--i': n } as CSSProperties} className={newCat === c.id ? 'on' : ''} onClick={() => { pickCat(c.id); setNewAmount((Math.round(v / 100)).toFixed(2).replace('.', ',')); }}><CatIcon cat={c} size={30} /><b>{catLabel(t, c)}</b><small>~{money(v)}{L('/mês')}</small></button>)}</div></>}
             {topFree.length > 0 && <><p className="lmw-sugt"><Ic d="M12 3l1.9 5.8H20l-4.9 3.6 1.9 5.8-5-3.6-5 3.6 1.9-5.8L4 8.8h6.1z" size={13} />{L('Sugestões, pelo que costumas gastar')}</p><div className="lmw-cats">{topFree.map(({ c, v }, n) => <button key={c.id} type="button" style={{ '--i': n } as CSSProperties} className={newCat === c.id ? 'on' : ''} onClick={() => pickCat(c.id)}><CatIcon cat={c} size={30} /><b>{catLabel(t, c)}</b><small>{money(v)}{L('/mês')}</small></button>)}</div></>}
           </>}
           {aStep === 'amt' && (() => { const c = cats.find((x) => x.id === newCat), v = avg[newCat] ?? 0; return <>

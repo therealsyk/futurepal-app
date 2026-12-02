@@ -1,4 +1,5 @@
 import { isGoalPaused } from './goalPause';
+import { L } from '../i18n/phrases';
 // Alertas do Planeamento para o sino que já existe (centro de notificações da app).
 //  • regras: o que merece aviso, a partir da mesma projeção do Planeamento (não há um segundo cálculo);
 //  • identidade: cada aviso tem um id fixo por acontecimento/ocorrência → não se repete ao recalcular ou mudar de página;
@@ -160,3 +161,38 @@ export function buildAlerts(inp: PlanInput, prefs: AlertPrefs, catName: (id: str
   const seen = new Set<string>();
   return out.filter((a) => (seen.has(a.id) ? false : (seen.add(a.id), true))).sort((a, b) => a.priority - b.priority || a.date.localeCompare(b.date));
 }
+
+// ───────────────────────── texto curto de cada aviso (título + detalhe + destaque)
+/** Estrutura fixa de um aviso: título curto, uma linha de detalhe, o dado importante em "pílula" e (opcional) mais informação ao expandir. */
+export interface NoteParts { title: string; detail?: string; chip?: string; tone: 'red' | 'amber' | 'pos' | 'info'; more?: string[] }
+export interface AlertFmt { money: (cents: number) => string; day: (iso?: string) => string; month: (iso?: string) => string }
+const fillT = (s: string, v: Record<string, string>): string => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+const cap = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+/** Aviso do Planeamento em partes curtas (na língua da pessoa). Avisos são "a rever", nunca acusações. */
+export function alertParts(a: PlanAlert, f: AlertFmt): NoteParts {
+  const p = a.p, tone: NoteParts['tone'] = a.priority === 1 ? 'red' : a.priority === 2 ? 'amber' : 'info', n = p.name ?? '';
+  const when = p.days === 0 ? L('hoje') : p.days === 1 ? L('amanhã') : fillT(L('em {n} dias'), { n: String(p.days ?? 0) });
+  switch (a.id.split(':')[0]) {
+    case 'low': return { title: (p.cents ?? 0) < 0 ? L('Saldo pode ficar negativo') : L('Saldo pode ficar baixo'), detail: fillT(L('Previsão para {d}.'), { d: f.day(p.date) }), chip: f.money(p.cents ?? 0), tone };
+    case 'pay': return { title: p.name || L('Pagamento'), detail: cap(when) + (p.rec ? ' · ' + L('recorrente') : ''), chip: '−' + f.money(p.cents ?? 0), tone, ...(p.ratio ? { more: [fillT(L('Se cancelares, poupas {y} por ano.'), { y: f.money(p.ratio) })] } : {}) };
+    case 'trRem': return { title: fillT(L('Transferir para {n}'), { n }), detail: cap(when) + ' · ' + fillT(L('de {a}'), { a: p.from || L('a tua conta') }), chip: f.money(p.cents ?? 0), tone, more: [L('Faz também esta transferência no teu banco.')] };
+    case 'annual': return { title: fillT(L('Despesa anual: {n}'), { n }), detail: cap(when), chip: f.money(p.cents ?? 0), tone };
+    case 'budget': {
+      const r = Math.round((p.ratio ?? 0) * 100);
+      if (r > 100) return { title: fillT(L('Limite de {n} ultrapassado'), { n }), detail: L('Tenta não gastar mais este mês.'), chip: r + '%', tone };
+      if ((p.tier ?? 0) >= 100) return { title: fillT(L('Limite de {n} atingido'), { n }), detail: L('Cada despesa passa o que definiste.'), chip: '100%', tone };
+      return { title: fillT(L('Limite de {n}'), { n }), detail: (p.tier ?? 0) >= 90 ? L('Está quase no fim.') : L('Já usaste esta parte do limite.'), chip: r + '%', tone };
+    }
+    case 'budgetFc': return { title: fillT(L('{n} pode passar o limite'), { n }), detail: L('Ao ritmo atual, este mês.'), chip: '~' + Math.round((p.ratio ?? 0) * 100) + '%', tone };
+    case 'goalDone': return { title: L('Meta concluída 🎉'), detail: n, tone: 'pos' };
+    case 'goalDue': return { title: fillT(L('Prazo da meta {n}'), { n }), detail: fillT(L('Faltam {v}'), { v: f.money(p.cents ?? 0) }), chip: cap(when), tone };
+    case 'debtDone': return { title: L('Dívida concluída 🎉'), detail: n, tone: 'pos' };
+    case 'debtEnd': return { title: fillT(L('Última prestação de {n}'), { n }), detail: L('Prevista para este mês.'), chip: f.money(p.cents ?? 0), tone };
+    case 'plan': return { title: fillT(L('Já podes planear {m}'), { m: f.month(p.date) }), detail: L('Vê se despesas e metas cabem.'), tone };
+    case 'grpOwe': return { title: L('Por pagar em grupos'), detail: L('Contas partilhadas por acertar.'), chip: f.money(p.cents ?? 0), tone };
+    default: return { title: '', tone };
+  }
+}
+/** Texto corrido (para a duração do aviso e para testes). */
+export const partsText = (x: NoteParts): string => [x.title + (x.chip ? ' ' + x.chip : ''), x.detail, ...(x.more ?? [])].filter(Boolean).join('. ');
